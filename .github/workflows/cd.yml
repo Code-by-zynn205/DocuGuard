@@ -1,4 +1,4 @@
-name: DocuGuard CD Pipeline
+name: DocuGuard Enterprise CD Pipeline
 
 on:
   push:
@@ -6,37 +6,175 @@ on:
       - main
     tags:
       - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      deploy_target:
+        description: 'Môi trường triển khai'
+        required: true
+        default: 'staging'
+        type: choice
+        options:
+          - staging
+          - production
+
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+  attestations: write
+
+concurrency:
+  group: cd-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
 
 jobs:
-  deploy-preparation:
-    name: Production Release & Deployment
+  # ─────────────────────────────────────────────────────────────
+  # STAGE 1: BUILD, SIGN (SLSA PROVENANCE) & PUSH TO GHCR
+  # ─────────────────────────────────────────────────────────────
+  build-and-publish:
+    name: Build, Attest & Publish Images (GHCR)
     runs-on: ubuntu-latest
+    timeout-minutes: 25
+    outputs:
+      image_tag: ${{ steps.meta.outputs.tag }}
+      backend_digest: ${{ steps.build_backend.outputs.digest }}
+      frontend_digest: ${{ steps.build_frontend.outputs.digest }}
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
 
+      - name: Compute Immutable Release Tag
+        id: meta
+        run: |
+          SHORT_SHA="${GITHUB_SHA::12}"
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=sha-${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          fi
+          echo "repo_lower=$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Display Release Info
-        run: |
-          echo "Commit SHA: ${{ github.sha }}"
-          echo "Branch: ${{ github.ref_name }}"
-          echo "Triggered by: ${{ github.actor }}"
+      - name: Log in to GitHub Container Registry (GHCR)
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build Production Backend Image
-        uses: docker/build-push-action@v5
+      - name: Build & Push Backend Image
+        id: build_backend
+        uses: docker/build-push-action@v6
         with:
           context: ./backend
           file: ./backend/Dockerfile
-          push: false
-          tags: docuguard-server:latest
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ steps.meta.outputs.repo_lower }}-server:${{ steps.meta.outputs.tag }}
+            ${{ env.REGISTRY }}/${{ steps.meta.outputs.repo_lower }}-server:latest
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
 
-      - name: Build Production Frontend Image
-        uses: docker/build-push-action@v5
+      - name: Generate SLSA Build Provenance Attestation (Backend)
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ${{ env.REGISTRY }}/${{ steps.meta.outputs.repo_lower }}-server
+          subject-digest: ${{ steps.build_backend.outputs.digest }}
+          push-to-registry: true
+
+      - name: Build & Push Frontend Image
+        id: build_frontend
+        uses: docker/build-push-action@v6
         with:
           context: ./frontend
           file: ./frontend/Dockerfile
-          push: false
-          tags: docuguard-client:latest
+          push: true
+          build-args: |
+            NEXT_PUBLIC_API_URL=${{ vars.PROD_API_URL || 'http://localhost:3001' }}
+          tags: |
+            ${{ env.REGISTRY }}/${{ steps.meta.outputs.repo_lower }}-client:${{ steps.meta.outputs.tag }}
+            ${{ env.REGISTRY }}/${{ steps.meta.outputs.repo_lower }}-client:latest
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
 
+      - name: Generate SLSA Build Provenance Attestation (Frontend)
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ${{ env.REGISTRY }}/${{ steps.meta.outputs.repo_lower }}-client
+          subject-digest: ${{ steps.build_frontend.outputs.digest }}
+          push-to-registry: true
+
+  # ─────────────────────────────────────────────────────────────
+  # STAGE 2: DEPLOY STAGING + SMOKE TEST
+  # ─────────────────────────────────────────────────────────────
+  deploy-staging:
+    name: Deploy to Staging & Smoke Verify
+    needs: [build-and-publish]
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: ${{ vars.STAGING_FRONTEND_URL || '' }}
+    steps:
+      - name: Trigger Staging Backend Deploy Hook (Render / Koyeb)
+        if: ${{ secrets.STAGING_BACKEND_DEPLOY_HOOK != '' }}
+        run: |
+          curl -fsSL -X POST "${{ secrets.STAGING_BACKEND_DEPLOY_HOOK }}"
+
+      - name: Trigger Staging Frontend Deploy Hook (Vercel)
+        if: ${{ secrets.STAGING_FRONTEND_DEPLOY_HOOK != '' }}
+        run: |
+          curl -fsSL -X POST "${{ secrets.STAGING_FRONTEND_DEPLOY_HOOK }}"
+
+      - name: Post-Deploy Health Check (Staging)
+        if: ${{ vars.STAGING_API_URL != '' }}
+        run: |
+          for i in 1 2 3 4 5; do
+            if curl -fsS "${{ vars.STAGING_API_URL }}/api/health"; then
+              echo "Staging API healthy!"
+              exit 0
+            fi
+            echo "Waiting for Staging API ($i/5)..."
+            sleep 15
+          done
+          exit 1
+
+  # ─────────────────────────────────────────────────────────────
+  # STAGE 3: DEPLOY PRODUCTION (Manual Approval Gate via GitHub Environment)
+  # ─────────────────────────────────────────────────────────────
+  deploy-production:
+    name: Deploy to Production & Verify SLA
+    needs: [build-and-publish, deploy-staging]
+    if: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') || inputs.deploy_target == 'production' }}
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ vars.PROD_FRONTEND_URL || '' }}
+    steps:
+      - name: Trigger Production Backend Deploy Hook
+        if: ${{ secrets.PROD_BACKEND_DEPLOY_HOOK != '' }}
+        run: |
+          curl -fsSL -X POST "${{ secrets.PROD_BACKEND_DEPLOY_HOOK }}"
+
+      - name: Trigger Production Frontend Deploy Hook
+        if: ${{ secrets.PROD_FRONTEND_DEPLOY_HOOK != '' }}
+        run: |
+          curl -fsSL -X POST "${{ secrets.PROD_FRONTEND_DEPLOY_HOOK }}"
+
+      - name: Production Smoke & Integrity Check
+        if: ${{ vars.PROD_API_URL != '' }}
+        run: |
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS "${{ vars.PROD_API_URL }}/api/health"; then
+              echo "Production API healthy!"
+              exit 0
+            fi
+            echo "Waiting for Production API ($i/6)..."
+            sleep 15
+          done
+          echo "::error::Production health check failed — trigger rollback in Render/Vercel!"
+          exit 1

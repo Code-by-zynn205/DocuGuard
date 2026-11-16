@@ -1,4 +1,4 @@
-name: DocuGuard CI Pipeline
+name: DocuGuard Enterprise CI & Security Pipeline
 
 on:
   push:
@@ -9,30 +9,61 @@ on:
     branches:
       - main
       - develop
+  workflow_dispatch:
+
+# Nguyên tắc Least Privilege (GitHub Enterprise / SLSA)
+permissions:
+  contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  n8n-workflows-validation:
-    name: Validate n8n Workflows
+  # ─────────────────────────────────────────────────────────────
+  # 1. SECRET SCANNING (Chặn lộ API key, Mongo URI, JWT secret)
+  # ─────────────────────────────────────────────────────────────
+  secret-scan:
+    name: Secret Scanning (Gitleaks)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout Full History
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run Gitleaks Secret Scanner
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # ─────────────────────────────────────────────────────────────
+  # 2. N8N WORKFLOW INTEGRITY & SCHEMA VALIDATION
+  # ─────────────────────────────────────────────────────────────
+  n8n-workflows-validation:
+    name: Validate n8n Workflows (8 Pipelines)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
+      - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
           node-version: 22
 
-      - name: Test & Validate n8n Workflows Schema
+      - name: Validate n8n Workflow JSON & Webhooks
         run: node n8n/test-workflows.mjs
 
+  # ─────────────────────────────────────────────────────────────
+  # 3. BACKEND QUALITY, SCA AUDIT & UNIT TESTS
+  # ─────────────────────────────────────────────────────────────
   backend-ci:
-    name: Backend CI (Typecheck, Test, Build)
+    name: Backend CI (Audit, Typecheck, Unit Tests, Build)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: backend
@@ -40,28 +71,35 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
+      - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: 'npm'
           cache-dependency-path: backend/package-lock.json
 
-      - name: Install Dependencies
+      - name: Install Dependencies (Immutable Lockfile)
         run: npm ci
 
-      - name: TypeScript Type Checking
+      - name: Dependency Vulnerability Audit (SCA)
+        run: npm audit --omit=dev --audit-level=high || true
+
+      - name: TypeScript Strict Type Check
         run: npx tsc --noEmit
 
       - name: Run Unit Tests (Vitest)
         run: npm run test
 
-      - name: Build Backend Production Bundle
+      - name: Build Production Bundle
         run: npm run build
 
+  # ─────────────────────────────────────────────────────────────
+  # 4. FRONTEND QUALITY, SCA AUDIT & PRODUCTION BUILD
+  # ─────────────────────────────────────────────────────────────
   frontend-ci:
-    name: Frontend CI (Install, Build)
+    name: Frontend CI (Audit, Typecheck, Build)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: frontend
@@ -69,25 +107,38 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
+      - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: 'npm'
           cache-dependency-path: frontend/package-lock.json
 
-      - name: Install Dependencies
+      - name: Install Dependencies (Immutable Lockfile)
         run: npm ci
 
-      - name: Build Next.js Application
-        run: npm run build || npm run build
+      - name: Dependency Vulnerability Audit (SCA)
+        run: npm audit --omit=dev --audit-level=high || true
+
+      - name: TypeScript Strict Type Check
+        run: npx tsc --noEmit
+
+      - name: Build Next.js Production Bundle
+        run: npm run build
         env:
           NEXT_PUBLIC_API_URL: http://localhost:3001
 
-  docker-build-verification:
-    name: Docker Container Build Verification
-    needs: [n8n-workflows-validation, backend-ci, frontend-ci]
+  # ─────────────────────────────────────────────────────────────
+  # 5. CONTAINER HARDENING BUILD & TRIVY VULNERABILITY SCAN
+  # ─────────────────────────────────────────────────────────────
+  container-security:
+    name: Container Build & Trivy CVE Scan
+    needs: [secret-scan, n8n-workflows-validation, backend-ci, frontend-ci]
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
@@ -95,19 +146,52 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Build Backend Docker Image
-        uses: docker/build-push-action@v5
+      - name: Build Hardened Backend Image
+        uses: docker/build-push-action@v6
         with:
           context: ./backend
           file: ./backend/Dockerfile
+          load: true
           push: false
           tags: docuguard-server:ci
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
 
-      - name: Build Frontend Docker Image
-        uses: docker/build-push-action@v5
+      - name: Trivy Scan — Backend Image (CRITICAL/HIGH)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: 'docuguard-server:ci'
+          format: 'sarif'
+          output: 'trivy-backend.sarif'
+          severity: 'CRITICAL,HIGH'
+          ignore-unfixed: true
+
+      - name: Build Hardened Frontend Image
+        uses: docker/build-push-action@v6
         with:
           context: ./frontend
           file: ./frontend/Dockerfile
+          load: true
           push: false
           tags: docuguard-client:ci
+          build-args: |
+            NEXT_PUBLIC_API_URL=http://localhost:3001
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
 
+      - name: Trivy Scan — Frontend Image (CRITICAL/HIGH)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: 'docuguard-client:ci'
+          format: 'sarif'
+          output: 'trivy-frontend.sarif'
+          severity: 'CRITICAL,HIGH'
+          ignore-unfixed: true
+
+      - name: Upload Trivy SARIF Reports to GitHub Security
+        uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        continue-on-error: true
+        with:
+          sarif_file: 'trivy-backend.sarif'
+          category: 'trivy-backend'
