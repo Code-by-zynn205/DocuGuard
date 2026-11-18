@@ -36,6 +36,7 @@ export enum AuditAction {
   // Auth actions
   AUTH_LOGIN = 'auth.login',
   AUTH_LOGOUT = 'auth.logout',
+  USER_ROLE_CHANGED = 'auth.role_changed',
 }
 
 export enum AuditEntityType {
