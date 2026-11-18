@@ -285,4 +285,21 @@ export class AuthController {
   ) {
     return this.authService.toggleUserStatus(targetUserId, admin.id);
   }
+
+  // ────────────────────────────────────────────────────────────────
+  // PATCH /api/auth/users/:id/role
+  // Admin only — Thay đổi vai trò người dùng (admin | reviewer | viewer)
+  // ────────────────────────────────────────────────────────────────
+  @Patch('users/:id/role')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('admin')
+  @HttpCode(HttpStatus.OK)
+  async updateUserRole(
+    @Param('id') targetUserId: string,
+    @Body() body: { role: string },
+    @CurrentUser() admin: AuthenticatedUser,
+    @Request() req: ExpressRequest,
+  ) {
+    return this.authService.updateUserRole(targetUserId, body.role, admin.id, getClientMeta(req));
+  }
 }

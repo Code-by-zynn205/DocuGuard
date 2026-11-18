@@ -102,6 +102,17 @@ export class AuthService {
     const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
     if (!isPasswordValid) return null;
 
+    // Đồng bộ chính sách duy nhất Admin allowlist (ADMIN_EMAILS)
+    const normalized = user.email.toLowerCase().trim();
+    const isAllowedAdmin = appConfig.adminEmails.includes(normalized);
+    if (user.role === UserRole.ADMIN && !isAllowedAdmin) {
+      user.role = UserRole.VIEWER;
+      await user.save();
+    } else if (isAllowedAdmin && user.role !== UserRole.ADMIN) {
+      user.role = UserRole.ADMIN;
+      await user.save();
+    }
+
     // Trả về user object không có password hash
     return {
       id: (user._id as { toString(): string }).toString(),
@@ -165,12 +176,22 @@ export class AuthService {
       throw new ConflictException(`Email "${dto.email}" đã được sử dụng trong hệ thống.`);
     }
 
-    // Validate role
+    // Validate role & chặn cấp quyền ADMIN cho email không nằm trong ADMIN_EMAILS
     const validRoles = Object.values(UserRole);
+    const normalizedEmail = dto.email.toLowerCase().trim();
     const validatedRole: UserRole =
       dto.role && validRoles.includes(dto.role as UserRole)
         ? (dto.role as UserRole)
         : UserRole.VIEWER;
+
+    if (
+      validatedRole === UserRole.ADMIN &&
+      !appConfig.adminEmails.includes(normalizedEmail)
+    ) {
+      throw new BadRequestException(
+        `Chỉ tài khoản được chỉ định (${appConfig.adminEmails.join(', ')}) mới được cấp quyền Admin.`,
+      );
+    }
 
     // Hash password
     const passwordHash = await bcrypt.hash(dto.password, this.PASSWORD_SALT_ROUNDS);
@@ -431,6 +452,68 @@ export class AuthService {
     };
   }
 
+  // ──────────────────────────────────────────────────────────────
+  // 11. updateUserRole — Phân quyền tài khoản (Admin only)
+  // ──────────────────────────────────────────────────────────────
+  async updateUserRole(
+    targetUserId: string,
+    nextRole: string,
+    adminId: string,
+    meta?: RequestMeta,
+  ): Promise<{ message: string; role: UserRole }> {
+    if (targetUserId === adminId) {
+      throw new BadRequestException('Không thể tự thay đổi quyền của chính mình.');
+    }
+
+    const validRoles = Object.values(UserRole);
+    if (!validRoles.includes(nextRole as UserRole)) {
+      throw new BadRequestException(
+        `Vai trò không hợp lệ. Chỉ chấp nhận: ${validRoles.join(', ')}.`,
+      );
+    }
+
+    const user = await this.userModel.findById(targetUserId);
+    if (!user) throw new NotFoundException('Không tìm thấy tài khoản.');
+
+    if (
+      nextRole === UserRole.ADMIN &&
+      !appConfig.adminEmails.includes(user.email.toLowerCase().trim())
+    ) {
+      throw new BadRequestException(
+        `Chỉ duy nhất ${appConfig.adminEmails.join(', ')} mới được phép giữ vai trò Admin.`,
+      );
+    }
+
+    const previousRole = user.role;
+    user.role = nextRole as UserRole;
+    // Xóa refresh token để buộc user nhận JWT mới mang role mới
+    user.refreshTokenHash = undefined;
+    await user.save();
+
+    await this.writeAuditLog({
+      action: AuditAction.USER_ROLE_CHANGED,
+      entityType: AuditEntityType.USER,
+      entityId: targetUserId,
+      userId: adminId,
+      userRole: UserRole.ADMIN,
+      meta,
+      status: 'success',
+      metadata: {
+        targetEmail: user.email,
+        previousRole,
+        newRole: user.role,
+        description: `Admin đổi quyền ${user.email}: ${previousRole} → ${user.role}`,
+      },
+    });
+
+    this.logger.log(`🛡️ Đổi quyền ${user.email}: ${previousRole} → ${user.role} bởi Admin #${adminId}`);
+
+    return {
+      message: `Đã cập nhật quyền của "${user.email}" thành ${user.role.toUpperCase()}.`,
+      role: user.role,
+    };
+  }
+
   /**
    * Đăng nhập hoặc tự tạo tài khoản qua Google OAuth (Gmail + Google Drive)
    */
@@ -456,12 +539,18 @@ export class AuthService {
     if (!user) {
       const randomSecret = crypto.randomBytes(32).toString('hex');
       const passwordHash = await bcrypt.hash(randomSecret, this.PASSWORD_SALT_ROUNDS);
+      // Nguyên tắc đặc quyền tối thiểu (Least Privilege):
+      // Chỉ cấp quyền ADMIN nếu email nằm trong ADMIN_EMAILS; mặc định mọi tài khoản Google mới là VIEWER.
+      const assignedRole = appConfig.adminEmails.includes(normalizedEmail)
+        ? UserRole.ADMIN
+        : UserRole.VIEWER;
+
       user = await this.userModel.create({
         email: normalizedEmail,
         passwordHash,
         fullName: params.fullName || normalizedEmail.split('@')[0],
         department: 'Google Workspace',
-        role: UserRole.ADMIN,
+        role: assignedRole,
         isActive: true,
         avatarUrl: params.avatarUrl,
         googleId: params.googleId,
@@ -473,6 +562,13 @@ export class AuthService {
     } else {
       if (!user.isActive) {
         throw new UnauthorizedException('Tài khoản đã bị vô hiệu hóa.');
+      }
+      // Thực thi chính sách duy nhất Admin allowlist ngay khi đăng nhập Google
+      const isAllowedAdmin = appConfig.adminEmails.includes(normalizedEmail);
+      if (isAllowedAdmin && user.role !== UserRole.ADMIN) {
+        user.role = UserRole.ADMIN;
+      } else if (!isAllowedAdmin && user.role === UserRole.ADMIN) {
+        user.role = UserRole.VIEWER;
       }
       user.googleId = params.googleId;
       user.googleAccessToken = params.accessToken;

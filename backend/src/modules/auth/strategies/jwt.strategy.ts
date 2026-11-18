@@ -53,11 +53,17 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       throw new UnauthorizedException('Tài khoản không tồn tại hoặc đã bị vô hiệu hóa.');
     }
 
+    // Luôn lấy role mới nhất từ DB và thực thi chính sách chỉ ADMIN_EMAILS mới có quyền admin
+    const normalizedEmail = user.email.toLowerCase().trim();
+    const isAllowedAdmin = appConfig.adminEmails.includes(normalizedEmail);
+    const effectiveRole =
+      user.role === 'admin' && !isAllowedAdmin ? 'viewer' : user.role;
+
     // Object này sẽ được gắn vào request.user
     return {
       id: payload.sub,
-      email: payload.email,
-      role: payload.role,
+      email: user.email,
+      role: effectiveRole,
       fullName: user.fullName,
       department: user.department,
     };
