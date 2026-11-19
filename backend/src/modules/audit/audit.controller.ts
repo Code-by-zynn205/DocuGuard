@@ -1,7 +1,12 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
+import { RolesGuard } from '../auth/guards/roles.guard.js';
+import { Roles } from '../auth/decorators/roles.decorator.js';
 import { AuditService } from './audit.service.js';
 
 @Controller('audit-logs')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('admin', 'reviewer')
 export class AuditController {
   constructor(private readonly auditService: AuditService) {}
 

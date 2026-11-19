@@ -1,5 +1,8 @@
-import { Body, Controller, Get, Param, Post, Query, Res } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, Res, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
+import { RolesGuard } from '../auth/guards/roles.guard.js';
+import { Roles } from '../auth/decorators/roles.decorator.js';
 import { RecoveryService } from './recovery.service.js';
 import { appConfig } from '../../config/app.config.js';
 
@@ -8,6 +11,8 @@ export class RecoveryController {
   constructor(private readonly recoveryService: RecoveryService) {}
 
   @Get()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('admin', 'reviewer')
   async findAll(
     @Query('status') status?: string,
     @Query('search') search?: string,
@@ -55,6 +60,8 @@ export class RecoveryController {
   }
 
   @Post('request')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('admin', 'reviewer')
   async createRequest(
     @Body() body: { documentId: string; reason?: string; approverEmail?: string },
   ) {
@@ -62,11 +69,15 @@ export class RecoveryController {
   }
 
   @Get(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('admin', 'reviewer')
   async findOne(@Param('id') id: string) {
     return this.recoveryService.findOne(id);
   }
 
   @Post(':id/approve')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('admin', 'reviewer')
   async approve(
     @Param('id') id: string,
     @Body('approvalNotes') approvalNotes?: string,
@@ -75,6 +86,8 @@ export class RecoveryController {
   }
 
   @Post(':id/reject')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('admin', 'reviewer')
   async reject(
     @Param('id') id: string,
     @Body('approvalNotes') approvalNotes?: string,

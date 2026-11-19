@@ -1,8 +1,13 @@
-import { Controller, Get, Post, Patch, Param, Body, Query } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Param, Body, Query, UseGuards } from '@nestjs/common';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
+import { RolesGuard } from '../auth/guards/roles.guard.js';
+import { Roles } from '../auth/decorators/roles.decorator.js';
 import { IncidentsService } from './incidents.service.js';
 import { CreateIncidentDto, UpdateIncidentStatusDto } from './dto/create-incident.dto.js';
 
 @Controller('incidents')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('admin', 'reviewer')
 export class IncidentsController {
   constructor(private readonly incidentsService: IncidentsService) {}
 

@@ -1,7 +1,9 @@
-import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { type ClipRequestDto, WebClipperService } from './web-clipper.service.js';
 
 @Controller('web-clipper')
+@UseGuards(JwtAuthGuard)
 export class WebClipperController {
   constructor(private readonly webClipperService: WebClipperService) {}
 

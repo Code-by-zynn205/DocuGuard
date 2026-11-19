@@ -1,7 +1,12 @@
-import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
+import { RolesGuard } from '../auth/guards/roles.guard.js';
+import { Roles } from '../auth/decorators/roles.decorator.js';
 import { HealthScannerService } from './health-scanner.service.js';
 
 @Controller('health-scanner')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('admin', 'reviewer')
 export class HealthScannerController {
   constructor(private readonly healthScannerService: HealthScannerService) {}
 
