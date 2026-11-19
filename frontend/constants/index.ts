@@ -47,6 +47,7 @@ export interface NavItem {
   icon: string;
   description: string;
   section: 'overview' | 'security' | 'operations';
+  allowedRoles?: readonly UserRole[];
 }
 
 export const NAV_ITEMS: readonly NavItem[] = [
@@ -70,6 +71,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: 'ShieldCheck',
     description: 'Quét sức khỏe & kiểm tra toàn vẹn',
     section: 'security',
+    allowedRoles: ['admin', 'reviewer', 'auditor'],
   },
   {
     label: 'Sự cố',
@@ -77,6 +79,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: 'AlertTriangle',
     description: 'Cảnh báo xâm phạm & theo dõi SLA',
     section: 'security',
+    allowedRoles: ['admin', 'reviewer', 'auditor'],
   },
   {
     label: 'Khôi phục',
@@ -84,6 +87,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: 'RotateCcw',
     description: 'Safe Recovery 1-Click & phê duyệt',
     section: 'security',
+    allowedRoles: ['admin', 'reviewer', 'auditor'],
   },
   {
     label: 'Audit Logs',
@@ -91,6 +95,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: 'ScrollText',
     description: 'Nhật ký kiểm toán bất biến',
     section: 'operations',
+    allowedRoles: ['admin', 'reviewer', 'auditor'],
   },
   {
     label: 'Tự động hóa',
@@ -98,6 +103,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: 'Workflow',
     description: 'Giám sát workflow n8n',
     section: 'operations',
+    allowedRoles: ['admin'],
   },
   {
     label: 'Drive & Clipper AI',
@@ -110,8 +116,9 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'Cài đặt',
     href: ROUTES.SETTINGS,
     icon: 'Settings',
-    description: 'Cấu hình hệ thống & thông báo',
+    description: 'Cấu hình hệ thống & phân quyền RBAC',
     section: 'operations',
+    allowedRoles: ['admin'],
   },
 ] as const;
 

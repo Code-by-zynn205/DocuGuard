@@ -57,7 +57,7 @@ export function useApi<T>(
     initialData = null,
     params,
     token,
-    mockFallback = true,
+    mockFallback = false,
     timeoutMs,
     onSuccess,
     onError,
