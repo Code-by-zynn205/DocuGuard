@@ -1,7 +1,9 @@
-import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { GoogleWorkspaceService } from './google-workspace.service.js';
 
 @Controller('google')
+@UseGuards(JwtAuthGuard)
 export class GoogleController {
   constructor(private readonly googleService: GoogleWorkspaceService) {}
 
