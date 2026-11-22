@@ -20,6 +20,7 @@ import { AuditAction, AuditEntityType } from '../../database/schemas/audit-log.s
 import { appConfig } from '../../config/app.config.js';
 import { N8nClient } from '../../integrations/n8n/n8n.client.js';
 import { AuditService } from '../audit/audit.service.js';
+import { GoogleWorkspaceService } from '../google/google-workspace.service.js';
 import { CreateDocumentDto, UpdateDocumentHealthDto } from './dto/create-document.dto.js';
 
 @Injectable()
@@ -35,6 +36,7 @@ export class DocumentsService {
     @InjectModel(Recovery.name) private readonly recoveryModel: Model<RecoveryDocument>,
     private readonly n8nClient: N8nClient,
     @Optional() private readonly auditService?: AuditService,
+    @Optional() private readonly googleWorkspace?: GoogleWorkspaceService,
   ) {
     this.storageDir = path.resolve(process.cwd(), appConfig.documentStoragePath);
     this.backupDir = path.resolve(this.storageDir, '..', 'backups');
@@ -276,8 +278,12 @@ export class DocumentsService {
 
   async verifyIntegrity(id: string) {
     const doc = await this.findOne(id);
+    const resolvedPath =
+      doc.filePath && fs.existsSync(doc.filePath)
+        ? doc.filePath
+        : path.resolve(this.storageDir, path.basename(doc.filePath || ''));
 
-    if (!fs.existsSync(doc.filePath)) {
+    if (!fs.existsSync(resolvedPath)) {
       doc.integrityStatus = IntegrityStatus.MISSING;
       doc.isMissing = true;
       const health = this.calculateHealthScore({
@@ -318,9 +324,10 @@ export class DocumentsService {
       };
     }
 
-    const fileBuffer = fs.readFileSync(doc.filePath);
+    const fileBuffer = fs.readFileSync(resolvedPath);
     const currentHash = crypto.createHash('sha256').update(fileBuffer).digest('hex');
-    const isIntact = currentHash === doc.fileHash;
+    const baselineHash = doc.backupHash || doc.fileHash;
+    const isIntact = currentHash === baselineHash;
 
     doc.lastIntegrityCheckAt = new Date();
 
@@ -551,7 +558,212 @@ export class DocumentsService {
     return doc;
   }
 
-  async softDelete(id: string) {
+  async updateDocument(
+    id: string,
+    dto: {
+      title?: string;
+      description?: string;
+      department?: string;
+      category?: string;
+      isConfidential?: boolean;
+      content?: string;
+      resealBaseline?: boolean;
+    },
+    actorEmail?: string,
+    actorRole?: string,
+  ) {
+    const doc = await this.findOne(id);
+    const changes: string[] = [];
+    let alertTriggered = false;
+    let incidentCode: string | undefined;
+
+    if (typeof dto.title === 'string' && dto.title.trim()) {
+      doc.title = dto.title.trim();
+      changes.push('tiêu đề');
+    }
+    if (typeof dto.description === 'string') {
+      doc.description = dto.description.trim();
+      changes.push('mô tả');
+    }
+    if (typeof dto.department === 'string' && dto.department.trim()) {
+      doc.department = dto.department.trim();
+      changes.push('phòng ban');
+    }
+    if (
+      typeof dto.category === 'string' &&
+      Object.values(DocumentCategory).includes(dto.category as DocumentCategory)
+    ) {
+      doc.category = dto.category as DocumentCategory;
+      changes.push('phân loại');
+    }
+    if (typeof dto.isConfidential === 'boolean') {
+      doc.isConfidential = dto.isConfidential;
+      changes.push('mức độ mật');
+    }
+
+    if (typeof dto.content === 'string') {
+      const buffer = Buffer.from(dto.content, 'utf-8');
+      const newHash = crypto.createHash('sha256').update(buffer).digest('hex');
+
+      const fileName = path.basename(doc.filePath || `${Date.now()}_${doc.originalFileName}`);
+      const existingLocalPath =
+        doc.filePath && fs.existsSync(doc.filePath)
+          ? doc.filePath
+          : path.resolve(this.storageDir, fileName);
+      const targetPath = path.resolve(this.storageDir, fileName);
+      const backupPath = path.resolve(this.backupDir, `${fileName}.backup`);
+
+      fs.mkdirSync(this.storageDir, { recursive: true });
+      fs.mkdirSync(this.backupDir, { recursive: true });
+
+      // Đảm bảo luôn giữ bản sao lưu sạch gốc trước khi ghi đè tệp hiện tại
+      if (!fs.existsSync(backupPath) && fs.existsSync(existingLocalPath)) {
+        fs.copyFileSync(existingLocalPath, backupPath);
+      }
+
+      const baselineHash = doc.backupHash || doc.fileHash;
+      const shouldReseal = Boolean(dto.resealBaseline) && actorRole === 'admin';
+      const contentChanged = newHash !== baselineHash;
+
+      fs.writeFileSync(targetPath, buffer);
+      doc.filePath = targetPath;
+      doc.backupFilePath = backupPath;
+      doc.fileSize = buffer.length;
+      doc.lastIntegrityCheckAt = new Date();
+
+      if (shouldReseal || !contentChanged) {
+        if (shouldReseal) {
+          fs.writeFileSync(backupPath, buffer);
+          doc.backupHash = newHash;
+          doc.currentVersion = (doc.currentVersion || 1) + 1;
+          changes.push(`niêm phong lại bản gốc v${doc.currentVersion}`);
+        }
+        doc.fileHash = newHash;
+        doc.integrityStatus = IntegrityStatus.INTACT;
+        const health = this.calculateHealthScore({
+          description: doc.description,
+          expiresAt: doc.expiresAt,
+          fileSize: doc.fileSize,
+          integrityStatus: IntegrityStatus.INTACT,
+        });
+        doc.healthScore = health.score;
+        doc.healthStatus = health.status;
+        doc.healthDeductions = health.deductions;
+      } else {
+        // Nội dung thay đổi so với bản gốc SHA-256 → KÍCH HOẠT CẢNH BÁO TOÀN VẸN NGAY LẬP TỨC
+        doc.backupHash = baselineHash;
+        doc.fileHash = newHash;
+        doc.integrityStatus = IntegrityStatus.TAMPERED;
+        const health = this.calculateHealthScore({
+          description: doc.description,
+          expiresAt: doc.expiresAt,
+          fileSize: doc.fileSize,
+          integrityStatus: IntegrityStatus.TAMPERED,
+        });
+        doc.healthScore = health.score;
+        doc.healthStatus = health.status;
+        doc.healthDeductions = health.deductions;
+        changes.push('thay đổi nội dung (lệch SHA-256 so với bản gốc)');
+
+        incidentCode = `INC-${Date.now().toString().slice(-6)}`;
+        const incident = await this.incidentModel.create({
+          incidentCode,
+          documentId: doc._id,
+          title: `Cảnh báo chỉnh sửa tài liệu (lệch SHA-256): ${doc.title}`,
+          severity: IncidentSeverity.CRITICAL,
+          type: IncidentType.INTEGRITY_VIOLATION,
+          status: IncidentStatus.OPEN,
+          description: `Tài khoản ${actorEmail || 'unknown'} đã thay đổi nội dung tệp "${doc.originalFileName}". SHA-256 bản gốc (${baselineHash.slice(0, 16)}...) ≠ SHA-256 hiện tại (${newHash.slice(0, 16)}...). Bản sao lưu sạch vẫn được giữ an toàn để khôi phục 1-Click.`,
+          timeline: [
+            {
+              action: 'CREATED',
+              note: `Phát hiện thay đổi nội dung SHA-256 bởi ${actorEmail || 'operator'}`,
+              timestamp: new Date(),
+            },
+          ],
+        });
+        alertTriggered = true;
+
+        await this.auditService?.logAction({
+          action: AuditAction.DOCUMENT_TAMPER_DETECTED,
+          entityType: AuditEntityType.DOCUMENT,
+          entityId: doc._id,
+          entityName: doc.title,
+          actorName: actorEmail || 'Quản trị viên DocuGuard',
+          severity: 'critical',
+          description: `Phát hiện thay đổi nội dung "${doc.title}" làm lệch SHA-256 — đã lập sự cố ${incidentCode}`,
+        });
+
+        // Kích hoạt n8n Incident Workflow (không chặn luồng)
+        this.n8nClient
+          .triggerIncidentWorkflow({
+            incidentId: incident._id.toString(),
+            documentId: doc._id.toString(),
+            title: doc.title,
+            expectedHash: baselineHash,
+            actualHash: newHash,
+            actorEmail,
+          })
+          .catch((err) => {
+            this.logger.warn(`Không thể trigger n8n incident workflow: ${err?.message}`);
+          });
+
+        // Gửi cảnh báo Gmail trực tiếp cho Admin
+        const alertRecipient = appConfig.adminEmails[0] || doc.ownerEmail;
+        if (alertRecipient && this.googleWorkspace) {
+          this.googleWorkspace
+            .sendGmail({
+              toEmail: alertRecipient,
+              subject: `[DocuGuard CẢNH BÁO SHA-256] Tài liệu "${doc.title}" vừa bị chỉnh sửa (${incidentCode})`,
+              htmlBody: `
+                <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;border:1px solid #fecdd3;border-radius:12px;padding:24px;background:#fff1f2;color:#1e293b;">
+                  <h2 style="margin-top:0;color:#be123c;">🚨 Cảnh báo thay đổi toàn vẹn SHA-256</h2>
+                  <p>Hệ thống <b>DocuGuard Integrity Watch</b> phát hiện tệp tài liệu vừa bị chỉnh sửa nội dung:</p>
+                  <ul>
+                    <li><b>Tài liệu:</b> ${doc.title} (${doc.originalFileName})</li>
+                    <li><b>Mã sự cố:</b> ${incidentCode}</li>
+                    <li><b>Người thực hiện:</b> ${actorEmail || 'Không xác định'}</li>
+                    <li><b>SHA-256 bản gốc:</b> <code>${baselineHash}</code></li>
+                    <li><b>SHA-256 hiện tại:</b> <code style="color:#be123c;">${newHash}</code></li>
+                  </ul>
+                  <p>Bản sao lưu sạch ban đầu vẫn được bảo vệ. Bạn có thể xem sự cố hoặc khôi phục 1-Click ngay tại:</p>
+                  <p>
+                    <a href="${appConfig.frontendOrigin}/incidents" style="display:inline-block;padding:10px 18px;background:#be123c;color:#fff;text-decoration:none;border-radius:8px;font-weight:bold;">Mở Trung tâm Sự cố</a>
+                    &nbsp;
+                    <a href="${appConfig.frontendOrigin}/recovery" style="display:inline-block;padding:10px 18px;background:#0284c7;color:#fff;text-decoration:none;border-radius:8px;font-weight:bold;">Khôi phục Safe Recovery</a>
+                  </p>
+                </div>
+              `,
+            })
+            .catch((err) => {
+              this.logger.warn(`Không thể gửi Gmail cảnh báo sửa tài liệu: ${err?.message}`);
+            });
+        }
+      }
+    }
+
+    await doc.save();
+
+    if (!alertTriggered) {
+      await this.auditService?.logAction({
+        action: AuditAction.DOCUMENT_UPDATE,
+        entityType: AuditEntityType.DOCUMENT,
+        entityId: doc._id,
+        entityName: doc.title,
+        actorName: actorEmail || 'Quản trị viên DocuGuard',
+        severity: 'info',
+        description: `Cập nhật tài liệu "${doc.title}" (${changes.join(', ') || 'metadata'})`,
+      });
+    }
+
+    return {
+      ...doc.toObject(),
+      alertTriggered,
+      incidentCode,
+    };
+  }
+
+  async softDelete(id: string, actorEmail?: string) {
     const doc = await this.findOne(id);
     doc.status = DocumentStatus.DELETED;
     await doc.save();
@@ -561,7 +773,7 @@ export class DocumentsService {
       entityType: AuditEntityType.DOCUMENT,
       entityId: doc._id,
       entityName: doc.title,
-      actorName: 'Quản trị viên DocuGuard',
+      actorName: actorEmail || 'Quản trị viên DocuGuard',
       severity: 'critical',
       description: `Xóa mềm tài liệu "${doc.title}" khỏi kho hoạt động`,
     });
@@ -571,11 +783,16 @@ export class DocumentsService {
 
   async getFileStream(id: string) {
     const doc = await this.findOne(id);
-    const localPath = fs.existsSync(doc.filePath)
-      ? doc.filePath
-      : path.resolve(this.storageDir, path.basename(doc.filePath || ''));
+    const candidates = [
+      doc.filePath,
+      path.resolve(this.storageDir, path.basename(doc.filePath || '')),
+      doc.backupFilePath,
+      path.resolve(this.backupDir, path.basename(doc.backupFilePath || '')),
+    ].filter((p): p is string => Boolean(p));
 
-    if (!fs.existsSync(localPath)) {
+    const localPath = candidates.find((p) => fs.existsSync(p));
+
+    if (!localPath) {
       throw new NotFoundException('Tệp vật lý không tồn tại');
     }
     return {
