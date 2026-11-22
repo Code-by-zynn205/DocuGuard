@@ -1,20 +1,26 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   CheckCircle2,
   Copy,
   Download,
+  ExternalLink,
   Eye,
   FileCode2,
   FileLock2,
+  FileSearch,
   FileText,
   HardDrive,
+  Loader2,
   Lock,
+  Pencil,
+  Save,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
+  Trash2,
   Upload,
   UploadCloud,
 } from 'lucide-react';
@@ -25,12 +31,15 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import {
   DOCUMENT_CATEGORY_LABELS,
+  ROLE_COLORS,
+  ROLE_LABELS,
   type StatusColorKey,
 } from '@/constants';
 import { useApi } from '@/hooks/useApi';
 import { useToast } from '@/hooks/useToast';
-import { apiClient, normalizeApiError } from '@/lib/api';
-import type { Document, DocumentCategory } from '@/types';
+import { apiClient, getApiBaseUrl, getAuthToken, normalizeApiError } from '@/lib/api';
+import { AUTH_CHANGE_EVENT, getAuthUser } from '@/lib/auth';
+import type { Document, DocumentCategory, UserRole } from '@/types';
 
 type VaultStatus = 'verified' | 'quarantined' | 'pending_scan';
 
@@ -134,14 +143,54 @@ export default function DocumentsPage() {
     refetch,
   } = useApi<Document[]>('/documents');
 
-  // Quản lý bổ sung/cập nhật cục bộ (upload mới & cách ly) trên nền dữ liệu từ API
+  // Quyền RBAC hiện tại (Xem / Sửa / Xóa)
+  const [userRole, setUserRole] = useState<UserRole>('viewer');
+  const canEdit = userRole === 'admin' || userRole === 'reviewer';
+  const canDelete = userRole === 'admin';
+
+  useEffect(() => {
+    const syncRole = () => setUserRole(getAuthUser()?.role ?? 'viewer');
+    syncRole();
+    window.addEventListener(AUTH_CHANGE_EVENT, syncRole);
+    return () => window.removeEventListener(AUTH_CHANGE_EVENT, syncRole);
+  }, []);
+
+  // Quản lý bổ sung/cập nhật cục bộ (upload mới, cách ly & đã xóa) trên nền dữ liệu từ API
   const [addedDocuments, setAddedDocuments] = useState<Document[]>([]);
   const [quarantinedIds, setQuarantinedIds] = useState<Record<string, boolean>>(
     {},
   );
+  const [deletedIds, setDeletedIds] = useState<Record<string, boolean>>({});
+
+  // State cho Modal Sửa tài liệu (metadata + nội dung file text)
+  const [editDoc, setEditDoc] = useState<Document | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editDepartment, setEditDepartment] = useState('');
+  const [editCategory, setEditCategory] = useState<DocumentCategory>('other');
+  const [editDescription, setEditDescription] = useState('');
+  const [editConfidential, setEditConfidential] = useState(false);
+  const [editIsTextFile, setEditIsTextFile] = useState(false);
+  const [editContent, setEditContent] = useState('');
+  const [editContentLoading, setEditContentLoading] = useState(false);
+  const [editResealBaseline, setEditResealBaseline] = useState(false);
+  const [editSaving, setEditSaving] = useState(false);
+
+  // State cho Modal xác nhận Xóa tài liệu (chỉ Admin)
+  const [deleteTargetDoc, setDeleteTargetDoc] = useState<Document | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [copiedHashId, setCopiedHashId] = useState<string | null>(null);
   const [selectedDoc, setSelectedDoc] = useState<Document | null>(null);
   const [aiActionLoading, setAiActionLoading] = useState<'classify' | 'invoice' | null>(null);
+
+  // State cho File Content Viewer Modal
+  const [previewDoc, setPreviewDoc] = useState<Document | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [previewKind, setPreviewKind] = useState<'pdf' | 'image' | 'text' | 'unsupported'>('unsupported');
+  const [previewBlobUrl, setPreviewBlobUrl] = useState<string | null>(null);
+  const [previewText, setPreviewText] = useState<string>('');
+  const [copiedPreviewText, setCopiedPreviewText] = useState(false);
+
   const [banner, setBanner] = useState<{
     type: 'success' | 'warning' | 'error';
     text: string;
@@ -166,7 +215,9 @@ export default function DocumentsPage() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const documents = useMemo(() => {
-    const merged = [...addedDocuments, ...(fetchedDocuments ?? [])];
+    const merged = [...addedDocuments, ...(fetchedDocuments ?? [])].filter(
+      (doc) => !deletedIds[doc._id],
+    );
     return merged.map((doc) =>
       quarantinedIds[doc._id]
         ? {
@@ -182,7 +233,7 @@ export default function DocumentsPage() {
           }
         : doc,
     );
-  }, [addedDocuments, fetchedDocuments, quarantinedIds]);
+  }, [addedDocuments, fetchedDocuments, quarantinedIds, deletedIds]);
 
   const vaultStats = useMemo(() => {
     let verified = 0;
@@ -224,17 +275,141 @@ export default function DocumentsPage() {
     }
   };
 
-  const handleDownload = (doc: Document) => {
-    const apiBase = (
-      process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001'
-    ).replace(/\/+$/, '');
+  // Giải phóng Object URL khi đóng modal xem nội dung file
+  useEffect(() => {
+    return () => {
+      if (previewBlobUrl) {
+        URL.revokeObjectURL(previewBlobUrl);
+      }
+    };
+  }, [previewBlobUrl]);
+
+  const closePreviewModal = () => {
+    if (previewBlobUrl) {
+      URL.revokeObjectURL(previewBlobUrl);
+      setPreviewBlobUrl(null);
+    }
+    setPreviewDoc(null);
+    setPreviewText('');
+    setPreviewError(null);
+    setCopiedPreviewText(false);
+  };
+
+  const detectPreviewKind = (doc: Document): 'pdf' | 'image' | 'text' | 'unsupported' => {
+    const mime = (doc.mimeType || '').toLowerCase();
+    const ext = getFileExtension(doc).toLowerCase();
+    if (mime === 'application/pdf' || ext === 'pdf') return 'pdf';
+    if (mime.startsWith('image/') || ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'].includes(ext)) {
+      return 'image';
+    }
+    if (
+      mime.startsWith('text/') ||
+      mime === 'application/json' ||
+      mime === 'application/xml' ||
+      ['txt', 'md', 'json', 'csv', 'xml', 'log', 'yaml', 'yml', 'html', 'css', 'js', 'ts'].includes(ext)
+    ) {
+      return 'text';
+    }
+    return 'unsupported';
+  };
+
+  const handleOpenPreview = async (doc: Document) => {
+    if (previewBlobUrl) {
+      URL.revokeObjectURL(previewBlobUrl);
+      setPreviewBlobUrl(null);
+    }
+    setPreviewDoc(doc);
+    setPreviewError(null);
+    setPreviewText('');
+    setCopiedPreviewText(false);
+
+    const kind = detectPreviewKind(doc);
+    setPreviewKind(kind);
+
+    if (kind === 'unsupported') {
+      setPreviewLoading(false);
+      return;
+    }
+
+    setPreviewLoading(true);
+    try {
+      const apiBase = getApiBaseUrl();
+      const token = getAuthToken();
+
+      const res = await fetch(`${apiBase}/api/documents/${doc._id}/content`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+
+      if (!res.ok) {
+        if (res.status === 404) {
+          throw new Error(
+            'Tệp vật lý chưa được lưu trên đĩa (tài liệu mẫu/metadata). Hãy tải lên tệp mới để xem nội dung trực tiếp.',
+          );
+        }
+        throw new Error(`Không thể tải nội dung tệp (HTTP ${res.status}).`);
+      }
+
+      if (kind === 'text') {
+        const rawText = await res.text();
+        let displayText = rawText;
+        if (getFileExtension(doc).toLowerCase() === 'json') {
+          try {
+            displayText = JSON.stringify(JSON.parse(rawText), null, 2);
+          } catch {
+            // Giữ nguyên text gốc nếu JSON không chuẩn
+          }
+        }
+        setPreviewText(
+          displayText.length > 200_000
+            ? `${displayText.slice(0, 200_000)}\n\n... [Đã rút gọn nội dung vượt quá 200KB — vui lòng tải xuống để xem đầy đủ]`
+            : displayText,
+        );
+      } else {
+        const blob = await res.blob();
+        const typedBlob =
+          kind === 'pdf' && blob.type !== 'application/pdf'
+            ? new Blob([blob], { type: 'application/pdf' })
+            : blob;
+        const url = URL.createObjectURL(typedBlob);
+        setPreviewBlobUrl(url);
+      }
+    } catch (err) {
+      setPreviewError(
+        err instanceof Error ? err.message : 'Không thể đọc nội dung tệp.',
+      );
+    } finally {
+      setPreviewLoading(false);
+    }
+  };
+
+  const handleDownload = async (doc: Document) => {
+    const apiBase = getApiBaseUrl();
 
     if (!isMock) {
-      window.open(
-        `${apiBase}/api/documents/${doc._id}/download`,
-        '_blank',
-        'noopener,noreferrer',
-      );
+      try {
+        const token = getAuthToken();
+        const res = await fetch(`${apiBase}/api/documents/${doc._id}/download`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        if (!res.ok) {
+          throw new Error(`Không thể tải xuống tệp (HTTP ${res.status}).`);
+        }
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = doc.originalFileName;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+        toast.success('Đã tải xuống tài liệu', doc.originalFileName);
+      } catch (err) {
+        toast.error(
+          'Tải xuống thất bại',
+          err instanceof Error ? err.message : 'Tệp vật lý không tồn tại.',
+        );
+      }
       return;
     }
 
@@ -268,6 +443,125 @@ export default function DocumentsPage() {
       type: 'success',
       text: `Đã tải xuống tệp chứng thực SHA-256 cho "${doc.originalFileName}".`,
     });
+  };
+
+  const handleOpenEdit = async (doc: Document) => {
+    if (!canEdit) return;
+    setEditDoc(doc);
+    setEditTitle(doc.title);
+    setEditDepartment(doc.department || '');
+    setEditCategory(doc.category || 'other');
+    setEditDescription(doc.description || '');
+    setEditConfidential(Boolean(doc.isConfidential));
+
+    const isText = detectPreviewKind(doc) === 'text';
+    setEditIsTextFile(isText);
+    setEditContent('');
+    setEditResealBaseline(false);
+
+    if (isText) {
+      setEditContentLoading(true);
+      try {
+        const apiBase = getApiBaseUrl();
+        const token = getAuthToken();
+        const res = await fetch(`${apiBase}/api/documents/${doc._id}/content`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        if (res.ok) {
+          setEditContent(await res.text());
+        }
+      } catch {
+        // Không chặn sửa metadata nếu tệp vật lý chưa tồn tại
+      } finally {
+        setEditContentLoading(false);
+      }
+    }
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editDoc || !canEdit) return;
+    setEditSaving(true);
+    try {
+      const payload: Record<string, unknown> = {
+        title: editTitle.trim(),
+        department: editDepartment.trim(),
+        category: editCategory,
+        description: editDescription.trim(),
+        isConfidential: editConfidential,
+      };
+      if (editIsTextFile && !editContentLoading) {
+        payload.content = editContent;
+        payload.resealBaseline = editResealBaseline;
+      }
+
+      const res = await apiClient.patch<
+        Document & { alertTriggered?: boolean; incidentCode?: string }
+      >(`/documents/${editDoc._id}`, payload, {
+        mockFallback: false,
+      });
+      await refetch();
+
+      if (res.data?.alertTriggered) {
+        const inc = res.data.incidentCode ?? 'INC-NEW';
+        toast.warning(
+          `Cảnh báo sai lệch SHA-256 (${inc})`,
+          `Đã phát hiện thay đổi nội dung "${editTitle}", tự động tạo sự cố bảo mật & gửi cảnh báo Gmail.`,
+        );
+        setBanner({
+          type: 'warning',
+          text: `🚨 Cảnh báo toàn vẹn SHA-256: Nội dung "${editTitle}" đã thay đổi so với bản gốc → Đã lập sự cố ${inc}, cập nhật chuông thông báo & gửi Gmail cảnh báo.`,
+        });
+      } else {
+        toast.success(
+          'Đã cập nhật tài liệu',
+          editResealBaseline
+            ? `Đã niêm phong bản gốc SHA-256 mới cho "${editTitle}".`
+            : `Đã cập nhật thông tin "${editTitle}".`,
+        );
+        setBanner({
+          type: 'success',
+          text: `Đã cập nhật tài liệu "${editTitle}" thành công.`,
+        });
+      }
+      setEditDoc(null);
+      setSelectedDoc(null);
+      if (previewDoc?._id === editDoc._id) {
+        closePreviewModal();
+      }
+    } catch (err) {
+      const msg = normalizeApiError(err);
+      toast.error('Cập nhật thất bại', msg);
+      setBanner({ type: 'error', text: msg });
+    } finally {
+      setEditSaving(false);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTargetDoc || !canDelete) return;
+    setDeleting(true);
+    try {
+      await apiClient.delete(`/documents/${deleteTargetDoc._id}`, {
+        mockFallback: false,
+      });
+      setDeletedIds((prev) => ({ ...prev, [deleteTargetDoc._id]: true }));
+      toast.success('Đã xóa tài liệu', `"${deleteTargetDoc.title}" đã được gỡ khỏi kho hoạt động.`);
+      setBanner({
+        type: 'warning',
+        text: `Đã xóa tài liệu "${deleteTargetDoc.title}" khỏi Document Vault.`,
+      });
+      if (selectedDoc?._id === deleteTargetDoc._id) setSelectedDoc(null);
+      if (previewDoc?._id === deleteTargetDoc._id) closePreviewModal();
+      setDeleteTargetDoc(null);
+      await refetch();
+    } catch (err) {
+      const msg = normalizeApiError(err);
+      toast.error('Xóa tài liệu thất bại', msg);
+      setBanner({ type: 'error', text: msg });
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const handleQuarantine = async (doc: Document) => {
@@ -500,8 +794,13 @@ export default function DocumentsPage() {
       key: 'originalFileName',
       header: 'Tên file',
       render: (doc) => (
-        <div className="flex items-start gap-3 min-w-[220px]">
-          <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-800 text-cyan-600 dark:text-cyan-400">
+        <button
+          type="button"
+          onClick={() => void handleOpenPreview(doc)}
+          title="Bấm để xem nội dung tệp"
+          className="group flex items-start gap-3 min-w-[220px] text-left cursor-pointer"
+        >
+          <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-800 text-cyan-600 dark:text-cyan-400 group-hover:bg-cyan-500/15 group-hover:ring-1 group-hover:ring-cyan-400/40 transition-all">
             {doc.isConfidential ? (
               <FileLock2 className="h-4 w-4" />
             ) : (
@@ -510,7 +809,7 @@ export default function DocumentsPage() {
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <p className="truncate font-semibold text-slate-900 dark:text-white max-w-[240px]">
+              <p className="truncate font-semibold text-slate-900 dark:text-white group-hover:text-cyan-600 dark:group-hover:text-cyan-400 group-hover:underline underline-offset-4 transition-colors max-w-[240px]">
                 {doc.title}
               </p>
               {doc.isConfidential && (
@@ -527,10 +826,13 @@ export default function DocumentsPage() {
               {doc.originalFileName}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-400">
-              {doc.department} • v{doc.currentVersion}
+              {doc.department} • v{doc.currentVersion}{' '}
+              <span className="text-cyan-500/80 opacity-0 group-hover:opacity-100 transition-opacity">
+                • Bấm để xem
+              </span>
             </p>
           </div>
-        </div>
+        </button>
       ),
     },
     {
@@ -650,6 +952,15 @@ export default function DocumentsPage() {
         return (
           <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
             <Button
+              variant="primary"
+              size="sm"
+              onClick={() => void handleOpenPreview(doc)}
+              title="Xem trực tiếp nội dung tệp"
+              leftIcon={<FileSearch className="h-3.5 w-3.5" />}
+            >
+              Xem file
+            </Button>
+            <Button
               variant="ghost"
               size="sm"
               onClick={() => setSelectedDoc(doc)}
@@ -661,26 +972,51 @@ export default function DocumentsPage() {
             <Button
               variant="secondary"
               size="sm"
-              onClick={() => handleDownload(doc)}
+              onClick={() => void handleDownload(doc)}
               title="Tải xuống tệp"
               leftIcon={<Download className="h-3.5 w-3.5" />}
             >
               Tải
             </Button>
-            <Button
-              variant="danger"
-              size="sm"
-              disabled={isQuarantined}
-              onClick={() => void handleQuarantine(doc)}
-              title={
-                isQuarantined
-                  ? 'Tài liệu đã được cách ly'
-                  : 'Cách ly tài liệu khỏi truy cập thông thường'
-              }
-              leftIcon={<ShieldAlert className="h-3.5 w-3.5" />}
-            >
-              {isQuarantined ? 'Đã cách ly' : 'Cách ly'}
-            </Button>
+            {canEdit && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => void handleOpenEdit(doc)}
+                title="Sửa thông tin & nội dung tệp"
+                leftIcon={<Pencil className="h-3.5 w-3.5" />}
+              >
+                Sửa
+              </Button>
+            )}
+            {canEdit && (
+              <Button
+                variant="danger"
+                size="sm"
+                disabled={isQuarantined}
+                onClick={() => void handleQuarantine(doc)}
+                title={
+                  isQuarantined
+                    ? 'Tài liệu đã được cách ly'
+                    : 'Cách ly tài liệu khỏi truy cập thông thường'
+                }
+                leftIcon={<ShieldAlert className="h-3.5 w-3.5" />}
+              >
+                {isQuarantined ? 'Đã cách ly' : 'Cách ly'}
+              </Button>
+            )}
+            {canDelete && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setDeleteTargetDoc(doc)}
+                title="Xóa tài liệu (Chỉ Admin)"
+                className="text-rose-500 hover:bg-rose-500/10 hover:text-rose-400"
+                leftIcon={<Trash2 className="h-3.5 w-3.5" />}
+              >
+                Xóa
+              </Button>
+            )}
           </div>
         );
       },
@@ -692,32 +1028,35 @@ export default function DocumentsPage() {
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
               Document Vault
             </h1>
-            {isMock && (
-              <Badge status="active" showDot>
-                Standalone Vault
-              </Badge>
-            )}
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide ${ROLE_COLORS[userRole]}`}
+            >
+              {ROLE_LABELS[userRole]}:{' '}
+              {canDelete ? 'Xem • Sửa • Xóa' : canEdit ? 'Xem • Sửa' : 'Chỉ xem'}
+            </span>
           </div>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Kho lưu trữ tài liệu mã hóa chữ ký số SHA-256, chấm điểm rủi ro và cách ly bất thường.
+            Kho lưu trữ tài liệu mã hóa chữ ký số SHA-256 — bấm trực tiếp vào tên tệp để xem nội dung.
           </p>
         </div>
 
-        <Button
-          variant="primary"
-          size="md"
-          onClick={() => {
-            resetUploadModal();
-            setUploadModalOpen(true);
-          }}
-          leftIcon={<Upload className="h-4 w-4" />}
-        >
-          Upload Document
-        </Button>
+        {canEdit && (
+          <Button
+            variant="primary"
+            size="md"
+            onClick={() => {
+              resetUploadModal();
+              setUploadModalOpen(true);
+            }}
+            leftIcon={<Upload className="h-4 w-4" />}
+          >
+            Upload Document
+          </Button>
+        )}
       </div>
 
       {/* Status Banner */}
@@ -747,8 +1086,8 @@ export default function DocumentsPage() {
         </div>
       )}
 
-      {/* Vault Summary Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Vault Summary Strip (Clean Hairline Metrics — no heavy boxes) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-y border-slate-200/80 dark:border-white/[0.07] divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-white/[0.07]">
         <StatCard
           title="Tổng tệp trong Vault"
           value={vaultStats.total}
@@ -1201,6 +1540,358 @@ export default function DocumentsPage() {
                 </div>
               </div>
             )}
+          </div>
+        )}
+      </Modal>
+
+      {/* File Content Viewer Modal */}
+      <Modal
+        isOpen={Boolean(previewDoc)}
+        onClose={closePreviewModal}
+        title={previewDoc?.title ?? 'Xem nội dung tệp'}
+        description={
+          previewDoc
+            ? `${previewDoc.originalFileName} • ${getFileExtension(previewDoc)} (${formatBytes(previewDoc.fileSize)})`
+            : undefined
+        }
+        size="xl"
+        footer={
+          previewDoc && (
+            <>
+              {previewKind === 'text' && previewText && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(previewText);
+                      setCopiedPreviewText(true);
+                      toast.success('Đã sao chép nội dung tệp', previewDoc.originalFileName);
+                      setTimeout(() => setCopiedPreviewText(false), 1800);
+                    } catch {
+                      toast.warning('Không thể sao chép vào clipboard', '');
+                    }
+                  }}
+                  leftIcon={
+                    copiedPreviewText ? (
+                      <Check className="h-3.5 w-3.5 text-emerald-500" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )
+                  }
+                >
+                  {copiedPreviewText ? 'Đã sao chép' : 'Sao chép nội dung'}
+                </Button>
+              )}
+              {Boolean(previewDoc.metadata?.driveWebViewLink) && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() =>
+                    window.open(
+                      String(previewDoc.metadata?.driveWebViewLink),
+                      '_blank',
+                      'noopener,noreferrer',
+                    )
+                  }
+                  leftIcon={<ExternalLink className="h-3.5 w-3.5" />}
+                >
+                  Mở Google Drive
+                </Button>
+              )}
+              {previewBlobUrl && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => window.open(previewBlobUrl, '_blank', 'noopener,noreferrer')}
+                  leftIcon={<ExternalLink className="h-3.5 w-3.5" />}
+                >
+                  Mở tab mới
+                </Button>
+              )}
+              {canEdit && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    const target = previewDoc;
+                    closePreviewModal();
+                    void handleOpenEdit(target);
+                  }}
+                  leftIcon={<Pencil className="h-3.5 w-3.5" />}
+                >
+                  Sửa
+                </Button>
+              )}
+              {canDelete && (
+                <Button
+                  variant="danger"
+                  size="sm"
+                  onClick={() => setDeleteTargetDoc(previewDoc)}
+                  leftIcon={<Trash2 className="h-3.5 w-3.5" />}
+                >
+                  Xóa
+                </Button>
+              )}
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => void handleDownload(previewDoc)}
+                leftIcon={<Download className="h-3.5 w-3.5" />}
+              >
+                Tải xuống
+              </Button>
+              <Button variant="ghost" size="sm" onClick={closePreviewModal}>
+                Đóng
+              </Button>
+            </>
+          )
+        }
+      >
+        {previewDoc && (
+          <div className="space-y-3">
+            {previewLoading ? (
+              <div className="flex h-[55vh] flex-col items-center justify-center gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60">
+                <Loader2 className="h-6 w-6 animate-spin text-cyan-500" />
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                  Đang tải và giải mã nội dung tệp từ Vault...
+                </p>
+              </div>
+            ) : previewError ? (
+              <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-amber-500/30 bg-amber-500/5 px-6 py-12 text-center">
+                <ShieldAlert className="h-8 w-8 text-amber-500" />
+                <div className="max-w-md space-y-1">
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                    Không thể hiển thị tệp vật lý
+                  </p>
+                  <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                    {previewError}
+                  </p>
+                </div>
+                {previewDoc.description && (
+                  <div className="mt-2 w-full max-w-lg rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 text-left text-xs text-slate-600 dark:text-slate-300">
+                    <p className="mb-1 font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                      Mô tả lưu trữ
+                    </p>
+                    <p>{previewDoc.description}</p>
+                  </div>
+                )}
+              </div>
+            ) : previewKind === 'pdf' && previewBlobUrl ? (
+              <iframe
+                src={previewBlobUrl}
+                title={`Xem trước ${previewDoc.originalFileName}`}
+                className="h-[68vh] w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white"
+              />
+            ) : previewKind === 'image' && previewBlobUrl ? (
+              <div className="flex max-h-[68vh] items-center justify-center overflow-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-950/90 p-4">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={previewBlobUrl}
+                  alt={previewDoc.originalFileName}
+                  className="max-h-[62vh] max-w-full rounded-lg object-contain shadow-lg"
+                />
+              </div>
+            ) : previewKind === 'text' ? (
+              <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-950">
+                <div className="flex items-center justify-between border-b border-slate-800 px-4 py-2 font-mono text-[11px] text-slate-400">
+                  <span>{previewDoc.originalFileName}</span>
+                  <span>
+                    {previewText.split('\n').length} dòng • {previewText.length.toLocaleString('vi-VN')} ký tự
+                  </span>
+                </div>
+                <pre className="max-h-[62vh] overflow-auto p-4 font-mono text-xs leading-relaxed text-slate-200 whitespace-pre-wrap break-words">
+                  {previewText || '(Tệp rỗng)'}
+                </pre>
+              </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 px-6 py-12 text-center">
+                <FileText className="h-9 w-9 text-cyan-500" />
+                <div className="max-w-md space-y-1">
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                    Định dạng {getFileExtension(previewDoc)} chưa hỗ trợ xem trực tiếp trên trình duyệt
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Hệ thống hỗ trợ xem trực tiếp PDF, hình ảnh (PNG/JPG/WEBP/SVG) và tệp văn bản (TXT/JSON/CSV/MD/XML/LOG). Vui lòng bấm <strong>Tải xuống</strong> để mở tệp này.
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </Modal>
+
+      {/* Edit Document Modal (Sửa Metadata + Nội dung tệp text — Admin & Reviewer) */}
+      <Modal
+        isOpen={Boolean(editDoc)}
+        onClose={() => setEditDoc(null)}
+        title={`Sửa tài liệu: ${editDoc?.originalFileName ?? ''}`}
+        description="Chỉnh sửa thông tin hoặc nội dung tệp văn bản. Lưu nội dung mới sẽ tự động tăng phiên bản và niêm phong lại mã SHA-256."
+        size="xl"
+      >
+        {editDoc && (
+          <form onSubmit={handleSaveEdit} className="space-y-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Tiêu đề tài liệu
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editTitle}
+                  onChange={(e) => setEditTitle(e.target.value)}
+                  className="h-9 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-sm text-slate-900 dark:text-white focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Phòng ban
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editDepartment}
+                  onChange={(e) => setEditDepartment(e.target.value)}
+                  className="h-9 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-sm text-slate-900 dark:text-white focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Phân loại
+                </label>
+                <select
+                  value={editCategory}
+                  onChange={(e) => setEditCategory(e.target.value as DocumentCategory)}
+                  className="h-9 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-sm text-slate-900 dark:text-white focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
+                >
+                  {(Object.keys(DOCUMENT_CATEGORY_LABELS) as DocumentCategory[]).map(
+                    (cat) => (
+                      <option key={cat} value={cat}>
+                        {DOCUMENT_CATEGORY_LABELS[cat]}
+                      </option>
+                    ),
+                  )}
+                </select>
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Mô tả
+                </label>
+                <textarea
+                  rows={2}
+                  value={editDescription}
+                  onChange={(e) => setEditDescription(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 p-2.5 text-sm text-slate-900 dark:text-white focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
+                />
+              </div>
+
+              <label className="sm:col-span-2 flex items-center gap-2.5 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={editConfidential}
+                  onChange={(e) => setEditConfidential(e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 text-cyan-600 focus:ring-cyan-500"
+                />
+                Đánh dấu là tài liệu tối mật (yêu cầu duyệt 2 lớp khi khôi phục)
+              </label>
+            </div>
+
+            {editIsTextFile && (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    Nội dung tệp ({editDoc.originalFileName})
+                  </label>
+                  <span className="font-mono text-[11px] text-amber-500">
+                    {editResealBaseline
+                      ? 'Sẽ niêm phong lại bản gốc SHA-256'
+                      : 'Sửa nội dung sẽ kích hoạt cảnh báo SHA-256'}
+                  </span>
+                </div>
+                {editContentLoading ? (
+                  <div className="flex h-48 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-950 text-xs text-slate-400">
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin text-cyan-400" />
+                    Đang tải nội dung tệp...
+                  </div>
+                ) : (
+                  <textarea
+                    rows={11}
+                    value={editContent}
+                    onChange={(e) => setEditContent(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-950 p-3.5 font-mono text-xs leading-relaxed text-slate-200 focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
+                  />
+                )}
+                {canDelete && (
+                  <label className="flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 px-3 py-2 text-[11px] text-slate-600 dark:text-slate-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={editResealBaseline}
+                      onChange={(e) => setEditResealBaseline(e.target.checked)}
+                      className="h-3.5 w-3.5 rounded border-slate-300 text-cyan-600 focus:ring-cyan-500"
+                    />
+                    <span>
+                      <strong>Admin Re-seal:</strong> Niêm phong bản chỉnh sửa này thành bản gốc SHA-256 mới (không tạo cảnh báo sai lệch)
+                    </span>
+                  </label>
+                )}
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 border-t border-slate-200 dark:border-slate-800 pt-4">
+              <Button variant="secondary" onClick={() => setEditDoc(null)}>
+                Hủy
+              </Button>
+              <Button
+                type="submit"
+                variant="primary"
+                loading={editSaving}
+                leftIcon={<Save className="h-4 w-4" />}
+              >
+                Lưu thay đổi
+              </Button>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      {/* Delete Confirmation Modal (Chỉ Admin) */}
+      <Modal
+        isOpen={Boolean(deleteTargetDoc)}
+        onClose={() => setDeleteTargetDoc(null)}
+        title="Xác nhận xóa tài liệu"
+        description="Thao tác này chỉ dành cho Admin và sẽ được ghi nhận vào Audit Logs."
+        size="sm"
+        footer={
+          deleteTargetDoc && (
+            <>
+              <Button variant="secondary" onClick={() => setDeleteTargetDoc(null)}>
+                Hủy
+              </Button>
+              <Button
+                variant="danger"
+                loading={deleting}
+                onClick={() => void handleConfirmDelete()}
+                leftIcon={<Trash2 className="h-4 w-4" />}
+              >
+                Xác nhận xóa
+              </Button>
+            </>
+          )
+        }
+      >
+        {deleteTargetDoc && (
+          <div className="space-y-2 text-xs text-slate-600 dark:text-slate-300">
+            <p>
+              Bạn có chắc chắn muốn xóa tài liệu{' '}
+              <strong className="text-slate-900 dark:text-white">
+                {deleteTargetDoc.title}
+              </strong>{' '}
+              (<code className="font-mono">{deleteTargetDoc.originalFileName}</code>) khỏi kho hoạt động không?
+            </p>
           </div>
         )}
       </Modal>
