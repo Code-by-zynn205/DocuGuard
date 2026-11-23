@@ -128,6 +128,35 @@ const DEFAULT_WORKFLOWS: AutomationWorkflowRecord[] = [
     successCount: 0,
     failureCount: 0,
   },
+  {
+    _id: 'wf-contract-expiry-sentinel',
+    name: 'DocuGuard — Giám Sát Hợp Đồng Hết Hạn & Gia Hạn AI',
+    workflowKey: 'contract-expiry-sentinel',
+    workflowType: WorkflowType.RENEWAL_REMINDER,
+    description:
+      'Quét định kỳ 08:00 mỗi ngày các hợp đồng sắp hết hạn (<=7 ngày / <=30 ngày), phân tầng SLA và tự động lập Incident nhắc gia hạn.',
+    isActive: true,
+    webhookPath: '/webhook/contract-expiry-sentinel',
+    scheduleCron: '0 8 * * *',
+    n8nWorkflowId: 'contractExpirySentinel',
+    lastStatus: 'idle',
+    successCount: 0,
+    failureCount: 0,
+  },
+  {
+    _id: 'wf-error-dead-letter-guard',
+    name: 'DocuGuard — Global Error Trigger & Dead-Letter Guard (n8n)',
+    workflowKey: 'error-dead-letter-guard',
+    workflowType: WorkflowType.WORKFLOW_MONITOR,
+    description:
+      'Áp dụng mẫu Error Workflow của n8n-io/n8n: bắt toàn bộ lỗi thực thi từ mọi node, lưu Dead-Letter về DocuGuard Audit Logs và chống lỗi âm thầm.',
+    isActive: true,
+    webhookPath: '/webhook/error-dead-letter-guard',
+    n8nWorkflowId: 'errorDeadLetterGuard',
+    lastStatus: 'idle',
+    successCount: 0,
+    failureCount: 0,
+  },
 ];
 
 @Injectable()
@@ -350,6 +379,74 @@ export class AutomationService implements OnModuleInit {
     return workflows.map((wf) => this.mapWorkflowRecord(wf, logs));
   }
 
+  async getExecutionHistory(limit = 25) {
+    const logs = await this.automationLogModel
+      .find({})
+      .sort({ startedAt: -1 })
+      .limit(limit)
+      .exec();
+
+    return logs.map((log) => ({
+      _id: String(log._id),
+      workflowName: log.workflowName ?? log.workflowType,
+      workflowType: log.workflowType,
+      n8nWorkflowId: log.n8nWorkflowId,
+      n8nExecutionId: log.n8nExecutionId,
+      triggerSource: log.triggerSource,
+      status: log.status,
+      durationMs: log.durationMs,
+      scannedDocumentsCount: log.scannedDocumentsCount ?? 0,
+      incidentsCreatedCount: log.incidentsCreatedCount ?? 0,
+      notificationsSentCount: log.notificationsSentCount ?? 0,
+      errorDetails: log.errorDetails,
+      startedAt: log.startedAt?.toISOString(),
+      completedAt: log.completedAt?.toISOString(),
+      payload: log.payload,
+    }));
+  }
+
+  async recordErrorReport(body: {
+    workflowId?: string;
+    workflowName?: string;
+    executionId?: string;
+    lastNodeExecuted?: string;
+    errorMessage?: string;
+    failedAt?: string;
+  }) {
+    const startedAt = body.failedAt ? new Date(body.failedAt) : new Date();
+    const safeName = body.workflowName || 'DocuGuard n8n Workflow';
+    const detailText = `[Node: ${body.lastNodeExecuted || 'unknown'}] ${body.errorMessage || 'Unhandled execution error'}`;
+
+    const created = await this.automationLogModel.create({
+      workflowType: WorkflowType.WORKFLOW_MONITOR,
+      workflowName: safeName,
+      n8nWorkflowId: body.workflowId,
+      n8nExecutionId: body.executionId,
+      triggerSource: TriggerSource.WEBHOOK,
+      status: WorkflowExecutionStatus.FAILED,
+      errorDetails: detailText,
+      startedAt,
+      completedAt: new Date(),
+      durationMs: 1,
+      payload: body as Record<string, unknown>,
+    });
+
+    await this.auditService?.logAction({
+      action: AuditAction.WORKFLOW_FAILURE_ALERT,
+      entityType: AuditEntityType.WORKFLOW,
+      entityName: safeName,
+      actorName: 'n8n Global Error Trigger',
+      severity: 'critical',
+      description: `Dead-Letter Error captured (${body.executionId || 'no-exec-id'}): ${detailText}`,
+    });
+
+    return {
+      recorded: true,
+      logId: String(created?._id ?? ''),
+      workflowName: safeName,
+    };
+  }
+
   async toggleActive(id: string, isActive: boolean) {
     const wf = await this.collection.findOne({ _id: id as any });
     if (!wf) {
@@ -500,6 +597,35 @@ export class AutomationService implements OnModuleInit {
         details = {
           documentId: targetDoc ? String(targetDoc._id) : null,
           ownerEmail,
+          webhookDelivered: true,
+        };
+      } else if (wf.workflowKey === 'contract-expiry-sentinel') {
+        const ownerEmail = await this.findDefaultOwnerEmail();
+        const delivered = await this.n8nClient.triggerContractExpirySentinel({
+          triggerSource,
+          workflowId: id,
+          ownerEmail,
+          lookaheadDays: 30,
+        });
+        this.assertWebhookDelivered(delivered, wf.webhookPath);
+        notificationsDelta = 1;
+        details = {
+          ownerEmail,
+          lookaheadDays: 30,
+          webhookDelivered: true,
+        };
+      } else if (wf.workflowKey === 'error-dead-letter-guard') {
+        const delivered = await this.n8nClient.triggerErrorDeadLetterGuard({
+          triggerSource,
+          workflowId: id,
+          workflowName: wf.name,
+          executionId: `self-test-${Date.now()}`,
+          lastNodeExecuted: 'AutomationCenterSelfCheck',
+          errorMessage: 'Kiểm thử kết nối kênh Dead-Letter Error Trigger',
+        });
+        this.assertWebhookDelivered(delivered, wf.webhookPath);
+        details = {
+          deadLetterCheck: true,
           webhookDelivered: true,
         };
       } else {
