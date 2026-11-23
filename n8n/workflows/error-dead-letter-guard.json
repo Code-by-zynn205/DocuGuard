@@ -1,0 +1,104 @@
+{
+  "name": "DocuGuard - Global Error Trigger & Dead-Letter Guard",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "error-trigger-01",
+      "name": "n8n Global Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [220, 220]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "error-dead-letter-guard",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "webhook-dlq-02",
+      "name": "Webhook: Error Dead-Letter Guard",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "webhookId": "error-dead-letter-guard",
+      "position": [220, 420]
+    },
+    {
+      "parameters": {
+        "jsCode": "const payload = $input.first().json || {};\nconst execution = payload.execution || {};\nconst workflow = payload.workflow || {};\nconst errorObj = execution.error || payload.error || {};\n\nreturn [{\n  json: {\n    workflowId: workflow.id || payload.workflowId || 'unknown',\n    workflowName: workflow.name || payload.workflowName || 'DocuGuard Workflow',\n    executionId: execution.id || payload.executionId || ('dlq-' + Date.now()),\n    lastNodeExecuted: execution.lastNodeExecuted || payload.lastNodeExecuted || 'Unknown Node',\n    errorMessage: errorObj.message || payload.errorMessage || 'Unhandled n8n execution error',\n    failedAt: new Date().toISOString()\n  }\n}];"
+      },
+      "id": "code-normalize-error-03",
+      "name": "Normalize Error Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [500, 320]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.BACKEND_INTERNAL_URL || 'http://docuguard-server:3001') + '/api/automation/error-report' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-DocuGuard-Secret",
+              "value": "={{ $env.N8N_WEBHOOK_SECRET || 'change-me-in-production' }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "http-report-error-04",
+      "name": "Persist Dead-Letter to DocuGuard",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "continueOnFail": true,
+      "position": [780, 320]
+    }
+  ],
+  "connections": {
+    "n8n Global Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Normalize Error Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook: Error Dead-Letter Guard": {
+      "main": [
+        [
+          {
+            "node": "Normalize Error Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Error Context": {
+      "main": [
+        [
+          {
+            "node": "Persist Dead-Letter to DocuGuard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "dg-error-dlq-guard-v1"
+}

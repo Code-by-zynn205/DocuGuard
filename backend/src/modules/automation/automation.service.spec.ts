@@ -61,6 +61,8 @@ describe('AutomationService - n8n Workflow Triggers', () => {
       triggerWebClipper: vi.fn().mockResolvedValue(true),
       triggerPdfClassify: vi.fn().mockResolvedValue(true),
       triggerInvoiceAudit: vi.fn().mockResolvedValue(true),
+      triggerContractExpirySentinel: vi.fn().mockResolvedValue(true),
+      triggerErrorDeadLetterGuard: vi.fn().mockResolvedValue(true),
     };
 
     service = new AutomationService(mockConnection, mockLogModel, mockN8nClient);
@@ -164,6 +166,48 @@ describe('AutomationService - n8n Workflow Triggers', () => {
       expect.objectContaining({
         documentId: '6af77f8846bf5f8c38e73823',
         ownerEmail: 'vyltn.23ite@vku.udn.vn',
+      }),
+    );
+  });
+
+  it('kích hoạt Contract Expiry Sentinel với lookaheadDays = 30', async () => {
+    workflowsCol.findOne.mockResolvedValue({
+      _id: 'wf-contract-expiry-sentinel',
+      name: 'DocuGuard — Giám Sát Hợp Đồng Hết Hạn & Gia Hạn AI',
+      workflowKey: 'contract-expiry-sentinel',
+      workflowType: WorkflowType.RENEWAL_REMINDER,
+      webhookPath: '/webhook/contract-expiry-sentinel',
+      isActive: true,
+    });
+
+    const result = await service.triggerWorkflow('wf-contract-expiry-sentinel', 'manual');
+
+    expect(result.success).toBe(true);
+    expect(mockN8nClient.triggerContractExpirySentinel).toHaveBeenCalledWith(
+      expect.objectContaining({
+        lookaheadDays: 30,
+        ownerEmail: 'vyltn.23ite@vku.udn.vn',
+      }),
+    );
+  });
+
+  it('ghi nhận Dead-Letter Error Report từ n8n Error Trigger', async () => {
+    mockLogModel.create.mockResolvedValue({ _id: 'err-log-1' });
+
+    const res = await service.recordErrorReport({
+      workflowId: 'wf-123',
+      workflowName: 'DocuGuard Invoice Audit',
+      executionId: 'exec-999',
+      lastNodeExecuted: 'Groq AI Parser',
+      errorMessage: '429 Rate Limit',
+    });
+
+    expect(res.recorded).toBe(true);
+    expect(mockLogModel.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workflowName: 'DocuGuard Invoice Audit',
+        n8nExecutionId: 'exec-999',
+        errorDetails: '[Node: Groq AI Parser] 429 Rate Limit',
       }),
     );
   });

@@ -116,4 +116,18 @@ export class N8nClient {
   async triggerInvoiceAudit(payload: Record<string, unknown>): Promise<boolean> {
     return this.postWebhook('invoice-audit', payload);
   }
+
+  /**
+   * Trigger workflow Giám sát Hợp đồng Sắp Hết Hạn & Gia hạn AI
+   */
+  async triggerContractExpirySentinel(payload: Record<string, unknown>): Promise<boolean> {
+    return this.postWebhook('contract-expiry-sentinel', payload);
+  }
+
+  /**
+   * Trigger workflow Global Error Trigger & Dead-Letter Guard (n8n-io/n8n pattern)
+   */
+  async triggerErrorDeadLetterGuard(payload: Record<string, unknown>): Promise<boolean> {
+    return this.postWebhook('error-dead-letter-guard', payload);
+  }
 }
