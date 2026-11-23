@@ -10,6 +10,10 @@ const workflows = [
   { file: 'incident-auto-resolution.json', expectedWebhook: 'incident-resolution' },
   { file: 'safe-recovery.json', expectedWebhook: 'safe-recovery' },
   { file: 'web-clipper-ai.json', expectedWebhook: 'web-clipper' },
+  { file: 'pdf-classification-rename.json', expectedWebhook: 'pdf-classify-rename' },
+  { file: 'invoice-ai-audit.json', expectedWebhook: 'invoice-audit' },
+  { file: 'contract-expiry-sentinel.json', expectedWebhook: 'contract-expiry-sentinel' },
+  { file: 'error-dead-letter-guard.json', expectedWebhook: 'error-dead-letter-guard' },
 ];
 
 console.log('[INFO] Kiểm tra tính hợp lệ và toàn vẹn của các workflow n8n...\n');
