@@ -30,8 +30,8 @@ export default function RootLayout({
       lang="vi"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-slate-50 dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-100">
-        <Suspense fallback={<div className="min-h-screen bg-slate-950" />}>
+      <body className="min-h-full bg-[#f8fafc] dark:bg-[#06080f] font-sans text-slate-950 dark:text-slate-100">
+        <Suspense fallback={<div className="min-h-screen bg-[#06080f]" />}>
           <AppShell>{children}</AppShell>
         </Suspense>
       </body>
