@@ -4,20 +4,24 @@
 
 :root {
   --background: #f8fafc;
-  --foreground: #0f172a;
+  --foreground: #090d16;
   --surface: #ffffff;
   --surface-muted: #f1f5f9;
   --border-subtle: #e2e8f0;
   --accent: #0891b2;
+  --accent-secondary: #4f46e5;
+  --accent-foreground: #ffffff;
 }
 
 :root.dark {
-  --background: #020617;
-  --foreground: #f1f5f9;
-  --surface: #0f172a;
-  --surface-muted: #1e293b;
-  --border-subtle: #1e293b;
-  --accent: #06b6d4;
+  --background: #06080f;
+  --foreground: #f8fafc;
+  --surface: #0c111d;
+  --surface-muted: #131a2b;
+  --border-subtle: rgba(148, 163, 184, 0.14);
+  --accent: #22d3ee;
+  --accent-secondary: #818cf8;
+  --accent-foreground: #04131c;
 }
 
 @theme inline {
@@ -27,8 +31,12 @@
   --color-surface-muted: var(--surface-muted);
   --color-border-subtle: var(--border-subtle);
   --color-cyber-accent: var(--accent);
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
@@ -40,7 +48,79 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Custom sleek scrollbar for SOC dashboards */
+/* Fine architectural grid */
+.bg-grid-subtle {
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.08) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+
+.dark .bg-grid-subtle {
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.06) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+
+/* Atmospheric hero spotlight mesh (Linear / Stripe / Wiz inspired) */
+.bg-hero-mesh {
+  background-image:
+    radial-gradient(ellipse 65% 50% at 18% -10%, rgba(6, 182, 212, 0.22), transparent 65%),
+    radial-gradient(ellipse 55% 45% at 85% 5%, rgba(99, 102, 241, 0.2), transparent 65%),
+    radial-gradient(ellipse 40% 35% at 50% 100%, rgba(16, 185, 129, 0.1), transparent 70%);
+}
+
+/* Machined glass & bento card surface with subtle inner top-edge light */
+.bento-card {
+  position: relative;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.045) 0%,
+    rgba(255, 255, 255, 0.015) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.08),
+    0 20px 45px -24px rgba(0, 0, 0, 0.75);
+  transition:
+    border-color 0.25s ease,
+    transform 0.25s ease,
+    box-shadow 0.25s ease;
+}
+
+.bento-card:hover {
+  border-color: rgba(34, 211, 238, 0.35);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.14),
+    0 24px 50px -20px rgba(6, 182, 212, 0.22);
+  transform: translateY(-2px);
+}
+
+/* Gradient brand typography */
+.text-gradient-brand {
+  background: linear-gradient(110deg, #ffffff 10%, #67e8f9 55%, #818cf8 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Subtle animated scan beam */
+@keyframes pulse-glow {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+.animate-pulse-glow {
+  animation: pulse-glow 4s ease-in-out infinite;
+}
+
+/* Precision minimal scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -51,10 +131,10 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(100, 116, 139, 0.35);
+  background: rgba(148, 163, 184, 0.28);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(100, 116, 139, 0.55);
+  background: rgba(148, 163, 184, 0.48);
 }
