@@ -34,20 +34,20 @@ import type {
 interface TrendDayPoint {
   day: string;
   dateLabel: string;
+  dateKey: string;
   scans: number;
   risks: number;
   avgScore: number;
 }
 
-const SEVEN_DAY_TREND: TrendDayPoint[] = [
-  { day: 'T2', dateLabel: '06/11', scans: 42, risks: 2, avgScore: 91 },
-  { day: 'T3', dateLabel: '07/11', scans: 45, risks: 1, avgScore: 93 },
-  { day: 'T4', dateLabel: '08/11', scans: 46, risks: 3, avgScore: 86 },
-  { day: 'T5', dateLabel: '09/11', scans: 47, risks: 2, avgScore: 88 },
-  { day: 'T6', dateLabel: '10/11', scans: 48, risks: 4, avgScore: 79 },
-  { day: 'T7', dateLabel: '11/11', scans: 48, risks: 2, avgScore: 82 },
-  { day: 'CN', dateLabel: '12/11', scans: 51, risks: 3, avgScore: 76 },
-];
+const WEEKDAY_VI = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'] as const;
+
+function toLocalDateKey(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
 
 type RawDashboardStats = DashboardSummary & {
   averageHealthScore?: number;
@@ -164,9 +164,77 @@ export default function DashboardPage() {
     return sorted[0] ?? null;
   }, [recoveries]);
 
+  // Tính toán thống kê 7 ngày gần nhất hoàn toàn từ dữ liệu thật (documents, auditLogs, incidents)
+  const sevenDayTrend = useMemo<TrendDayPoint[]>(() => {
+    const today = new Date();
+    const buckets: TrendDayPoint[] = [];
+
+    for (let offset = 6; offset >= 0; offset -= 1) {
+      const d = new Date(today);
+      d.setHours(0, 0, 0, 0);
+      d.setDate(d.getDate() - offset);
+      const dateKey = toLocalDateKey(d);
+      const dd = String(d.getDate()).padStart(2, '0');
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      buckets.push({
+        day: WEEKDAY_VI[d.getDay()],
+        dateLabel: `${dd}/${mm}`,
+        dateKey,
+        scans: 0,
+        risks: 0,
+        avgScore: healthScorePercent,
+      });
+    }
+
+    const byKey = new Map(buckets.map((b) => [b.dateKey, b]));
+
+    for (const log of auditLogs ?? []) {
+      const dt = new Date(log.createdAt);
+      if (Number.isNaN(dt.getTime())) continue;
+      const bucket = byKey.get(toLocalDateKey(dt));
+      if (bucket) bucket.scans += 1;
+    }
+
+    for (const doc of documents ?? []) {
+      const rawDate = doc.lastHealthScanAt ?? doc.updatedAt ?? doc.createdAt;
+      if (!rawDate) continue;
+      const dt = new Date(rawDate);
+      if (Number.isNaN(dt.getTime())) continue;
+      const bucket = byKey.get(toLocalDateKey(dt));
+      if (bucket) bucket.scans += 1;
+    }
+
+    for (const inc of incidents ?? []) {
+      const dt = new Date(inc.createdAt);
+      if (Number.isNaN(dt.getTime())) continue;
+      const bucket = byKey.get(toLocalDateKey(dt));
+      if (bucket) bucket.risks += 1;
+    }
+
+    return buckets;
+  }, [auditLogs, documents, incidents, healthScorePercent]);
+
+  const totalSevenDayEvents = useMemo(
+    () => sevenDayTrend.reduce((sum, p) => sum + p.scans, 0),
+    [sevenDayTrend],
+  );
+
+  const docsAddedLast7Days = useMemo(() => {
+    const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    return (documents ?? []).filter((doc) => {
+      const t = new Date(doc.createdAt).getTime();
+      return !Number.isNaN(t) && t >= cutoff;
+    }).length;
+  }, [documents]);
+
   const maxScans = useMemo(
-    () => Math.max(...SEVEN_DAY_TREND.map((d) => d.scans), 1),
-    [],
+    () => Math.max(...sevenDayTrend.map((d) => d.scans), 1),
+    [sevenDayTrend],
+  );
+
+  const maxRisks = useMemo(
+    () => Math.max(...sevenDayTrend.map((d) => d.risks), 1),
+    [sevenDayTrend],
   );
 
   const healthTone =
@@ -273,7 +341,7 @@ export default function DashboardPage() {
     },
   ];
 
-  const activePoint = hoveredDay ?? SEVEN_DAY_TREND[SEVEN_DAY_TREND.length - 1];
+  const activePoint = hoveredDay ?? sevenDayTrend[sevenDayTrend.length - 1];
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
@@ -343,8 +411,11 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* Top Row: 4 StatCards */}
-      <section aria-label="Chỉ số bảo mật tổng quan" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {/* Top Row: Clean Hairline KPI Strip (Vercel / Stripe style — no heavy boxes) */}
+      <section
+        aria-label="Chỉ số bảo mật tổng quan"
+        className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 border-y border-slate-200/80 dark:border-white/[0.07] divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-white/[0.07]"
+      >
         <StatCard
           title="Tổng tài liệu được bảo vệ"
           value={totalProtectedDocs}
@@ -352,8 +423,11 @@ export default function DashboardPage() {
           loading={statsLoading && docsLoading}
           icon={<FileCheck2 className="h-5 w-5" />}
           trend={{
-            value: '+3 tuần này',
-            direction: 'up',
+            value:
+              docsAddedLast7Days > 0
+                ? `+${docsAddedLast7Days} tuần này`
+                : 'Không có tệp mới tuần này',
+            direction: docsAddedLast7Days > 0 ? 'up' : 'neutral',
             label: 'SHA-256 indexed',
           }}
           subtitle={`${stats?.healthyDocuments ?? 0} khỏe mạnh`}
@@ -410,115 +484,103 @@ export default function DashboardPage() {
         />
       </section>
 
-      {/* Middle Section: 7-Day Scan & Risk Trend Chart + Recent Critical Incidents */}
-      <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      {/* Middle Section: Open Split — 7-Day Trend + Critical Incidents (No nested boxes) */}
+      <section className="grid grid-cols-1 gap-8 border-b border-slate-200/80 dark:border-white/[0.07] pb-8 lg:grid-cols-12 lg:gap-0 lg:divide-x lg:divide-slate-200/80 dark:lg:divide-white/[0.07]">
         {/* 7-Day Trend Chart */}
-        <div className="lg:col-span-7 flex flex-col justify-between rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 shadow-xs">
+        <div className="lg:col-span-7 flex flex-col justify-between lg:pr-8">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-                Xu hướng quét &amp; phát hiện rủi ro (7 ngày qua)
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+                Xu hướng quét &amp; phát hiện rủi ro (7 ngày)
               </h2>
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                So sánh lượt kiểm tra SHA-256 định kỳ và số bất thường phát hiện mỗi ngày.
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
+                Ngày {activePoint.day} ({activePoint.dateLabel}) •{' '}
+                <span className="text-cyan-600 dark:text-cyan-400 font-medium">
+                  {activePoint.scans} lượt quét
+                </span>{' '}
+                •{' '}
+                <span className="text-rose-600 dark:text-rose-400 font-medium">
+                  {activePoint.risks} rủi ro
+                </span>{' '}
+                • Health{' '}
+                <span className="text-emerald-600 dark:text-emerald-400 font-medium">
+                  {activePoint.avgScore}%
+                </span>
               </p>
             </div>
 
-            <div className="flex items-center gap-4 text-xs">
-              <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
-                <span className="h-2.5 w-2.5 rounded-xs bg-cyan-500" />
+            <div className="flex items-center gap-4 text-[11px] text-slate-500 dark:text-zinc-400">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-cyan-500" />
                 Lượt quét
               </span>
-              <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
-                <span className="h-2.5 w-2.5 rounded-xs bg-rose-500" />
-                Rủi ro phát hiện
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-rose-500" />
+                Rủi ro
               </span>
             </div>
           </div>
 
-          {/* Interactive SVG + CSS Bar/Line Visualization */}
-          <div className="mt-5 rounded-xl border border-slate-100 dark:border-slate-800/80 bg-slate-50/70 dark:bg-slate-950/50 p-4">
-            {/* Active Day Readout */}
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs">
-              <span className="font-semibold text-slate-700 dark:text-slate-200">
-                Ngày {activePoint.day} ({activePoint.dateLabel})
-              </span>
-              <div className="flex items-center gap-4 tabular-nums">
-                <span className="text-cyan-600 dark:text-cyan-400 font-medium">
-                  Quét: <strong>{activePoint.scans}</strong> tệp
-                </span>
-                <span className="text-rose-600 dark:text-rose-400 font-medium">
-                  Rủi ro: <strong>{activePoint.risks}</strong> cảnh báo
-                </span>
-                <span className="text-emerald-600 dark:text-emerald-400 font-medium">
-                  Health TB: <strong>{activePoint.avgScore}%</strong>
-                </span>
-              </div>
+          {/* Open Chart directly on canvas */}
+          <div className="relative mt-6 h-52 pt-4">
+            <div className="pointer-events-none absolute inset-x-0 top-4 bottom-7 flex flex-col justify-between">
+              {[100, 66, 33, 0].map((mark) => (
+                <div
+                  key={mark}
+                  className="border-b border-dashed border-slate-200/80 dark:border-white/[0.06]"
+                />
+              ))}
             </div>
 
-            {/* Chart Bars + SVG Risk Overlay */}
-            <div className="relative h-48 pt-4">
-              {/* Horizontal Guide Lines */}
-              <div className="pointer-events-none absolute inset-x-0 top-4 bottom-7 flex flex-col justify-between">
-                {[100, 66, 33, 0].map((mark) => (
-                  <div
-                    key={mark}
-                    className="border-b border-dashed border-slate-200 dark:border-slate-800/90"
-                  />
-                ))}
-              </div>
+            <div className="relative z-10 grid h-full grid-cols-7 items-end gap-2 sm:gap-4 pb-7">
+              {sevenDayTrend.map((point) => {
+                const scanHeightPct =
+                  point.scans > 0
+                    ? Math.max(12, Math.round((point.scans / maxScans) * 100))
+                    : 4;
+                const riskHeightPct =
+                  point.risks > 0
+                    ? Math.max(12, Math.round((point.risks / maxRisks) * 100))
+                    : 4;
+                const isSelected = activePoint.dateKey === point.dateKey;
 
-              {/* Bars */}
-              <div className="relative z-10 grid h-full grid-cols-7 items-end gap-2 sm:gap-4 pb-7">
-                {SEVEN_DAY_TREND.map((point) => {
-                  const scanHeightPct = Math.max(
-                    14,
-                    Math.round((point.scans / maxScans) * 100),
-                  );
-                  const riskHeightPct = Math.max(
-                    8,
-                    Math.min(100, point.risks * 20),
-                  );
-                  const isSelected = activePoint.day === point.day;
+                return (
+                  <button
+                    key={point.dateKey}
+                    type="button"
+                    onMouseEnter={() => setHoveredDay(point)}
+                    onFocus={() => setHoveredDay(point)}
+                    className={[
+                      'group relative flex h-full flex-col items-center justify-end rounded-lg px-1 pt-2 transition-colors cursor-pointer',
+                      isSelected
+                        ? 'bg-cyan-500/[0.07]'
+                        : 'hover:bg-slate-100/70 dark:hover:bg-white/[0.03]',
+                    ].join(' ')}
+                  >
+                    <div className="flex h-full w-full items-end justify-center gap-1.5">
+                      <div
+                        style={{ height: `${scanHeightPct}%` }}
+                        className="w-3 sm:w-3.5 rounded-t bg-gradient-to-t from-cyan-600 to-cyan-400 transition-all duration-300 group-hover:brightness-110"
+                        title={`${point.scans} sự kiện quét/kiểm tra`}
+                      />
+                      <div
+                        style={{ height: `${riskHeightPct}%` }}
+                        className="w-2.5 sm:w-3 rounded-t bg-gradient-to-t from-rose-600 to-amber-400 transition-all duration-300 group-hover:brightness-110"
+                        title={`${point.risks} sự cố phát hiện`}
+                      />
+                    </div>
 
-                  return (
-                    <button
-                      key={point.day}
-                      type="button"
-                      onMouseEnter={() => setHoveredDay(point)}
-                      onFocus={() => setHoveredDay(point)}
-                      className={[
-                        'group relative flex h-full flex-col items-center justify-end rounded-lg px-1 pt-2 transition-colors cursor-pointer',
-                        isSelected
-                          ? 'bg-cyan-500/8 dark:bg-cyan-500/10'
-                          : 'hover:bg-slate-200/50 dark:hover:bg-slate-800/40',
-                      ].join(' ')}
-                    >
-                      <div className="flex h-full w-full items-end justify-center gap-1.5">
-                        <div
-                          style={{ height: `${scanHeightPct}%` }}
-                          className="w-3 sm:w-4 rounded-t-md bg-gradient-to-t from-cyan-600 to-cyan-400 transition-all duration-300 group-hover:brightness-110"
-                          title={`${point.scans} lượt quét`}
-                        />
-                        <div
-                          style={{ height: `${riskHeightPct}%` }}
-                          className="w-2.5 sm:w-3 rounded-t-md bg-gradient-to-t from-rose-600 to-amber-400 transition-all duration-300 group-hover:brightness-110"
-                          title={`${point.risks} rủi ro`}
-                        />
-                      </div>
-
-                      <span className="absolute -bottom-6 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                        {point.day}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+                    <span className="absolute -bottom-6 text-[11px] font-medium text-slate-400 dark:text-zinc-500">
+                      {point.day}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          <div className="mt-4 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-            <span>Tổng lượt quét 7 ngày: 327 tài liệu</span>
+          <div className="mt-5 flex items-center justify-between text-xs text-slate-500 dark:text-zinc-500">
+            <span>Tổng sự kiện quét &amp; kiểm tra 7 ngày: {totalSevenDayEvents}</span>
             <Link
               href={ROUTES.HEALTH_SCANNER}
               className="inline-flex items-center gap-1 font-medium text-cyan-600 dark:text-cyan-400 hover:underline"
@@ -529,30 +591,30 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {/* Recent Critical Incidents */}
-        <div className="lg:col-span-5 flex flex-col rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-xs overflow-hidden">
-          <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-4">
+        {/* Recent Critical Incidents (Clean list, no card box) */}
+        <div className="lg:col-span-5 flex flex-col lg:pl-8">
+          <div className="flex items-center justify-between pb-3">
             <div className="flex items-center gap-2">
               <ShieldAlert className="h-4 w-4 text-rose-500" />
-              <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-                Sự cố nghiêm trọng gần đây
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+                Sự cố gần đây
               </h2>
             </div>
             <Link
               href={ROUTES.INCIDENTS}
               className="text-xs font-medium text-cyan-600 dark:text-cyan-400 hover:underline"
             >
-              Quản lý sự cố
+              Xem tất cả
             </Link>
           </div>
 
-          <div className="flex-1 divide-y divide-slate-100 dark:divide-slate-800/80 p-5">
+          <div className="flex-1 divide-y divide-slate-100 dark:divide-white/[0.05]">
             {incidentsLoading ? (
-              <div className="space-y-3">
+              <div className="space-y-3 py-2">
                 {Array.from({ length: 3 }).map((_, idx) => (
                   <div
                     key={idx}
-                    className="h-16 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800"
+                    className="h-14 animate-pulse rounded bg-slate-100 dark:bg-zinc-800/80"
                   />
                 ))}
               </div>
@@ -560,11 +622,11 @@ export default function DashboardPage() {
               criticalAndRecentIncidents.map((inc) => (
                 <div
                   key={inc._id}
-                  className="py-3.5 first:pt-0 last:pb-0 flex flex-col gap-2"
+                  className="py-3 first:pt-1 last:pb-0 flex flex-col gap-1.5"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="font-mono text-xs font-semibold text-cyan-600 dark:text-cyan-400">
+                      <span className="font-mono text-[11px] font-semibold text-cyan-600 dark:text-cyan-400">
                         {inc.incidentCode}
                       </span>
                       <Badge
@@ -576,12 +638,12 @@ export default function DashboardPage() {
                     <Badge status={inc.status} />
                   </div>
 
-                  <p className="text-sm font-medium text-slate-800 dark:text-slate-100 line-clamp-2">
+                  <p className="text-xs font-medium text-slate-800 dark:text-zinc-200 line-clamp-1">
                     {inc.title}
                   </p>
 
-                  <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
-                    <span>Phát hiện: {formatDateTime(inc.createdAt)}</span>
+                  <div className="flex items-center justify-between text-[11px] text-slate-400 dark:text-zinc-500">
+                    <span>{formatDateTime(inc.createdAt)}</span>
                     {inc.slaDeadline && (
                       <span className="font-mono text-amber-600 dark:text-amber-400">
                         SLA: {formatRelativeTime(inc.slaDeadline)}
@@ -591,13 +653,10 @@ export default function DashboardPage() {
                 </div>
               ))
             ) : (
-              <div className="flex h-full min-h-[200px] flex-col items-center justify-center text-center">
-                <ShieldCheck className="h-8 w-8 text-emerald-500" />
-                <p className="mt-2 text-sm font-medium text-slate-700 dark:text-slate-200">
+              <div className="flex h-full min-h-[180px] flex-col items-center justify-center text-center">
+                <ShieldCheck className="h-7 w-7 text-emerald-500" />
+                <p className="mt-2 text-xs font-medium text-slate-700 dark:text-zinc-200">
                   Không có sự cố nghiêm trọng nào
-                </p>
-                <p className="mt-1 text-xs text-slate-500">
-                  Tất cả tệp đang ở trạng thái giám sát an toàn.
                 </p>
               </div>
             )}
@@ -605,107 +664,51 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      {/* Bottom Section: Latest Audit Logs + Quick Actions */}
-      <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-9">
-          <div className="mb-3 flex items-center justify-between">
-            <div>
-              <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-                Nhật ký hoạt động mới nhất
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Theo dõi các sự kiện toàn vẹn tệp, phê duyệt khôi phục và workflow tự động.
-              </p>
-            </div>
-            <Link
-              href={ROUTES.AUDIT_LOGS}
-              className="inline-flex items-center gap-1 text-xs font-medium text-cyan-600 dark:text-cyan-400 hover:underline"
-            >
-              Xem toàn bộ Audit Log
-              <ArrowRight className="h-3.5 w-3.5" />
+      {/* Bottom Section: Full-width Frameless Audit Logs + Inline Quick Links */}
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+              Nhật ký hoạt động mới nhất
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
+              Theo dõi các sự kiện toàn vẹn tệp, phê duyệt khôi phục và workflow tự động.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href={ROUTES.DOCUMENTS}>
+              <Button variant="ghost" size="sm" leftIcon={<Upload className="h-3.5 w-3.5" />}>
+                Kho tài liệu
+              </Button>
+            </Link>
+            <Link href={ROUTES.RECOVERY}>
+              <Button variant="ghost" size="sm" leftIcon={<RotateCcw className="h-3.5 w-3.5" />}>
+                Safe Recovery
+              </Button>
+            </Link>
+            <Link href={ROUTES.AUDIT_LOGS}>
+              <Button variant="secondary" size="sm" rightIcon={<ArrowRight className="h-3.5 w-3.5" />}>
+                Toàn bộ Audit Log
+              </Button>
             </Link>
           </div>
-
-          <DataTable
-            data={auditLogs ?? []}
-            columns={auditColumns}
-            loading={auditLoading}
-            searchable
-            searchPlaceholder="Lọc theo hành động, đối tượng hoặc email..."
-            filterLabel="Trạng thái"
-            filterKey="status"
-            filterOptions={[
-              { label: 'Thành công', value: 'success' },
-              { label: 'Thất bại', value: 'failure' },
-            ]}
-            emptyTitle="Chưa có nhật ký hoạt động"
-            emptyDescription="Các thao tác bảo mật sẽ được ghi nhận tự động tại đây."
-          />
         </div>
 
-        {/* Quick Actions Panel */}
-        <aside className="lg:col-span-3 space-y-4">
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 shadow-xs">
-            <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-              Thao tác nhanh
-            </h2>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Điều hướng nhanh tới các tác vụ phản ứng sự cố &amp; bảo vệ tài liệu.
-            </p>
-
-            <div className="mt-4 flex flex-col gap-2.5">
-              <Button
-                variant="primary"
-                fullWidth
-                loading={scanning}
-                onClick={handleRunHealthScan}
-                leftIcon={<ScanSearch className="h-4 w-4" />}
-              >
-                Quét toàn vẹn hệ thống
-              </Button>
-
-              <Link href={ROUTES.DOCUMENTS} className="block">
-                <Button
-                  variant="secondary"
-                  fullWidth
-                  leftIcon={<Upload className="h-4 w-4" />}
-                >
-                  Tải lên tài liệu mới
-                </Button>
-              </Link>
-
-              <Link href={ROUTES.RECOVERY} className="block">
-                <Button
-                  variant="secondary"
-                  fullWidth
-                  leftIcon={<RotateCcw className="h-4 w-4" />}
-                >
-                  Safe Recovery 1-Click
-                </Button>
-              </Link>
-
-              <Link href={ROUTES.INCIDENTS} className="block">
-                <Button
-                  variant="danger"
-                  fullWidth
-                  leftIcon={<ShieldAlert className="h-4 w-4" />}
-                >
-                  Xử lý sự cố ({openIncidentsCount})
-                </Button>
-              </Link>
-
-              <Link href={ROUTES.AUTOMATION} className="block">
-                <Button
-                  variant="ghost"
-                  fullWidth
-                  leftIcon={<FileText className="h-4 w-4" />}
-                >
-                  Kiểm tra n8n Workflows
-                </Button>
-              </Link>
-            </div>
-          </div>
-        </aside>
+        <DataTable
+          data={auditLogs ?? []}
+          columns={auditColumns}
+          loading={auditLoading}
+          searchable
+          searchPlaceholder="Lọc theo hành động, đối tượng hoặc email..."
+          filterLabel="Trạng thái"
+          filterKey="status"
+          filterOptions={[
+            { label: 'Thành công', value: 'success' },
+            { label: 'Thất bại', value: 'failure' },
+          ]}
+          emptyTitle="Chưa có nhật ký hoạt động"
+          emptyDescription="Các thao tác bảo mật sẽ được ghi nhận tự động tại đây."
+        />
       </section>
     </div>
   );
