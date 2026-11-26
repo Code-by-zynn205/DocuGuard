@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -10,7 +10,6 @@ import {
   FileText,
   History,
   LayoutDashboard,
-  Lock,
   RefreshCw,
   RotateCcw,
   ScrollText,
@@ -22,6 +21,8 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { NAV_ITEMS, ROUTES, type NavItem } from '@/constants';
+import { AUTH_CHANGE_EVENT, getAuthUser } from '@/lib/auth';
+import type { UserRole } from '@/types';
 
 const ICON_MAP: Record<string, LucideIcon> = {
   LayoutDashboard,
@@ -40,8 +41,8 @@ const ICON_MAP: Record<string, LucideIcon> = {
 
 const SECTION_LABELS: Record<NavItem['section'], string> = {
   overview: 'Tổng quan',
-  security: 'Giám sát & An ninh',
-  operations: 'Vận hành & Hệ thống',
+  security: 'Giám sát',
+  operations: 'Hệ thống',
 };
 
 const SECTION_ORDER: NavItem['section'][] = [
@@ -55,10 +56,24 @@ export interface SidebarProps {
   onClose?: () => void;
 }
 
+/**
+ * Minimal Linear / Vercel Navigation Rail (w-60)
+ * Không hộp lồng hộp, không viền thừa — tập trung vào chữ rõ, icon mảnh, khoảng thở rộng.
+ */
 export function Sidebar({ mobileOpen = false, onClose }: SidebarProps) {
   const pathname = usePathname() ?? '';
+  const [userRole, setUserRole] = useState<UserRole>('viewer');
 
-  // Tự động đóng drawer trên mobile khi chuyển trang
+  useEffect(() => {
+    const syncRole = () => {
+      const user = getAuthUser();
+      setUserRole(user?.role ?? 'viewer');
+    };
+    syncRole();
+    window.addEventListener(AUTH_CHANGE_EVENT, syncRole);
+    return () => window.removeEventListener(AUTH_CHANGE_EVENT, syncRole);
+  }, []);
+
   useEffect(() => {
     if (mobileOpen && onClose) {
       onClose();
@@ -69,31 +84,27 @@ export function Sidebar({ mobileOpen = false, onClose }: SidebarProps) {
   const isActiveRoute = (href: string) =>
     pathname === href || (href !== '/' && pathname.startsWith(`${href}/`));
 
+  const canAccessNavItem = (item: NavItem) =>
+    !item.allowedRoles || item.allowedRoles.includes(userRole);
+
   const renderSidebarContent = () => (
-    <div className="flex h-full flex-col bg-slate-950 text-slate-200 border-r border-slate-800/80">
-      {/* Brand Logo */}
-      <div className="flex h-16 shrink-0 items-center justify-between border-b border-slate-800/80 px-5">
+    <div className="flex h-full flex-col bg-[#fbfbfc] dark:bg-[#09090b] text-slate-700 dark:text-zinc-300 border-r border-slate-200/75 dark:border-white/[0.06]">
+      {/* Brand Header */}
+      <div className="flex h-14 shrink-0 items-center justify-between px-4">
         <Link
-          href={ROUTES.DASHBOARD}
-          className="flex items-center gap-3 group"
+          href={ROUTES.HOME}
+          className="flex items-center gap-2.5 group"
           onClick={onClose}
         >
-          <div className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 text-white shadow-lg shadow-cyan-500/25 ring-1 ring-white/15">
-            <Shield className="h-5 w-5" aria-hidden="true" />
+          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-400 to-indigo-600 text-white shadow-xs">
+            <Shield className="h-3.5 w-3.5" aria-hidden="true" />
           </div>
-          <div className="leading-tight">
-            <div className="flex items-center gap-1.5">
-              <span className="text-base font-bold tracking-tight text-white">
-                DocuGuard
-              </span>
-              <span className="rounded bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-cyan-400 border border-cyan-500/30">
-                SOC
-              </span>
-            </div>
-            <p className="text-[11px] text-slate-400">
-              Document Security Suite
-            </p>
-          </div>
+          <span className="text-sm font-semibold tracking-tight text-slate-950 dark:text-zinc-50">
+            DocuGuard
+          </span>
+          <span className="font-mono text-[10px] text-slate-400 dark:text-zinc-500">
+            v2.0
+          </span>
         </Link>
 
         {onClose && (
@@ -101,7 +112,7 @@ export function Sidebar({ mobileOpen = false, onClose }: SidebarProps) {
             type="button"
             onClick={onClose}
             aria-label="Đóng thanh điều hướng"
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-white lg:hidden cursor-pointer"
+            className="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 hover:bg-slate-200/60 dark:hover:bg-white/[0.06] hover:text-slate-900 dark:hover:text-white lg:hidden cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -111,19 +122,21 @@ export function Sidebar({ mobileOpen = false, onClose }: SidebarProps) {
       {/* Navigation Sections */}
       <nav
         aria-label="Điều hướng chính"
-        className="flex-1 space-y-6 overflow-y-auto px-3 py-5"
+        className="flex-1 space-y-6 overflow-y-auto px-3 py-3"
       >
         {SECTION_ORDER.map((section) => {
-          const items = NAV_ITEMS.filter((item) => item.section === section);
+          const items = NAV_ITEMS.filter(
+            (item) => item.section === section && canAccessNavItem(item),
+          );
           if (items.length === 0) return null;
 
           return (
             <div key={section}>
-              <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              <p className="mb-1.5 px-2 text-[11px] font-medium text-slate-400 dark:text-zinc-500">
                 {SECTION_LABELS[section]}
               </p>
 
-              <ul className="space-y-1">
+              <ul className="space-y-0.5">
                 {items.map((item) => {
                   const Icon = ICON_MAP[item.icon] ?? ShieldCheck;
                   const active = isActiveRoute(item.href);
@@ -135,15 +148,15 @@ export function Sidebar({ mobileOpen = false, onClose }: SidebarProps) {
                         onClick={onClose}
                         aria-current={active ? 'page' : undefined}
                         className={[
-                          'group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-150',
+                          'group relative flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition-colors duration-150',
                           active
-                            ? 'bg-cyan-500/12 text-cyan-300 shadow-xs ring-1 ring-cyan-500/25'
-                            : 'text-slate-400 hover:bg-slate-900 hover:text-slate-100',
+                            ? 'bg-slate-900/[0.06] dark:bg-white/[0.08] text-slate-950 dark:text-white'
+                            : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-900/[0.04] dark:hover:bg-white/[0.04] hover:text-slate-950 dark:hover:text-zinc-100',
                         ].join(' ')}
                       >
                         {active && (
                           <span
-                            className="absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-cyan-400"
+                            className="absolute left-0 top-1/2 h-4 w-[2.5px] -translate-y-1/2 rounded-r-full bg-cyan-500"
                             aria-hidden="true"
                           />
                         )}
@@ -151,8 +164,8 @@ export function Sidebar({ mobileOpen = false, onClose }: SidebarProps) {
                           className={[
                             'h-4 w-4 shrink-0 transition-colors',
                             active
-                              ? 'text-cyan-400'
-                              : 'text-slate-500 group-hover:text-slate-300',
+                              ? 'text-cyan-600 dark:text-cyan-400'
+                              : 'text-slate-400 dark:text-zinc-500 group-hover:text-slate-700 dark:group-hover:text-zinc-300',
                           ].join(' ')}
                           aria-hidden="true"
                         />
@@ -167,24 +180,16 @@ export function Sidebar({ mobileOpen = false, onClose }: SidebarProps) {
         })}
       </nav>
 
-      {/* Footer Security Status */}
-      <div className="shrink-0 border-t border-slate-800/80 p-3.5">
-        <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Lock className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-              <span className="text-xs font-semibold text-slate-200">
-                Integrity Watch
-              </span>
-            </div>
-            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-400">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              Active
-            </span>
-          </div>
-          <p className="mt-1.5 text-[11px] leading-relaxed text-slate-400">
-            Giám sát chữ ký SHA-256 &amp; tự động khôi phục 24/7.
-          </p>
+      {/* Clean Single-Line Status Footer (No clunky box) */}
+      <div className="shrink-0 border-t border-slate-200/75 dark:border-white/[0.06] px-4 py-3">
+        <div className="flex items-center justify-between text-[11px]">
+          <span className="font-medium text-slate-500 dark:text-zinc-400">
+            SHA-256 Watch
+          </span>
+          <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            ONLINE
+          </span>
         </div>
       </div>
     </div>
@@ -192,20 +197,18 @@ export function Sidebar({ mobileOpen = false, onClose }: SidebarProps) {
 
   return (
     <>
-      {/* Desktop Static Sidebar */}
-      <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-64 lg:flex-col">
+      <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-60 lg:flex-col">
         {renderSidebarContent()}
       </aside>
 
-      {/* Mobile Slide-Over Drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs transition-opacity"
+            className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity"
             onClick={onClose}
             aria-hidden="true"
           />
-          <aside className="relative z-10 flex w-72 max-w-[82vw] flex-col shadow-2xl">
+          <aside className="relative z-10 flex w-64 max-w-[82vw] flex-col shadow-2xl">
             {renderSidebarContent()}
           </aside>
         </div>

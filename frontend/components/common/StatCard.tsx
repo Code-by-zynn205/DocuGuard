@@ -22,36 +22,39 @@ export interface StatCardProps {
 
 const TONE_STYLES: Record<
   StatCardTone,
-  { card: string; iconBox: string; value: string }
+  { dot: string; icon: string; value: string }
 > = {
   default: {
-    card: 'border-slate-200 dark:border-slate-800',
-    iconBox:
-      'bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300',
-    value: 'text-slate-900 dark:text-white',
+    dot: 'bg-slate-400',
+    icon: 'text-slate-400 dark:text-zinc-500',
+    value: 'text-slate-950 dark:text-zinc-50',
   },
   cyan: {
-    card: 'border-cyan-500/25 dark:border-cyan-500/30',
-    iconBox: 'bg-cyan-500/10 text-cyan-600 dark:text-cyan-400',
-    value: 'text-cyan-700 dark:text-cyan-300',
+    dot: 'bg-cyan-500',
+    icon: 'text-cyan-600 dark:text-cyan-400',
+    value: 'text-slate-950 dark:text-zinc-50',
   },
   emerald: {
-    card: 'border-emerald-500/25 dark:border-emerald-500/30',
-    iconBox: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
-    value: 'text-emerald-700 dark:text-emerald-400',
+    dot: 'bg-emerald-500',
+    icon: 'text-emerald-600 dark:text-emerald-400',
+    value: 'text-emerald-600 dark:text-emerald-400',
   },
   amber: {
-    card: 'border-amber-500/25 dark:border-amber-500/30',
-    iconBox: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
-    value: 'text-amber-700 dark:text-amber-400',
+    dot: 'bg-amber-500',
+    icon: 'text-amber-600 dark:text-amber-400',
+    value: 'text-amber-600 dark:text-amber-400',
   },
   rose: {
-    card: 'border-rose-500/30 dark:border-rose-500/35',
-    iconBox: 'bg-rose-500/10 text-rose-600 dark:text-rose-400',
-    value: 'text-rose-700 dark:text-rose-400',
+    dot: 'bg-rose-500',
+    icon: 'text-rose-600 dark:text-rose-400',
+    value: 'text-rose-600 dark:text-rose-400',
   },
 };
 
+/**
+ * Editorial Metric Block (Vercel / Stripe / Linear style)
+ * Không bọc hộp nặng nề — dùng đường kẻ mảnh và khoảng thở typography rõ ràng.
+ */
 export function StatCard({
   title,
   value,
@@ -67,52 +70,45 @@ export function StatCard({
   return (
     <div
       className={[
-        'relative overflow-hidden rounded-xl border bg-white dark:bg-slate-900/90 p-5 shadow-xs transition-all duration-150 hover:shadow-md',
-        styles.card,
+        'group flex flex-col justify-between py-4 px-1 sm:px-5 first:sm:pl-1 last:sm:pr-1 transition-colors',
         className,
       ]
         .filter(Boolean)
         .join(' ')}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <span
+            aria-hidden="true"
+            className={`h-1.5 w-1.5 shrink-0 rounded-full ${styles.dot}`}
+          />
+          <p className="text-xs font-medium text-slate-500 dark:text-zinc-400 truncate">
             {title}
           </p>
-
-          {loading ? (
-            <div className="mt-3 h-8 w-24 animate-pulse rounded-md bg-slate-200 dark:bg-slate-800" />
-          ) : (
-            <div className="mt-2 flex items-baseline gap-2">
-              <span
-                className={`text-3xl font-bold tracking-tight tabular-nums ${styles.value}`}
-              >
-                {value}
-              </span>
-            </div>
-          )}
         </div>
-
         {icon && (
-          <div
-            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${styles.iconBox}`}
-          >
-            {icon}
-          </div>
+          <span className={`shrink-0 opacity-75 ${styles.icon}`}>{icon}</span>
         )}
       </div>
 
-      {(subtitle || trend) && (
-        <div className="mt-3 flex items-center justify-between gap-2 text-xs">
-          {trend ? (
+      {loading ? (
+        <div className="mt-2.5 h-8 w-24 animate-pulse rounded bg-slate-200 dark:bg-zinc-800" />
+      ) : (
+        <div className="mt-2 flex items-baseline gap-2.5">
+          <span
+            className={`text-2xl sm:text-[28px] font-semibold tracking-tight tabular-nums leading-none ${styles.value}`}
+          >
+            {value}
+          </span>
+          {trend && (
             <span
               className={[
-                'inline-flex items-center gap-1 font-medium',
+                'inline-flex items-center gap-0.5 text-xs font-medium',
                 trend.direction === 'up'
                   ? 'text-emerald-600 dark:text-emerald-400'
                   : trend.direction === 'down'
                     ? 'text-rose-600 dark:text-rose-400'
-                    : 'text-slate-500 dark:text-slate-400',
+                    : 'text-slate-500 dark:text-zinc-400',
               ].join(' ')}
             >
               {trend.direction === 'up' && (
@@ -122,25 +118,18 @@ export function StatCard({
                 <ArrowDownRight className="h-3.5 w-3.5" aria-hidden="true" />
               )}
               {(!trend.direction || trend.direction === 'neutral') && (
-                <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+                <Minus className="h-3 w-3" aria-hidden="true" />
               )}
               <span>{trend.value}</span>
-              {trend.label && (
-                <span className="text-slate-500 dark:text-slate-400 font-normal">
-                  {trend.label}
-                </span>
-              )}
-            </span>
-          ) : (
-            <span />
-          )}
-
-          {subtitle && (
-            <span className="text-slate-500 dark:text-slate-400 truncate">
-              {subtitle}
             </span>
           )}
         </div>
+      )}
+
+      {(subtitle || trend?.label) && (
+        <p className="mt-2 text-[11px] text-slate-400 dark:text-zinc-500 truncate">
+          {subtitle ?? trend?.label}
+        </p>
       )}
     </div>
   );
