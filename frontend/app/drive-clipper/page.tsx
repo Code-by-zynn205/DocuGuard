@@ -16,7 +16,7 @@ import {
 import { StatCard } from '@/components/common/StatCard';
 import { Button } from '@/components/ui/Button';
 import { useToast } from '@/hooks/useToast';
-import { apiClient } from '@/lib/api';
+import { apiClient, getApiBaseUrl } from '@/lib/api';
 import { getAuthUser } from '@/lib/auth';
 import type { Document } from '@/types';
 
@@ -88,9 +88,7 @@ export default function DriveClipperPage() {
   }, [loadData]);
 
   const handleConnectGoogle = () => {
-    const apiBase = (
-      process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001'
-    ).replace(/\/+$/, '');
+    const apiBase = getApiBaseUrl();
     window.location.href = `${apiBase}/api/auth/google`;
   };
 

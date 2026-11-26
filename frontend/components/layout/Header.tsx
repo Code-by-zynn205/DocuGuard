@@ -182,24 +182,24 @@ export function Header({ onMenuClick }: HeaderProps) {
   const systemStatusLabel =
     healthData?.status === 'ok'
       ? isMockHealth
-        ? 'Live Pulse • Mock'
-        : 'Live Pulse • Online'
+        ? 'Sandbox'
+        : 'All Systems Operational'
       : healthData?.status === 'degraded'
-        ? 'Live Pulse • Degraded'
-        : 'Live Pulse...';
+        ? 'Degraded'
+        : 'Checking...';
 
   const systemDotClass =
     healthData?.status === 'ok'
       ? isMockHealth
-        ? 'bg-cyan-500'
+        ? 'bg-teal-500'
         : 'bg-emerald-500'
       : healthData?.status === 'degraded'
         ? 'bg-amber-500'
-        : 'bg-slate-400';
+        : 'bg-zinc-400';
 
   return (
     <>
-      <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-950/90 px-4 sm:px-6 backdrop-blur-md transition-colors">
+      <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-slate-200/75 dark:border-white/[0.06] bg-white/85 dark:bg-[#09090b]/85 px-4 sm:px-6 backdrop-blur-xl transition-colors">
         {/* Left: Mobile Menu Button + Breadcrumb */}
         <div className="flex min-w-0 items-center gap-3">
           {onMenuClick && (
@@ -257,14 +257,14 @@ export function Header({ onMenuClick }: HeaderProps) {
             type="button"
             onClick={() => setCommandOpen(true)}
             aria-label="Mở Command Palette (Ctrl+K)"
-            className="hidden md:flex h-9 w-60 lg:w-72 items-center justify-between rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100/80 dark:bg-slate-900 px-3 text-xs text-slate-500 dark:text-slate-400 hover:border-cyan-500/50 hover:bg-white dark:hover:bg-slate-950 transition-colors cursor-pointer"
+            className="hidden md:flex h-8 w-56 lg:w-64 items-center justify-between rounded-lg bg-slate-100/80 dark:bg-white/[0.04] px-2.5 text-xs text-slate-500 dark:text-zinc-400 hover:bg-slate-200/70 dark:hover:bg-white/[0.07] transition-colors cursor-pointer"
           >
             <span className="flex items-center gap-2 truncate">
-              <Search className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-              <span className="truncate">Tìm nhanh tài liệu, sự cố...</span>
+              <Search className="h-3.5 w-3.5 shrink-0 text-slate-400 dark:text-zinc-500" />
+              <span className="truncate">Tìm nhanh...</span>
             </span>
-            <kbd className="rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-500 dark:text-slate-400">
-              Ctrl K
+            <kbd className="font-mono text-[10px] font-medium text-slate-400 dark:text-zinc-500">
+              ⌘K
             </kbd>
           </button>
 
@@ -272,15 +272,15 @@ export function Header({ onMenuClick }: HeaderProps) {
             type="button"
             onClick={() => setCommandOpen(true)}
             aria-label="Tìm kiếm nhanh"
-            className="flex md:hidden h-9 w-9 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            className="flex md:hidden h-8 w-8 items-center justify-center rounded-lg text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-white/[0.06] cursor-pointer"
           >
             <Search className="h-4 w-4" />
           </button>
 
-          {/* Real-time Live Pulse Indicator */}
+          {/* Real-time Live Pulse Indicator (minimal inline, no heavy pill box) */}
           <div
             title={`Real-time SOC Telemetry | Server: ${healthData?.checks?.server ?? 'checking'} | DB: ${healthData?.checks?.database ?? 'checking'} | n8n: ${healthData?.checks?.n8n ?? 'checking'}`}
-            className="hidden sm:inline-flex items-center gap-2 rounded-full border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200"
+            className="hidden xl:inline-flex items-center gap-1.5 px-2 text-[11px] font-medium text-slate-500 dark:text-zinc-400"
           >
             <span className="relative flex h-2 w-2">
               <span
@@ -290,10 +290,6 @@ export function Header({ onMenuClick }: HeaderProps) {
                 className={`relative inline-flex h-2 w-2 rounded-full ${systemDotClass}`}
               />
             </span>
-            <Activity
-              className="h-3.5 w-3.5 text-cyan-500"
-              aria-hidden="true"
-            />
             <span className="whitespace-nowrap">{systemStatusLabel}</span>
           </div>
 
@@ -311,7 +307,7 @@ export function Header({ onMenuClick }: HeaderProps) {
                 ? 'Chuyển sang Light Mode'
                 : 'Chuyển sang Dark Mode'
             }
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-white/[0.06] hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
           >
             {theme === 'dark' ? (
               <Sun className="h-4 w-4 text-amber-400" />
@@ -330,11 +326,11 @@ export function Header({ onMenuClick }: HeaderProps) {
               }}
               aria-label="Thông báo bảo mật"
               aria-expanded={notificationsOpen}
-              className="relative flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              className="relative flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-white/[0.06] hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
             >
               <Bell className="h-4 w-4" />
               {openIncidents.length > 0 && (
-                <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white shadow">
+                <span className="absolute right-0.5 top-0.5 flex h-3.5 min-w-[14px] items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white">
                   {openIncidents.length}
                 </span>
               )}
@@ -398,7 +394,7 @@ export function Header({ onMenuClick }: HeaderProps) {
               }}
               aria-label="Tài khoản quản trị"
               aria-expanded={profileOpen}
-              className="flex items-center gap-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-1 pl-1 pr-2.5 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              className="flex items-center gap-2 rounded-lg py-1 pl-1 pr-2 hover:bg-slate-100 dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
             >
               <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-500 to-indigo-600 text-xs font-bold text-white shadow-xs">
                 {getUserInitials(
@@ -449,14 +445,14 @@ export function Header({ onMenuClick }: HeaderProps) {
                 </div>
 
                 <div className="p-1.5 space-y-1">
-                  {currentUser?.role !== 'viewer' && (
+                  {currentUser?.role === 'admin' && (
                     <Link
                       href={ROUTES.SETTINGS}
                       onClick={() => setProfileOpen(false)}
                       className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
                     >
                       <Settings className="h-3.5 w-3.5 text-slate-400" />
-                      Cấu hình hệ thống
+                      Cấu hình &amp; Phân quyền
                     </Link>
                   )}
 

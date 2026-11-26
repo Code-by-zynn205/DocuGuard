@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Filter, Inbox, Search, X } from 'lucide-react';
+import { Inbox, Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 
 export interface DataTableColumn<T> {
@@ -46,6 +46,10 @@ const ALIGN_CLASS = {
   right: 'text-right',
 } as const;
 
+/**
+ * Frameless Clean DataTable (Linear / Vercel / GitHub style)
+ * Bỏ khung hộp bao ngoài — dùng toolbar thoáng, bộ lọc dạng segmented pills và đường kẻ ngang mảnh.
+ */
 export function DataTable<T>({
   data,
   columns,
@@ -142,22 +146,15 @@ export function DataTable<T>({
   };
 
   return (
-    <div
-      className={[
-        'overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-xs',
-        className,
-      ]
-        .filter(Boolean)
-        .join(' ')}
-    >
-      {/* Toolbar: Search + Filter + Extra Actions */}
+    <div className={['w-full', className].filter(Boolean).join(' ')}>
+      {/* Frameless Minimal Toolbar */}
       {(searchable || (filterOptions && filterOptions.length > 0) || toolbarRight) && (
-        <div className="flex flex-col gap-3 border-b border-slate-200 dark:border-slate-800 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-1 flex-wrap items-center gap-2.5">
+        <div className="flex flex-col gap-3 pb-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-1 flex-wrap items-center gap-3">
             {searchable && (
-              <div className="relative min-w-[220px] flex-1 max-w-sm">
+              <div className="relative min-w-[220px] flex-1 max-w-xs">
                 <Search
-                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                  className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400 dark:text-zinc-500"
                   aria-hidden="true"
                 />
                 <input
@@ -166,14 +163,14 @@ export function DataTable<T>({
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={searchPlaceholder}
                   aria-label={searchPlaceholder}
-                  className="h-9 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950/70 pl-9 pr-8 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:border-cyan-500 focus:bg-white dark:focus:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
+                  className="h-8 w-full rounded-lg border border-slate-200/90 dark:border-white/[0.08] bg-slate-50/70 dark:bg-white/[0.03] pl-8 pr-7 text-xs text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:border-cyan-500/70 focus:bg-white dark:focus:bg-white/[0.05] focus:outline-none transition-colors"
                 />
                 {searchQuery && (
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
                     aria-label="Xóa từ khóa tìm kiếm"
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 cursor-pointer"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -181,61 +178,74 @@ export function DataTable<T>({
               </div>
             )}
 
+            {/* Clean Segmented Filter Pills (Linear / Vercel style) */}
             {filterOptions && filterOptions.length > 0 && (
-              <div className="relative flex items-center">
-                <Filter
-                  className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-slate-400"
-                  aria-hidden="true"
-                />
-                <select
-                  value={selectedFilter}
-                  onChange={(e) => setSelectedFilter(e.target.value)}
-                  aria-label={`Lọc theo ${filterLabel}`}
-                  className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950/70 pl-8 pr-7 text-sm text-slate-700 dark:text-slate-200 focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20 cursor-pointer"
+              <div
+                role="group"
+                aria-label={`Lọc theo ${filterLabel}`}
+                className="inline-flex flex-wrap items-center gap-1 rounded-lg bg-slate-100/80 dark:bg-white/[0.04] p-0.5"
+              >
+                <button
+                  type="button"
+                  onClick={() => setSelectedFilter('all')}
+                  className={[
+                    'rounded-md px-2.5 py-1 text-xs font-medium transition-all cursor-pointer',
+                    selectedFilter === 'all'
+                      ? 'bg-white dark:bg-zinc-800 text-slate-950 dark:text-white shadow-2xs'
+                      : 'text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200',
+                  ].join(' ')}
                 >
-                  <option value="all">{filterLabel}: Tất cả</option>
-                  {filterOptions.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
+                  Tất cả
+                </button>
+                {filterOptions.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setSelectedFilter(opt.value)}
+                    className={[
+                      'rounded-md px-2.5 py-1 text-xs font-medium transition-all cursor-pointer',
+                      selectedFilter === opt.value
+                        ? 'bg-white dark:bg-zinc-800 text-slate-950 dark:text-white shadow-2xs'
+                        : 'text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200',
+                    ].join(' ')}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
               </div>
             )}
 
             {hasActiveFilters && (
-              <Button
-                variant="ghost"
-                size="sm"
+              <button
+                type="button"
                 onClick={resetFilters}
-                leftIcon={<X className="h-3.5 w-3.5" />}
+                className="inline-flex items-center gap-1 text-xs font-medium text-slate-400 hover:text-slate-700 dark:hover:text-zinc-200 transition-colors cursor-pointer"
               >
+                <X className="h-3 w-3" />
                 Đặt lại
-              </Button>
+              </button>
             )}
           </div>
 
           <div className="flex items-center justify-between gap-3 sm:justify-end">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums">
-              {loading
-                ? 'Đang tải...'
-                : `${filteredData.length} / ${data.length} bản ghi`}
+            <span className="font-mono text-[11px] text-slate-400 dark:text-zinc-500 tabular-nums">
+              {loading ? 'Đang tải...' : `${filteredData.length} / ${data.length}`}
             </span>
             {toolbarRight}
           </div>
         </div>
       )}
 
-      {/* Table Content */}
-      <div className="overflow-x-auto">
+      {/* Clean Horizontal-Hairline Table */}
+      <div className="overflow-x-auto border-y border-slate-200/80 dark:border-white/[0.07]">
         <table className="w-full border-collapse text-sm">
           <thead>
-            <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60">
+            <tr className="border-b border-slate-200/80 dark:border-white/[0.07]">
               {columns.map((col) => (
                 <th
                   key={col.key}
                   style={col.width ? { width: col.width } : undefined}
-                  className={`px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 whitespace-nowrap ${ALIGN_CLASS[col.align ?? 'left']}`}
+                  className={`px-3 py-2.5 text-[11px] font-medium uppercase tracking-wider text-slate-400 dark:text-zinc-500 whitespace-nowrap first:pl-1 last:pr-1 ${ALIGN_CLASS[col.align ?? 'left']}`}
                 >
                   {col.header}
                 </th>
@@ -243,28 +253,28 @@ export function DataTable<T>({
             </tr>
           </thead>
 
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+          <tbody className="divide-y divide-slate-100 dark:divide-white/[0.05]">
             {loading ? (
               Array.from({ length: 5 }).map((_, rowIdx) => (
                 <tr key={`skeleton-${rowIdx}`}>
                   {columns.map((col) => (
-                    <td key={col.key} className="px-4 py-3.5">
-                      <div className="h-4 w-full max-w-[160px] animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
+                    <td key={col.key} className="px-3 py-3.5 first:pl-1 last:pr-1">
+                      <div className="h-4 w-full max-w-[160px] animate-pulse rounded bg-slate-200/80 dark:bg-zinc-800/80" />
                     </td>
                   ))}
                 </tr>
               ))
             ) : filteredData.length === 0 ? (
               <tr>
-                <td colSpan={columns.length} className="px-6 py-14 text-center">
+                <td colSpan={columns.length} className="px-6 py-16 text-center">
                   <div className="mx-auto flex max-w-sm flex-col items-center">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400">
-                      {emptyIcon ?? <Inbox className="h-6 w-6" />}
+                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 dark:bg-white/[0.05] text-slate-400 dark:text-zinc-500">
+                      {emptyIcon ?? <Inbox className="h-5 w-5" />}
                     </div>
-                    <h3 className="mt-3 text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    <h3 className="mt-3 text-sm font-medium text-slate-900 dark:text-zinc-100">
                       {emptyTitle}
                     </h3>
-                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    <p className="mt-1 text-xs text-slate-500 dark:text-zinc-500">
                       {emptyDescription}
                     </p>
                     <div className="mt-4 flex items-center gap-2">
@@ -290,8 +300,8 @@ export function DataTable<T>({
                   className={[
                     'transition-colors',
                     onRowClick
-                      ? 'cursor-pointer hover:bg-cyan-500/5 dark:hover:bg-cyan-500/10'
-                      : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/40',
+                      ? 'cursor-pointer hover:bg-slate-50/90 dark:hover:bg-white/[0.03]'
+                      : 'hover:bg-slate-50/70 dark:hover:bg-white/[0.025]',
                   ].join(' ')}
                 >
                   {columns.map((col) => {
@@ -302,7 +312,7 @@ export function DataTable<T>({
                     return (
                       <td
                         key={col.key}
-                        className={`px-4 py-3.5 text-slate-700 dark:text-slate-200 ${ALIGN_CLASS[col.align ?? 'left']}`}
+                        className={`px-3 py-3 text-slate-700 dark:text-zinc-200 first:pl-1 last:pr-1 ${ALIGN_CLASS[col.align ?? 'left']}`}
                       >
                         {col.render
                           ? col.render(row, rowIdx)
