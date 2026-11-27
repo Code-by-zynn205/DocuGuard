@@ -4,6 +4,15 @@ import type { Connection } from 'mongoose';
 import { AuditAction, AuditEntityType } from '../../database/schemas/audit-log.schema.js';
 import { AuditService } from '../audit/audit.service.js';
 
+export interface ApiKeyRecord {
+  id: string;
+  name: string;
+  maskedKey: string;
+  scope: 'read:all' | 'write:vault' | 'admin:soc';
+  createdAt: string;
+  lastUsedAt: string;
+}
+
 export interface DocuGuardSettingsDto {
   organizationName: string;
   organizationCode: string;
@@ -16,6 +25,7 @@ export interface DocuGuardSettingsDto {
   sessionTimeoutMinutes: number;
   n8nHealthScanWebhook: string;
   n8nIncidentWebhook: string;
+  apiKeys?: ApiKeyRecord[];
 }
 
 const DEFAULT_SETTINGS: DocuGuardSettingsDto = {
@@ -30,6 +40,7 @@ const DEFAULT_SETTINGS: DocuGuardSettingsDto = {
   sessionTimeoutMinutes: 30,
   n8nHealthScanWebhook: 'http://localhost:5678/webhook/document-health-scan',
   n8nIncidentWebhook: 'http://localhost:5678/webhook/incident-resolution',
+  apiKeys: [],
 };
 
 const SETTINGS_DOC_ID = 'global_settings';
@@ -95,6 +106,7 @@ export class SettingsService {
       ),
       n8nHealthScanWebhook: payload.n8nHealthScanWebhook ?? current.n8nHealthScanWebhook,
       n8nIncidentWebhook: payload.n8nIncidentWebhook ?? current.n8nIncidentWebhook,
+      apiKeys: Array.isArray(payload.apiKeys) ? payload.apiKeys : (current.apiKeys ?? []),
     };
 
     await this.collection.updateOne(
