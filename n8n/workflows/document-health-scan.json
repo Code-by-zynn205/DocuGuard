@@ -68,7 +68,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const raw = $input.first().json;\nconst docs = Array.isArray(raw.data) ? raw.data : $input.all().map(item => item.json);\nconst results = [];\nconst now = Date.now();\nconst thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;\nconst sevenDaysMs = 7 * 24 * 60 * 60 * 1000;\n\nfor (const doc of docs) {\n  if (!doc || !doc._id) continue;\n  let needsIncident = false;\n  let needsGmailAlert = false;\n  const issues = [];\n  let severity = 'low';\n\n  if (doc.integrityStatus === 'tampered' || doc.integrityStatus === 'missing') {\n    needsIncident = true;\n    needsGmailAlert = true;\n    severity = 'critical';\n    issues.push(`Xâm phạm toàn vẹn tệp: ${doc.integrityStatus}`);\n  }\n\n  if (doc.healthScore < 50) {\n    needsIncident = true;\n    needsGmailAlert = true;\n    severity = 'critical';\n    issues.push(`Điểm sức khỏe nguy hiểm: ${doc.healthScore}/100`);\n  } else if (doc.healthScore < 80) {\n    issues.push(`Điểm sức khỏe cảnh báo: ${doc.healthScore}/100`);\n  }\n\n  if (doc.expiresAt) {\n    const exp = new Date(doc.expiresAt).getTime();\n    if (exp < now) {\n      needsIncident = true;\n      needsGmailAlert = true;\n      severity = severity === 'critical' ? 'critical' : 'high';\n      issues.push('Tài liệu đã quá hạn hiệu lực');\n    } else if (exp - now <= sevenDaysMs) {\n      needsGmailAlert = true;\n      severity = severity === 'critical' ? 'critical' : 'high';\n      issues.push('Cảnh báo khẩn: Tài liệu sắp hết hạn trong <= 7 ngày');\n    } else if (exp - now <= thirtyDaysMs) {\n      needsGmailAlert = true;\n      issues.push('Nhắc nhở: Tài liệu sắp hết hạn trong 30 ngày');\n    }\n  }\n\n  results.push({\n    json: {\n      documentId: doc._id,\n      title: doc.title,\n      ownerEmail: doc.ownerEmail || '',\n      healthScore: doc.healthScore,\n      healthStatus: doc.healthStatus,\n      integrityStatus: doc.integrityStatus,\n      needsIncident,\n      needsGmailAlert,\n      severity,\n      issues,\n      issuesSummary: issues.join('; ')\n    }\n  });\n}\n\nreturn results.length ? results : [{ json: { needsIncident: false, needsGmailAlert: false, total: 0 } }];"
+        "jsCode": "const raw = $input.first().json;\nconst docs = Array.isArray(raw.data) ? raw.data : $input.all().map(item => item.json);\nconst results = [];\nconst now = Date.now();\nconst thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;\nconst sevenDaysMs = 7 * 24 * 60 * 60 * 1000;\n\nfor (const doc of docs) {\n  if (!doc || !doc._id) continue;\n  let needsIncident = false;\n  let needsGmailAlert = false;\n  const issues = [];\n  let severity = 'low';\n  let incidentType = 'low_health_score';\n\n  if (doc.integrityStatus === 'tampered' || doc.integrityStatus === 'missing') {\n    needsIncident = true;\n    needsGmailAlert = true;\n    severity = 'critical';\n    incidentType = doc.integrityStatus === 'missing' ? 'missing_file' : 'integrity_violation';\n    issues.push(`Xâm phạm toàn vẹn tệp: ${doc.integrityStatus}`);\n  }\n\n  if (doc.healthScore < 50) {\n    needsIncident = true;\n    needsGmailAlert = true;\n    severity = 'critical';\n    issues.push(`Điểm sức khỏe nguy hiểm: ${doc.healthScore}/100`);\n  } else if (doc.healthScore < 80) {\n    issues.push(`Điểm sức khỏe cảnh báo: ${doc.healthScore}/100`);\n  }\n\n  if (doc.expiresAt) {\n    const exp = new Date(doc.expiresAt).getTime();\n    if (exp < now) {\n      needsIncident = true;\n      needsGmailAlert = true;\n      severity = severity === 'critical' ? 'critical' : 'high';\n      if (incidentType === 'low_health_score') incidentType = 'expiring_soon';\n      issues.push('Tài liệu đã quá hạn hiệu lực');\n    } else if (exp - now <= sevenDaysMs) {\n      needsGmailAlert = true;\n      severity = severity === 'critical' ? 'critical' : 'high';\n      issues.push('Cảnh báo khẩn: Tài liệu sắp hết hạn trong <= 7 ngày');\n    } else if (exp - now <= thirtyDaysMs) {\n      needsGmailAlert = true;\n      issues.push('Nhắc nhở: Tài liệu sắp hết hạn trong 30 ngày');\n    }\n  }\n\n  if (!needsIncident || issues.length === 0) continue;\n\n  results.push({\n    json: {\n      documentId: doc._id,\n      title: doc.title,\n      ownerEmail: doc.ownerEmail || '',\n      healthScore: doc.healthScore,\n      healthStatus: doc.healthStatus,\n      integrityStatus: doc.integrityStatus,\n      needsIncident: true,\n      needsGmailAlert,\n      severity,\n      incidentType,\n      issues,\n      issuesSummary: issues.join('; ')\n    }\n  });\n}\n\nreturn results.length ? results : [{ json: { needsIncident: false, needsGmailAlert: false, total: 0 } }];"
       },
       "id": "node-evaluate-health",
       "name": "Evaluate Health Rules",
@@ -79,13 +79,27 @@
     {
       "parameters": {
         "conditions": {
-          "boolean": [
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
             {
-              "value1": "={{ $json.needsIncident }}",
-              "value2": true
+              "id": "cond-needs-incident",
+              "leftValue": "={{ Boolean($json.needsIncident) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
             }
-          ]
-        }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
       },
       "id": "node-check-needs-incident",
       "name": "Check Needs Incident",
@@ -99,7 +113,7 @@
         "url": "http://docuguard-server:3001/api/incidents",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"documentId\": \"{{ $json.documentId }}\",\n  \"title\": \"Cảnh báo tự động: {{ $json.title }}\",\n  \"description\": \"n8n Health Scan phát hiện bất thường: {{ $json.issuesSummary }}\",\n  \"severity\": \"{{ $json.severity }}\"\n}",
+        "jsonBody": "={\n  \"documentId\": \"{{ $json.documentId }}\",\n  \"title\": \"Cảnh báo tự động: {{ $json.title }}\",\n  \"description\": \"n8n Health Scan phát hiện bất thường: {{ $json.issuesSummary }}\",\n  \"severity\": \"{{ $json.severity }}\",\n  \"type\": \"{{ $json.incidentType || 'low_health_score' }}\"\n}",
         "options": {
           "timeout": 10000
         }

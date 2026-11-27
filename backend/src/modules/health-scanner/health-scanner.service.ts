@@ -84,10 +84,19 @@ export class HealthScannerService {
   private mapScanResult(doc: DocumentDocument) {
     const hashMatch =
       doc.integrityStatus === IntegrityStatus.INTACT && !doc.isMissing;
+    const scannedIso = (
+      doc.lastHealthScanAt ||
+      doc.lastIntegrityCheckAt ||
+      (doc as any).updatedAt ||
+      new Date()
+    ).toISOString();
+    const actionText = this.getRecommendedAction(doc);
 
     return {
+      _id: doc._id.toString(),
       documentId: doc._id.toString(),
       title: doc.title,
+      documentTitle: doc.title,
       department: doc.department,
       category: doc.category,
       originalFileName: doc.originalFileName,
@@ -100,15 +109,13 @@ export class HealthScannerService {
           ? `mismatch-${doc.fileHash.slice(0, 12)}`
           : doc.fileHash,
       hashMatch,
+      intact: hashMatch,
       isConfidential: Boolean(doc.isConfidential),
       deductions: doc.healthDeductions || [],
-      lastScannedAt: (
-        doc.lastHealthScanAt ||
-        doc.lastIntegrityCheckAt ||
-        (doc as any).updatedAt ||
-        new Date()
-      ).toISOString(),
-      recommendedAction: this.getRecommendedAction(doc),
+      lastScannedAt: scannedIso,
+      scannedAt: scannedIso,
+      recommendedAction: actionText,
+      message: actionText,
     };
   }
 
@@ -222,7 +229,7 @@ export class HealthScannerService {
 
     const docs = await this.documentModel
       .find(query)
-      .sort({ healthScore: 1, updatedAt: -1 })
+      .sort({ createdAt: -1 })
       .exec();
 
     return docs.map((doc) => this.mapScanResult(doc));
@@ -308,11 +315,17 @@ export class HealthScannerService {
       doc.lastHealthScanAt = new Date();
       await doc.save();
 
-      if (
+      const isExpired = Boolean(
+        doc.expiresAt && new Date(doc.expiresAt).getTime() <= Date.now(),
+      );
+      const hasRisk =
         doc.integrityStatus === IntegrityStatus.TAMPERED ||
         doc.integrityStatus === IntegrityStatus.MISSING ||
-        doc.healthScore < 50
-      ) {
+        doc.isMissing ||
+        doc.healthScore < 50 ||
+        isExpired;
+
+      if (hasRisk) {
         const existingIncident = await this.incidentModel
           .findOne({
             documentId: doc._id,
@@ -322,19 +335,27 @@ export class HealthScannerService {
 
         if (!existingIncident) {
           const incidentCode = `INC-${Date.now().toString().slice(-6)}-${Math.floor(10 + Math.random() * 89)}`;
-          const isIntegrity = doc.integrityStatus !== IntegrityStatus.INTACT;
+          const isIntegrity = doc.integrityStatus !== IntegrityStatus.INTACT || doc.isMissing;
           await this.incidentModel.create({
             incidentCode,
             documentId: doc._id,
             title: isIntegrity
               ? `Vi phạm toàn vẹn SHA-256: ${doc.title}`
-              : `Cảnh báo điểm sức khỏe thấp (${doc.healthScore}/100): ${doc.title}`,
-            severity: isIntegrity ? IncidentSeverity.CRITICAL : IncidentSeverity.HIGH,
+              : isExpired
+                ? `Tài liệu quá hạn hiệu lực: ${doc.title}`
+                : `Cảnh báo điểm sức khỏe thấp (${doc.healthScore}/100): ${doc.title}`,
+            severity: isIntegrity
+              ? IncidentSeverity.CRITICAL
+              : doc.healthScore < 50
+                ? IncidentSeverity.CRITICAL
+                : IncidentSeverity.HIGH,
             type: isIntegrity
-              ? doc.integrityStatus === IntegrityStatus.MISSING
+              ? doc.integrityStatus === IntegrityStatus.MISSING || doc.isMissing
                 ? IncidentType.MISSING_FILE
                 : IncidentType.INTEGRITY_VIOLATION
-              : IncidentType.LOW_HEALTH_SCORE,
+              : isExpired
+                ? IncidentType.EXPIRING_SOON
+                : IncidentType.LOW_HEALTH_SCORE,
             status: IncidentStatus.OPEN,
             description:
               health.deductions.map((d) => d.reason).join('; ') ||
@@ -349,6 +370,37 @@ export class HealthScannerService {
           });
           incidentsCreatedCount += 1;
         }
+      } else if (doc.healthScore >= 80 && doc.integrityStatus === IntegrityStatus.INTACT && !doc.isMissing) {
+        // Tài liệu đã đạt chuẩn an toàn -> tự động đóng các sự cố tự động cũ còn mở
+        await this.incidentModel.updateMany(
+          {
+            documentId: doc._id,
+            status: IncidentStatus.OPEN,
+            type: {
+              $in: [
+                IncidentType.INTEGRITY_VIOLATION,
+                IncidentType.MISSING_FILE,
+                IncidentType.LOW_HEALTH_SCORE,
+                IncidentType.EXPIRING_SOON,
+              ],
+            },
+          },
+          {
+            $set: {
+              status: IncidentStatus.RESOLVED,
+              resolvedAt: new Date(),
+              resolutionNotes:
+                'Tự động đóng bởi Health Scanner: tài liệu đã đạt chuẩn toàn vẹn SHA-256 và điểm sức khỏe an toàn.',
+            },
+            $push: {
+              timeline: {
+                action: 'AUTO_RESOLVED',
+                note: 'Health Scanner xác nhận tài liệu đã khỏe mạnh và nguyên vẹn SHA-256',
+                timestamp: new Date(),
+              },
+            },
+          },
+        );
       }
 
       results.push(this.mapScanResult(doc));

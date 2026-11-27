@@ -20,7 +20,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { useApi } from '@/hooks/useApi';
 import { useToast } from '@/hooks/useToast';
-import { apiClient } from '@/lib/api';
+import { apiClient, normalizeApiError } from '@/lib/api';
 import type { Document, RecoveryPoint } from '@/types';
 
 const RESTORE_PIPELINE_STEPS = [
@@ -70,6 +70,7 @@ export default function RecoveryPage() {
     data: fetchedRecoveries,
     loading,
     isMock,
+    refetch,
   } = useApi<RecoveryPoint[]>('/recovery');
 
   const [recoveryOverrides, setRecoveryOverrides] = useState<
@@ -135,18 +136,35 @@ export default function RecoveryPage() {
 
     const docId = getDocumentId(activeSnapshot.documentId);
     try {
-      await apiClient.post(`/documents/${docId}/recover`, {
-        reason: restoreReason,
-      });
-    } catch {
-      // Chế độ standalone mock vẫn cho phép hoàn tất quy trình khôi phục
+      if (activeSnapshot.status === 'pending_approval') {
+        await apiClient.post(
+          `/recovery/${activeSnapshot._id}/approve`,
+          { approvalNotes: restoreReason },
+          { mockFallback: false },
+        );
+      } else {
+        await apiClient.post(
+          `/documents/${docId}/recover`,
+          { reason: restoreReason },
+          { mockFallback: false },
+        );
+      }
+    } catch (err) {
+      const msg = normalizeApiError(err);
+      toast.error('Khôi phục thất bại', msg);
+      setBanner(`Lỗi khôi phục: ${msg}`);
+      setModalStep('step1');
+      setPipelineStage(-1);
+      return;
     }
 
-    await new Promise((r) => setTimeout(r, 600));
+    await new Promise((r) => setTimeout(r, 350));
     setPipelineStage(3);
 
-    await new Promise((r) => setTimeout(r, 450));
+    await new Promise((r) => setTimeout(r, 300));
     setPipelineStage(4);
+
+    await refetch();
 
     const now = new Date().toISOString();
     const updatedSnapshot: RecoveryPoint = {
@@ -215,7 +233,7 @@ export default function RecoveryPage() {
       )}
 
       {/* Stat Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-y border-slate-200/80 dark:border-white/[0.07] divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-white/[0.07]">
         <StatCard
           title="Tổng điểm khôi phục"
           value={stats.total}
