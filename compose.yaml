@@ -50,29 +50,27 @@ services:
     restart: unless-stopped
     ports:
       - "3001:3001"
+    env_file:
+      - ./backend/.env
     environment:
       - NODE_ENV=production
       - PORT=3001
 
-      # MongoDB Atlas Cloud Connection
-      - MONGODB_URI=mongodb+srv://docuguard:123@cluster0.9wkr8fl.mongodb.net/docuguard?retryWrites=true&w=majority&appName=Cluster0
+      # MongoDB Connection trong cùng Docker network
+      - MONGODB_URI=${MONGODB_URI:-mongodb://admin:123@mongodb:27017/docuguard?authSource=admin}
 
       # n8n: dùng tên container 'n8n' vì cùng network
-      - N8N_BASE_URL=http://n8n:5678
+      - N8N_BASE_URL=${N8N_BASE_URL:-http://n8n:5678}
 
-      # QUAN TRỌNG: Thay bằng secret thực trước khi production
-      # Tạo bằng: openssl rand -hex 32
-      - N8N_WEBHOOK_SECRET=change-me-in-production
+      # CORS: cho phép frontend
+      - FRONTEND_ORIGIN=${FRONTEND_ORIGIN:-http://localhost:3000}
 
-      # CORS: cho phép frontend (browser tại localhost:3000)
-      - FRONTEND_ORIGIN=http://localhost:3000
-
-      # Thư mục lưu tài liệu (mount từ volume)
+      # Thư mục lưu tài liệu & sao lưu (bind mount đồng bộ trực tiếp với máy host)
       - DOCUMENT_STORAGE_PATH=/app/storage/documents
 
     volumes:
-      # Volume để lưu tài liệu upload, không mất khi restart container
-      - document-storage:/app/storage/documents
+      - ./backend/storage/documents:/app/storage/documents
+      - ./backend/storage/backups:/app/storage/backups
 
     networks:
       - docuguard-network
@@ -86,6 +84,30 @@ services:
     environment:
       - ME_CONFIG_MONGODB_URL=mongodb://admin:123@mongodb:27017/?authSource=admin
       - ME_CONFIG_BASICAUTH=false
+    networks:
+      - docuguard-network
+
+  gateway:
+    image: nginx:1.27-alpine
+    container_name: docuguard-gateway
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    volumes:
+      - ./deploy/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - client
+      - server
+    networks:
+      - docuguard-network
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: docuguard-tunnel
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --url http://gateway:80
+    depends_on:
+      - gateway
     networks:
       - docuguard-network
 
