@@ -34,13 +34,27 @@
     {
       "parameters": {
         "conditions": {
-          "boolean": [
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
             {
-              "value1": "={{ ($json.data ? $json.data.isConfidential : $json.isConfidential) }}",
-              "value2": true
+              "id": "cond-is-confidential",
+              "leftValue": "={{ Boolean($json.data ? $json.data.isConfidential : $json.isConfidential) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
             }
-          ]
-        }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
       },
       "id": "node-check-confidential",
       "name": "Is Confidential Document?",

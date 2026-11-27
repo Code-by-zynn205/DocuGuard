@@ -22,7 +22,7 @@ export class IncidentsService {
   ) {}
 
   async create(dto: CreateIncidentDto, userId?: string) {
-    const incidentCode = `INC-${Date.now().toString().slice(-6)}`;
+    const incidentCode = `INC-${Date.now().toString().slice(-6)}-${Math.floor(10 + Math.random() * 89)}`;
 
     let documentObjectId: Types.ObjectId | undefined;
     if (dto.documentId) {
@@ -41,11 +41,80 @@ export class IncidentsService {
       ? (typeRaw as IncidentType)
       : IncidentType.LOW_HEALTH_SCORE;
 
+    const cleanDescription = (dto.description ?? '').trim();
+    const isAutoScanAlert = (dto.title ?? '').startsWith('Cảnh báo tự động:');
+
+    // Chặn sự cố rỗng/giả từ luồng quét tự động khi tài liệu thực tế khỏe mạnh
+    if (isAutoScanAlert && (!cleanDescription || cleanDescription.endsWith(':'))) {
+      return {
+        skipped: true,
+        reason: 'Bỏ qua cảnh báo tự động không có chi tiết bất thường',
+      };
+    }
+
+    if (documentObjectId) {
+      if (isAutoScanAlert && severity === IncidentSeverity.LOW) {
+        const doc = await this.documentModel
+          .findById(documentObjectId)
+          .select('healthScore healthStatus integrityStatus isMissing')
+          .exec();
+        if (
+          doc &&
+          doc.integrityStatus === 'intact' &&
+          !doc.isMissing &&
+          (doc.healthScore ?? 100) >= 80
+        ) {
+          return {
+            skipped: true,
+            reason: 'Tài liệu đang đạt chuẩn an toàn, không tạo sự cố giả',
+          };
+        }
+      }
+
+      // Chống tạo trùng sự cố đang mở (OPEN / IN_PROGRESS) cho cùng một tài liệu
+      const existingIncident = await this.incidentModel
+        .findOne({
+          documentId: documentObjectId,
+          status: { $in: [IncidentStatus.OPEN, IncidentStatus.IN_PROGRESS] },
+        })
+        .sort({ createdAt: -1 })
+        .exec();
+
+      if (existingIncident) {
+        const severityWeight: Record<string, number> = {
+          [IncidentSeverity.LOW]: 1,
+          [IncidentSeverity.MEDIUM]: 2,
+          [IncidentSeverity.HIGH]: 3,
+          [IncidentSeverity.CRITICAL]: 4,
+        };
+
+        if ((severityWeight[severity] ?? 0) > (severityWeight[existingIncident.severity] ?? 0)) {
+          existingIncident.severity = severity;
+        }
+        if (
+          type === IncidentType.INTEGRITY_VIOLATION ||
+          type === IncidentType.MISSING_FILE
+        ) {
+          existingIncident.type = type;
+        }
+        if (cleanDescription && !cleanDescription.endsWith(':')) {
+          existingIncident.description = cleanDescription;
+        }
+        existingIncident.timeline.push({
+          action: 'RE_DETECTED',
+          note: `Phát hiện lại bất thường (gộp vào sự cố hiện tại): ${cleanDescription || dto.title}`,
+          timestamp: new Date(),
+        });
+        await existingIncident.save();
+        return existingIncident;
+      }
+    }
+
     const incident = await this.incidentModel.create({
       incidentCode,
       documentId: documentObjectId,
       title: dto.title,
-      description: dto.description,
+      description: cleanDescription || dto.title,
       severity,
       type,
       status: IncidentStatus.OPEN,

@@ -13,15 +13,30 @@ import {
   Shield,
   ShieldCheck,
   Trash2,
+  UserCog,
+  Users,
   Webhook,
 } from 'lucide-react';
 import { Modal } from '@/components/common/Modal';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { ROLE_COLORS, ROLE_LABELS } from '@/constants';
 import { useToast } from '@/hooks/useToast';
-import { apiClient } from '@/lib/api';
+import { apiClient, getApiBaseUrl, normalizeApiError } from '@/lib/api';
+import { getAuthUser } from '@/lib/auth';
+import type { UserRole } from '@/types';
 
-type SettingsTab = 'general' | 'security' | 'integrations';
+type SettingsTab = 'general' | 'security' | 'integrations' | 'users';
+
+interface ManagedUser {
+  id: string;
+  email: string;
+  fullName: string;
+  role: UserRole;
+  department?: string;
+  isActive: boolean;
+  lastLoginAt?: string;
+}
 
 interface ApiKeyEntry {
   id: string;
@@ -44,6 +59,7 @@ interface DocuGuardSettings {
   sessionTimeoutMinutes: number;
   n8nHealthScanWebhook: string;
   n8nIncidentWebhook: string;
+  apiKeys?: ApiKeyEntry[];
 }
 
 const SETTINGS_STORAGE_KEY = 'docuguard_frontend_settings';
@@ -60,26 +76,8 @@ const DEFAULT_SETTINGS: DocuGuardSettings = {
   sessionTimeoutMinutes: 60,
   n8nHealthScanWebhook: 'http://localhost:5678/webhook/document-health-scan',
   n8nIncidentWebhook: 'http://localhost:5678/webhook/incident-remediation',
+  apiKeys: [],
 };
-
-const INITIAL_API_KEYS: ApiKeyEntry[] = [
-  {
-    id: 'key_001',
-    name: 'n8n Automation Runner Key',
-    maskedKey: 'dg_live_••••••••••••9c4a',
-    scope: 'admin:soc',
-    createdAt: '2026-10-01',
-    lastUsedAt: '12/11/2026 08:00',
-  },
-  {
-    id: 'key_002',
-    name: 'CI/CD Document Integrity Hook',
-    maskedKey: 'dg_live_••••••••••••3f81',
-    scope: 'write:vault',
-    createdAt: '2026-10-18',
-    lastUsedAt: '11/11/2026 19:42',
-  },
-];
 
 const PUBLIC_API_URL =
   process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
@@ -89,11 +87,16 @@ export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState<SettingsTab>('general');
   const [settings, setSettings] =
     useState<DocuGuardSettings>(DEFAULT_SETTINGS);
-  const [apiKeys, setApiKeys] = useState<ApiKeyEntry[]>(INITIAL_API_KEYS);
+  const [apiKeys, setApiKeys] = useState<ApiKeyEntry[]>([]);
 
   const [saving, setSaving] = useState(false);
   const [testingWebhook, setTestingWebhook] = useState(false);
   const [copiedApiUrl, setCopiedApiUrl] = useState(false);
+  const [resolvedApiUrl, setResolvedApiUrl] = useState(PUBLIC_API_URL);
+
+  useEffect(() => {
+    setResolvedApiUrl(getApiBaseUrl());
+  }, []);
   const [banner, setBanner] = useState<{
     type: 'success' | 'info';
     text: string;
@@ -105,6 +108,73 @@ export default function SettingsPage() {
   const [newKeyScope, setNewKeyScope] =
     useState<ApiKeyEntry['scope']>('write:vault');
   const [generatedRawKey, setGeneratedRawKey] = useState<string | null>(null);
+
+  // RBAC User Management State
+  const [users, setUsers] = useState<ManagedUser[]>([]);
+  const [usersLoading, setUsersLoading] = useState(false);
+  const [updatingUserId, setUpdatingUserId] = useState<string | null>(null);
+  const currentUser = getAuthUser();
+
+  const loadUsers = async () => {
+    setUsersLoading(true);
+    try {
+      const res = await apiClient.get<ManagedUser[]>('/auth/users', {
+        mockFallback: false,
+      });
+      setUsers(Array.isArray(res.data) ? res.data : []);
+    } catch (err) {
+      toast.error('Không tải được danh sách tài khoản', normalizeApiError(err));
+    } finally {
+      setUsersLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'users') {
+      void loadUsers();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab]);
+
+  const handleChangeUserRole = async (userId: string, role: UserRole) => {
+    setUpdatingUserId(userId);
+    try {
+      await apiClient.patch(
+        `/auth/users/${userId}/role`,
+        { role },
+        { mockFallback: false },
+      );
+      setUsers((prev) =>
+        prev.map((u) => (u.id === userId ? { ...u, role } : u)),
+      );
+      toast.success('Đã cập nhật phân quyền', `Vai trò mới: ${ROLE_LABELS[role]}`);
+    } catch (err) {
+      toast.error('Không thể đổi quyền', normalizeApiError(err));
+    } finally {
+      setUpdatingUserId(null);
+    }
+  };
+
+  const handleToggleUserActive = async (userId: string) => {
+    setUpdatingUserId(userId);
+    try {
+      const res = await apiClient.patch<{ isActive: boolean; message: string }>(
+        `/auth/users/${userId}/toggle`,
+        {},
+        { mockFallback: false },
+      );
+      setUsers((prev) =>
+        prev.map((u) =>
+          u.id === userId ? { ...u, isActive: res.data.isActive } : u,
+        ),
+      );
+      toast.success('Cập nhật trạng thái', res.data.message);
+    } catch (err) {
+      toast.error('Không thể cập nhật trạng thái', normalizeApiError(err));
+    } finally {
+      setUpdatingUserId(null);
+    }
+  };
 
   useEffect(() => {
     let mounted = true;
@@ -126,6 +196,9 @@ export default function SettingsPage() {
           mockFallback: false,
         });
         if (mounted && res.data && typeof res.data === 'object') {
+          if (Array.isArray(res.data.apiKeys)) {
+            setApiKeys(res.data.apiKeys);
+          }
           setSettings((prev) => {
             const next = { ...prev, ...res.data };
             if (typeof window !== 'undefined') {
@@ -134,8 +207,10 @@ export default function SettingsPage() {
             return next;
           });
         }
-      } catch {
-        // Bỏ qua khi chạy chế độ offline/standalone
+      } catch (err) {
+        if (mounted) {
+          toast.error('Không tải được cấu hình hệ thống', normalizeApiError(err));
+        }
       }
     };
 
@@ -143,6 +218,7 @@ export default function SettingsPage() {
     return () => {
       mounted = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleSaveSettings = async (e: React.FormEvent) => {
@@ -150,29 +226,25 @@ export default function SettingsPage() {
     setSaving(true);
     setBanner(null);
 
-    if (typeof window !== 'undefined') {
-      window.localStorage.setItem(
-        SETTINGS_STORAGE_KEY,
-        JSON.stringify(settings),
-      );
-    }
-
     try {
-      await apiClient.put('/settings', settings);
-    } catch {
-      // Standalone mode vẫn lưu thành công cấu hình cục bộ
+      const payload = { ...settings, apiKeys };
+      await apiClient.put('/settings', payload, { mockFallback: false });
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(payload));
+      }
+      toast.success(
+        'Đã lưu cấu hình hệ thống',
+        'Các thiết lập bảo mật và tích hợp đã được lưu vào MongoDB.',
+      );
+      setBanner({
+        type: 'success',
+        text: 'Đã lưu cấu hình hệ thống DocuGuard vào MongoDB thành công.',
+      });
+    } catch (err) {
+      toast.error('Lưu cấu hình thất bại', normalizeApiError(err));
+    } finally {
+      setSaving(false);
     }
-
-    await new Promise((r) => setTimeout(r, 400));
-    setSaving(false);
-    toast.success(
-      'Đã lưu cấu hình hệ thống',
-      'Các thiết lập bảo mật và tích hợp đã được cập nhật.',
-    );
-    setBanner({
-      type: 'success',
-      text: 'Đã lưu cấu hình hệ thống DocuGuard thành công.',
-    });
   };
 
   const handleTestWebhook = async () => {
@@ -206,7 +278,7 @@ export default function SettingsPage() {
 
   const handleCopyApiUrl = async () => {
     try {
-      await navigator.clipboard.writeText(PUBLIC_API_URL);
+      await navigator.clipboard.writeText(resolvedApiUrl);
       setCopiedApiUrl(true);
       setTimeout(() => setCopiedApiUrl(false), 1800);
     } catch {
@@ -214,7 +286,7 @@ export default function SettingsPage() {
     }
   };
 
-  const handleCreateApiKey = (e: React.FormEvent) => {
+  const handleCreateApiKey = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newKeyName.trim()) return;
 
@@ -231,19 +303,39 @@ export default function SettingsPage() {
       lastUsedAt: 'Vừa tạo',
     };
 
-    setApiKeys((prev) => [newEntry, ...prev]);
-    setGeneratedRawKey(rawKey);
-    setNewKeyName('');
-    toast.success('Đã tạo API Key mới', newEntry.name);
+    const nextKeys = [newEntry, ...apiKeys];
+    try {
+      await apiClient.put(
+        '/settings',
+        { apiKeys: nextKeys },
+        { mockFallback: false },
+      );
+      setApiKeys(nextKeys);
+      setGeneratedRawKey(rawKey);
+      setNewKeyName('');
+      toast.success('Đã tạo & lưu API Key mới', newEntry.name);
+    } catch (err) {
+      toast.error('Không thể lưu API Key', normalizeApiError(err));
+    }
   };
 
-  const handleRevokeKey = (id: string) => {
-    setApiKeys((prev) => prev.filter((k) => k.id !== id));
-    toast.warning('Đã thu hồi API Key', 'Key này không còn hiệu lực.');
-    setBanner({
-      type: 'info',
-      text: 'Đã thu hồi API Key khỏi hệ thống.',
-    });
+  const handleRevokeKey = async (id: string) => {
+    const nextKeys = apiKeys.filter((k) => k.id !== id);
+    try {
+      await apiClient.put(
+        '/settings',
+        { apiKeys: nextKeys },
+        { mockFallback: false },
+      );
+      setApiKeys(nextKeys);
+      toast.warning('Đã thu hồi API Key', 'Key này đã bị xóa khỏi MongoDB.');
+      setBanner({
+        type: 'info',
+        text: 'Đã thu hồi API Key khỏi hệ thống.',
+      });
+    } catch (err) {
+      toast.error('Không thể thu hồi API Key', normalizeApiError(err));
+    }
   };
 
   const tabs: { id: SettingsTab; label: string; icon: React.ReactNode }[] = [
@@ -261,6 +353,11 @@ export default function SettingsPage() {
       id: 'integrations',
       label: 'API & Integrations',
       icon: <KeyRound className="h-4 w-4" />,
+    },
+    {
+      id: 'users',
+      label: 'Phân quyền RBAC',
+      icon: <Users className="h-4 w-4" />,
     },
   ];
 
@@ -579,7 +676,7 @@ export default function SettingsPage() {
                       NEXT_PUBLIC_API_URL
                     </p>
                     <p className="mt-1 font-mono text-sm font-semibold text-cyan-600 dark:text-cyan-400">
-                      {PUBLIC_API_URL}
+                      {resolvedApiUrl}
                     </p>
                   </div>
                   <Button
@@ -706,18 +803,129 @@ export default function SettingsPage() {
           </div>
         )}
 
+        {/* TAB 4: RBAC USER & ROLE MANAGEMENT */}
+        {activeTab === 'users' && (
+          <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c111d] p-6 space-y-5 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
+                  <UserCog className="h-5 w-5" />
+                </div>
+                <div>
+                  <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                    Quản lý tài khoản &amp; Phân quyền RBAC
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Tài khoản Google mới mặc định là Viewer. Admin cấp quyền Reviewer hoặc Admin tại đây.
+                  </p>
+                </div>
+              </div>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                loading={usersLoading}
+                onClick={() => void loadUsers()}
+              >
+                Làm mới
+              </Button>
+            </div>
+
+            {usersLoading ? (
+              <div className="py-8 text-center text-xs text-slate-500">
+                Đang tải danh sách tài khoản...
+              </div>
+            ) : users.length === 0 ? (
+              <div className="py-8 text-center text-xs text-slate-500">
+                Chưa có tài khoản nào trong hệ thống.
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                {users.map((u) => {
+                  const isSelf = u.email === currentUser?.email;
+                  return (
+                    <div
+                      key={u.id}
+                      className="flex flex-col gap-3 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-semibold text-slate-900 dark:text-white">
+                            {u.fullName}
+                          </span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${ROLE_COLORS[u.role] ?? ROLE_COLORS.viewer}`}
+                          >
+                            {ROLE_LABELS[u.role] ?? u.role}
+                          </span>
+                          {!u.isActive && (
+                            <Badge status="critical" size="sm">
+                              Đã khóa
+                            </Badge>
+                          )}
+                          {isSelf && (
+                            <span className="rounded bg-cyan-500/10 px-1.5 py-0.5 font-mono text-[10px] text-cyan-600 dark:text-cyan-400">
+                              Bạn
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-0.5 font-mono text-xs text-slate-500 dark:text-slate-400 truncate">
+                          {u.email} {u.department ? `• ${u.department}` : ''}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <select
+                          aria-label={`Chọn vai trò cho ${u.email}`}
+                          disabled={isSelf || updatingUserId === u.id}
+                          value={u.role}
+                          onChange={(e) =>
+                            void handleChangeUserRole(
+                              u.id,
+                              e.target.value as UserRole,
+                            )
+                          }
+                          className="h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-xs font-medium text-slate-800 dark:text-slate-200 disabled:opacity-50"
+                        >
+                          <option value="viewer">Viewer (Chỉ xem)</option>
+                          <option value="reviewer">Reviewer (Giám sát &amp; Duyệt)</option>
+                          {u.email.toLowerCase() === 'vyltn.23ite@vku.udn.vn' && (
+                            <option value="admin">Admin (Toàn quyền)</option>
+                          )}
+                        </select>
+
+                        <Button
+                          type="button"
+                          variant={u.isActive ? 'secondary' : 'primary'}
+                          size="sm"
+                          disabled={isSelf || updatingUserId === u.id}
+                          onClick={() => void handleToggleUserActive(u.id)}
+                        >
+                          {u.isActive ? 'Khóa' : 'Mở khóa'}
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
+
         {/* Sticky Save Footer */}
-        <div className="flex items-center justify-end gap-3 border-t border-slate-200 dark:border-slate-800 pt-4">
-          <Button
-            type="submit"
-            variant="primary"
-            size="md"
-            loading={saving}
-            leftIcon={<Save className="h-4 w-4" />}
-          >
-            Lưu cấu hình
-          </Button>
-        </div>
+        {activeTab !== 'users' && (
+          <div className="flex items-center justify-end gap-3 border-t border-slate-200 dark:border-slate-800 pt-4">
+            <Button
+              type="submit"
+              variant="primary"
+              size="md"
+              loading={saving}
+              leftIcon={<Save className="h-4 w-4" />}
+            >
+              Lưu cấu hình
+            </Button>
+          </div>
+        )}
       </form>
 
       {/* Create API Key Modal */}
