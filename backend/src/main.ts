@@ -18,20 +18,54 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter.js';
 import { ResponseInterceptor } from './common/interceptors/response.interceptor.js';
+import {
+  createRateLimitMiddleware,
+  securityHeadersMiddleware,
+} from './common/security/security.middleware.js';
 import { appConfig } from './config/app.config.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
+  // Tắt header X-Powered-By mặc định của Express & bật Graceful Shutdown cho Kubernetes/Docker
+  const expressApp = app.getHttpAdapter().getInstance();
+  expressApp.disable('x-powered-by');
+  expressApp.set('trust proxy', 1);
+  app.enableShutdownHooks();
+
+  // Enterprise Runtime Security: OWASP Headers + Sliding/Fixed-Window Rate Limiting
+  app.use(securityHeadersMiddleware);
+  app.use(createRateLimitMiddleware());
+
   // Tiền tố /api cho tất cả route (trừ /health — sẽ thành /api/health)
   app.setGlobalPrefix('api');
 
-  // CORS: cho phép frontend gọi API từ origin được cấu hình (localhost & 127.0.0.1)
-  const allowedOrigins = Array.from(
-    new Set([appConfig.frontendOrigin, 'http://localhost:3000', 'http://127.0.0.1:3000']),
-  );
+  // CORS: hỗ trợ danh sách origin phân tách bằng dấu phẩy + Reverse Proxy / Cloudflare Tunnel / DuckDNS
+  const configuredOrigins = appConfig.frontendOrigin
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  const allowedOrigins = new Set([
+    ...configuredOrigins,
+    'http://localhost:3000',
+    'http://127.0.0.1:3000',
+    'http://localhost:8080',
+    'http://127.0.0.1:8080',
+  ]);
+  const dynamicDomainPattern =
+    /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.(trycloudflare\.com|duckdns\.org|ngrok-free\.app)$/i;
+
   app.enableCors({
-    origin: allowedOrigins,
+    origin: (
+      origin: string | undefined,
+      callback: (err: Error | null, allow?: boolean) => void,
+    ) => {
+      if (!origin || allowedOrigins.has(origin) || dynamicDomainPattern.test(origin)) {
+        callback(null, true);
+        return;
+      }
+      callback(new Error(`Origin ${origin} not allowed by CORS`), false);
+    },
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     credentials: true,
   });

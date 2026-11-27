@@ -24,9 +24,28 @@ import type {
 } from "@/types";
 
 const RAW_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
-const BASE_URL = RAW_BASE_URL.replace(/\/+$/, "");
+const DEFAULT_BASE_URL = RAW_BASE_URL.replace(/\/+$/, "");
 const FORCE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK === "true";
 const DEFAULT_TIMEOUT_MS = 10_000;
+
+/**
+ * Tự động chọn base URL cho API:
+ * - Truy cập qua tên miền công khai / Reverse Proxy (VD: https://*.trycloudflare.com, http://localhost:8080):
+ *   dùng same-origin (`window.location.origin`) để đi qua Nginx gateway `/api/*` (không CORS, không cần rebuild).
+ * - Truy cập trực tiếp local dev (`http://localhost:3000` hoặc `http://127.0.0.1:3000`):
+ *   dùng `NEXT_PUBLIC_API_URL` (mặc định `http://localhost:3001`).
+ */
+export function getApiBaseUrl(): string {
+  if (typeof window !== "undefined") {
+    const { hostname, port, origin } = window.location;
+    const isDirectLocalDev =
+      (hostname === "localhost" || hostname === "127.0.0.1") && port === "3000";
+    if (!isDirectLocalDev) {
+      return origin.replace(/\/+$/, "");
+    }
+  }
+  return DEFAULT_BASE_URL;
+}
 
 // ─────────────────────────────────────────────────────────────
 // RESPONSE & ERROR TYPES
@@ -841,7 +860,7 @@ function buildUrl(
   const apiPath = normalizedPath.startsWith("/api/")
     ? normalizedPath
     : `/api${normalizedPath}`;
-  const url = new URL(`${BASE_URL}${apiPath}`);
+  const url = new URL(`${getApiBaseUrl()}${apiPath}`);
 
   if (params) {
     for (const [key, value] of Object.entries(params)) {
@@ -887,7 +906,7 @@ async function request<T>(
     params,
     token,
     timeoutMs = DEFAULT_TIMEOUT_MS,
-    mockFallback = true,
+    mockFallback = false,
     headers: customHeaders,
     signal: externalSignal,
     method = "GET",
@@ -942,6 +961,16 @@ async function request<T>(
     });
 
     if (!response.ok) {
+      if (
+        response.status === 401 &&
+        typeof window !== "undefined" &&
+        !path.startsWith("/auth/login")
+      ) {
+        clearAuthToken();
+        window.localStorage.removeItem("docuguard_user");
+        document.cookie = "docuguard_token=; path=/; max-age=0; SameSite=Lax";
+        document.cookie = "docuguard_role=; path=/; max-age=0; SameSite=Lax";
+      }
       throw await parseErrorResponse(response, path);
     }
 
