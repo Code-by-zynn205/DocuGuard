@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Check,
   CheckCircle2,
@@ -15,6 +16,7 @@ import {
   HardDrive,
   Loader2,
   Lock,
+  MessagesSquare,
   Pencil,
   Save,
   ShieldAlert,
@@ -39,7 +41,52 @@ import { useApi } from '@/hooks/useApi';
 import { useToast } from '@/hooks/useToast';
 import { apiClient, getApiBaseUrl, getAuthToken, normalizeApiError } from '@/lib/api';
 import { AUTH_CHANGE_EVENT, getAuthUser } from '@/lib/auth';
+import { canChatWithDocument, chatDocumentHref, citationMatchesDocument, isChatDocumentReady, isDocumentId } from '@/lib/chat-documents';
 import type { Document, DocumentCategory, UserRole } from '@/types';
+import type { ChatCitation } from '@/types/ai-chat';
+
+type SourceVersion = Pick<ChatCitation, 'versionNumber' | 'fileHash'>;
+
+function CitationPreviewRoute({ documents, loading, onOpen, onError }: {
+  documents: Document[] | null;
+  loading: boolean;
+  onOpen: (document: Document, source?: SourceVersion) => Promise<void>;
+  onError: (message: string) => void;
+}) {
+  const search = useSearchParams();
+  const applied = useRef<string | null>(null);
+  const previewId = search.get('preview');
+  const version = search.get('version');
+  const hash = search.get('hash');
+
+  useEffect(() => {
+    if (!previewId) {
+      applied.current = null;
+      return;
+    }
+    if (loading) return;
+    const key = JSON.stringify([previewId, version, hash]);
+    if (key === applied.current) return;
+    const frame = window.requestAnimationFrame(() => {
+      applied.current = key;
+      const document = isDocumentId(previewId) ? documents?.find(({ _id }) => _id === previewId) : undefined;
+      if (!document || !canChatWithDocument(document, getAuthUser()?._id)) {
+        onError(documents
+          ? 'Tài liệu trích dẫn không còn tồn tại hoặc bạn không có quyền truy cập.'
+          : 'Chưa thể xác minh quyền truy cập nguồn trích dẫn. Hãy tải lại trang.');
+        return;
+      }
+      const versionNumber = Number(version);
+      const source = hash && Number.isSafeInteger(versionNumber) && versionNumber > 0
+        ? { versionNumber, fileHash: hash }
+        : undefined;
+      void onOpen(document, source);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [documents, hash, loading, onError, onOpen, previewId, version]);
+
+  return null;
+}
 
 type VaultStatus = 'verified' | 'quarantined' | 'pending_scan';
 
@@ -135,6 +182,7 @@ async function computeFileSha256(file: File): Promise<string> {
 }
 
 export default function DocumentsPage() {
+  const router = useRouter();
   const toast = useToast();
   const {
     data: fetchedDocuments,
@@ -184,6 +232,8 @@ export default function DocumentsPage() {
 
   // State cho File Content Viewer Modal
   const [previewDoc, setPreviewDoc] = useState<Document | null>(null);
+  const [previewSource, setPreviewSource] = useState<SourceVersion>();
+  const previewRequest = useRef<AbortController | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [previewKind, setPreviewKind] = useState<'pdf' | 'image' | 'text' | 'unsupported'>('unsupported');
@@ -284,10 +334,19 @@ export default function DocumentsPage() {
     };
   }, [previewBlobUrl]);
 
+  useEffect(() => () => previewRequest.current?.abort(), []);
+
   const closePreviewModal = () => {
-    if (previewBlobUrl) {
-      URL.revokeObjectURL(previewBlobUrl);
-      setPreviewBlobUrl(null);
+    previewRequest.current?.abort();
+    previewRequest.current = null;
+    setPreviewBlobUrl(null);
+    setPreviewSource(undefined);
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('preview')) {
+      url.searchParams.delete('preview');
+      url.searchParams.delete('version');
+      url.searchParams.delete('hash');
+      window.history.replaceState(null, '', url);
     }
     setPreviewDoc(null);
     setPreviewText('');
@@ -295,7 +354,7 @@ export default function DocumentsPage() {
     setCopiedPreviewText(false);
   };
 
-  const detectPreviewKind = (doc: Document): 'pdf' | 'image' | 'text' | 'unsupported' => {
+  const detectPreviewKind = useCallback((doc: Document): 'pdf' | 'image' | 'text' | 'unsupported' => {
     const mime = (doc.mimeType || '').toLowerCase();
     const ext = getFileExtension(doc).toLowerCase();
     if (mime === 'application/pdf' || ext === 'pdf') return 'pdf';
@@ -311,13 +370,14 @@ export default function DocumentsPage() {
       return 'text';
     }
     return 'unsupported';
-  };
+  }, []);
 
-  const handleOpenPreview = async (doc: Document) => {
-    if (previewBlobUrl) {
-      URL.revokeObjectURL(previewBlobUrl);
-      setPreviewBlobUrl(null);
-    }
+  const handleOpenPreview = useCallback(async (doc: Document, source?: SourceVersion) => {
+    previewRequest.current?.abort();
+    const controller = new AbortController();
+    previewRequest.current = controller;
+    setPreviewBlobUrl(null);
+    setPreviewSource(source);
     setPreviewDoc(doc);
     setPreviewError(null);
     setPreviewText('');
@@ -338,12 +398,14 @@ export default function DocumentsPage() {
 
       const res = await fetch(`${apiBase}/api/documents/${doc._id}/content`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
+        signal: controller.signal,
       });
 
       if (!res.ok) {
         if (res.status === 404) {
           throw new Error(
-            'Tệp vật lý chưa được lưu trên đĩa (tài liệu mẫu/metadata). Hãy tải lên tệp mới để xem nội dung trực tiếp.',
+            source ? 'Không tìm thấy tệp hiện tại của nguồn trích dẫn.' :
+              'Tệp vật lý chưa được lưu trên đĩa (tài liệu mẫu/metadata). Hãy tải lên tệp mới để xem nội dung trực tiếp.',
           );
         }
         throw new Error(`Không thể tải nội dung tệp (HTTP ${res.status}).`);
@@ -351,6 +413,7 @@ export default function DocumentsPage() {
 
       if (kind === 'text') {
         const rawText = await res.text();
+        if (controller.signal.aborted) return;
         let displayText = rawText;
         if (getFileExtension(doc).toLowerCase() === 'json') {
           try {
@@ -366,6 +429,7 @@ export default function DocumentsPage() {
         );
       } else {
         const blob = await res.blob();
+        if (controller.signal.aborted) return;
         const typedBlob =
           kind === 'pdf' && blob.type !== 'application/pdf'
             ? new Blob([blob], { type: 'application/pdf' })
@@ -374,13 +438,21 @@ export default function DocumentsPage() {
         setPreviewBlobUrl(url);
       }
     } catch (err) {
+      if (controller.signal.aborted) return;
       setPreviewError(
         err instanceof Error ? err.message : 'Không thể đọc nội dung tệp.',
       );
     } finally {
-      setPreviewLoading(false);
+      if (!controller.signal.aborted) setPreviewLoading(false);
     }
-  };
+  }, [detectPreviewKind]);
+
+  const handleCitationError = useCallback((message: string) => {
+    setBanner({ type: 'error', text: message });
+  }, []);
+
+  const canAskAI = (document: Document) =>
+    isDocumentId(document._id) && canChatWithDocument(document, getAuthUser()?._id) && isChatDocumentReady(document);
 
   const handleDownload = async (doc: Document) => {
     const apiBase = getApiBaseUrl();
@@ -593,7 +665,7 @@ export default function DocumentsPage() {
     try {
       const endpoint =
         mode === 'classify' ? '/documents/pdf-classify' : '/documents/invoice-audit';
-      const res = await apiClient.post<Record<string, any>>(
+      const res = await apiClient.post<Record<string, unknown>>(
         endpoint,
         { documentId: doc._id },
         { timeoutMs: 30_000 },
@@ -1025,6 +1097,10 @@ export default function DocumentsPage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
+      <Suspense fallback={null}>
+        <CitationPreviewRoute documents={isMock ? null : fetchedDocuments} loading={loading}
+          onOpen={handleOpenPreview} onError={handleCitationError} />
+      </Suspense>
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -1354,7 +1430,11 @@ export default function DocumentsPage() {
         size="lg"
         footer={
           selectedDoc && (
-            <>
+            <div className="flex flex-wrap items-center justify-end gap-2.5">
+              {canAskAI(selectedDoc) && (
+                <Button variant="secondary" size="sm" onClick={() => router.push(chatDocumentHref(selectedDoc._id))}
+                  leftIcon={<MessagesSquare className="size-4" />}>Hỏi AI theo tài liệu</Button>
+              )}
               <Button
                 variant="secondary"
                 loading={aiActionLoading === 'classify'}
@@ -1396,7 +1476,7 @@ export default function DocumentsPage() {
               <Button variant="ghost" onClick={() => setSelectedDoc(null)}>
                 Đóng
               </Button>
-            </>
+            </div>
           )
         }
       >
@@ -1478,7 +1558,7 @@ export default function DocumentsPage() {
                   Kết quả Phân tích &amp; Kiểm toán PDF AI
                 </p>
                 {Boolean(selectedDoc.metadata?.pdfClassification) && (() => {
-                  const meta = selectedDoc.metadata?.pdfClassification as Record<string, any>;
+                  const meta = selectedDoc.metadata?.pdfClassification as Record<string, unknown>;
                   return (
                     <div className="grid grid-cols-1 gap-1 sm:grid-cols-2 text-slate-600 dark:text-slate-300">
                       <span>Loại chuẩn: <strong>{String(meta.docType ?? '—')}</strong></span>
@@ -1490,7 +1570,7 @@ export default function DocumentsPage() {
                   );
                 })()}
                 {Boolean(selectedDoc.metadata?.invoiceAudit) && (() => {
-                  const inv = selectedDoc.metadata?.invoiceAudit as Record<string, any>;
+                  const inv = selectedDoc.metadata?.invoiceAudit as Record<string, unknown>;
                   return (
                     <div className="grid grid-cols-1 gap-1 sm:grid-cols-2 text-slate-600 dark:text-slate-300">
                       <span>Nhà cung cấp: <strong>{String(inv.supplierName ?? '—')}</strong></span>
@@ -1557,7 +1637,11 @@ export default function DocumentsPage() {
         size="xl"
         footer={
           previewDoc && (
-            <>
+            <div className="flex flex-wrap items-center justify-end gap-2.5">
+              {canAskAI(previewDoc) && (
+                <Button variant="secondary" size="sm" onClick={() => router.push(chatDocumentHref(previewDoc._id))}
+                  leftIcon={<MessagesSquare className="size-4" />}>Hỏi AI theo tài liệu</Button>
+              )}
               {previewKind === 'text' && previewText && (
                 <Button
                   variant="secondary"
@@ -1644,12 +1728,18 @@ export default function DocumentsPage() {
               <Button variant="ghost" size="sm" onClick={closePreviewModal}>
                 Đóng
               </Button>
-            </>
+            </div>
           )
         }
       >
         {previewDoc && (
           <div className="space-y-3">
+            {previewSource && !citationMatchesDocument(previewSource, previewDoc) && (
+              <p role="status" className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-sm text-amber-800 dark:text-amber-200">
+                Trích dẫn thuộc phiên bản {previewSource.versionNumber}. Bạn đang xem tài liệu hiện tại (phiên bản {previewDoc.currentVersion ?? 1}).
+                Đoạn được trích dẫn nằm trong cuộc hội thoại.
+              </p>
+            )}
             {previewLoading ? (
               <div className="flex h-[55vh] flex-col items-center justify-center gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60">
                 <Loader2 className="h-6 w-6 animate-spin text-cyan-500" />

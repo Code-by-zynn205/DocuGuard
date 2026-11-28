@@ -79,9 +79,6 @@ const DEFAULT_SETTINGS: DocuGuardSettings = {
   apiKeys: [],
 };
 
-const PUBLIC_API_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
-
 export default function SettingsPage() {
   const toast = useToast();
   const [activeTab, setActiveTab] = useState<SettingsTab>('general');
@@ -92,11 +89,7 @@ export default function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const [testingWebhook, setTestingWebhook] = useState(false);
   const [copiedApiUrl, setCopiedApiUrl] = useState(false);
-  const [resolvedApiUrl, setResolvedApiUrl] = useState(PUBLIC_API_URL);
-
-  useEffect(() => {
-    setResolvedApiUrl(getApiBaseUrl());
-  }, []);
+  const resolvedApiUrl = getApiBaseUrl();
   const [banner, setBanner] = useState<{
     type: 'success' | 'info';
     text: string;
@@ -128,13 +121,6 @@ export default function SettingsPage() {
       setUsersLoading(false);
     }
   };
-
-  useEffect(() => {
-    if (activeTab === 'users') {
-      void loadUsers();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTab]);
 
   const handleChangeUserRole = async (userId: string, role: UserRole) => {
     setUpdatingUserId(userId);
@@ -414,7 +400,10 @@ export default function SettingsPage() {
               type="button"
               role="tab"
               aria-selected={active}
-              onClick={() => setActiveTab(tab.id)}
+              onClick={() => {
+                if (tab.id === 'users' && activeTab !== 'users') void loadUsers();
+                setActiveTab(tab.id);
+              }}
               className={[
                 'inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition-all cursor-pointer',
                 active

@@ -10,7 +10,8 @@
  * - Tích hợp sẵn Mock Fallback Data để frontend chạy độc lập khi chưa bật backend.
  */
 
-import { AUTH_TOKEN_STORAGE_KEY } from "@/constants";
+import { clearAuthSession, getAuthToken } from "@/lib/auth";
+export { clearAuthToken, getAuthToken, setAuthToken } from "@/lib/auth";
 import type {
   AuditLog,
   AutomationWorkflow,
@@ -106,41 +107,6 @@ export function normalizeApiError(error: unknown): string {
     return error.message || "Đã xảy ra lỗi không xác định.";
   }
   return "Đã xảy ra lỗi kết nối đến máy chủ.";
-}
-
-// ─────────────────────────────────────────────────────────────
-// BEARER TOKEN MANAGEMENT
-// ─────────────────────────────────────────────────────────────
-
-let inMemoryToken: string | null = null;
-
-export function setAuthToken(token: string | null): void {
-  inMemoryToken = token;
-  if (typeof window !== "undefined") {
-    if (token) {
-      window.localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, token);
-    } else {
-      window.localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
-    }
-  }
-}
-
-export function getAuthToken(): string | null {
-  if (inMemoryToken) {
-    return inMemoryToken;
-  }
-  if (typeof window !== "undefined") {
-    const stored = window.localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
-    if (stored) {
-      inMemoryToken = stored;
-      return stored;
-    }
-  }
-  return null;
-}
-
-export function clearAuthToken(): void {
-  setAuthToken(null);
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -873,7 +839,7 @@ function buildUrl(
   return url.toString();
 }
 
-async function parseErrorResponse(
+export async function parseErrorResponse(
   response: Response,
   path: string,
 ): Promise<ApiException> {
@@ -966,10 +932,7 @@ async function request<T>(
         typeof window !== "undefined" &&
         !path.startsWith("/auth/login")
       ) {
-        clearAuthToken();
-        window.localStorage.removeItem("docuguard_user");
-        document.cookie = "docuguard_token=; path=/; max-age=0; SameSite=Lax";
-        document.cookie = "docuguard_role=; path=/; max-age=0; SameSite=Lax";
+        clearAuthSession();
       }
       throw await parseErrorResponse(response, path);
     }

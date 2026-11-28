@@ -8,7 +8,6 @@ import {
   ArrowRight,
   DatabaseBackup,
   FileCheck2,
-  FileText,
   RefreshCw,
   RotateCcw,
   ScanSearch,
@@ -219,13 +218,14 @@ export default function DashboardPage() {
     [sevenDayTrend],
   );
 
+  const [startedAt] = useState(Date.now);
   const docsAddedLast7Days = useMemo(() => {
-    const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    const cutoff = startedAt - 7 * 24 * 60 * 60 * 1000;
     return (documents ?? []).filter((doc) => {
       const t = new Date(doc.createdAt).getTime();
       return !Number.isNaN(t) && t >= cutoff;
     }).length;
-  }, [documents]);
+  }, [documents, startedAt]);
 
   const maxScans = useMemo(
     () => Math.max(...sevenDayTrend.map((d) => d.scans), 1),

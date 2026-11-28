@@ -271,7 +271,7 @@ export class WebClipperService {
     return platform === 'n8n-callback' || platform === 'n8n-automation-test';
   }
 
-  async clipAndSave(dto: ClipRequestDto): Promise<ClipSaveResult> {
+  async clipAndSave(dto: ClipRequestDto, authenticatedUserId?: string): Promise<ClipSaveResult> {
     if (!dto.selectedText || dto.selectedText.trim().length < 3) {
       throw new BadRequestException('Đoạn dữ liệu được chọn quá ngắn hoặc trống.');
     }
@@ -306,7 +306,7 @@ export class WebClipperService {
     const ownerEmail = ownerUser?.email || dto.userEmail?.toLowerCase().trim() || 'admin@docuguard.io';
     const clippedAt = new Date();
 
-    const markdownContent = [
+    const markdownHeader = [
       `# ${aiResult.title}`,
       '',
       `- **Nguồn**: ${dto.sourceUrl || 'Trình duyệt web'} (${platform.toUpperCase()})`,
@@ -322,9 +322,9 @@ export class WebClipperService {
       aiResult.summary,
       '',
       '## Nội dung gốc đã chọn',
-      dto.selectedText.trim(),
       '',
     ].join('\n');
+    const markdownContent = `${markdownHeader}${dto.selectedText.trim()}\n`;
 
     const buffer = Buffer.from(markdownContent, 'utf-8');
     const fileHash = crypto.createHash('sha256').update(buffer).digest('hex');
@@ -385,6 +385,9 @@ export class WebClipperService {
       tags: aiResult.tags,
       metadata: {
         clippedFromBrowser: true,
+        ...(ownerUser && String(ownerUser._id) === authenticatedUserId
+          ? { chatOwnerId: authenticatedUserId, chatContentStart: markdownHeader.length }
+          : {}),
         sourceUrl: dto.sourceUrl,
         sourcePlatform: platform,
         pageTitle: dto.pageTitle,

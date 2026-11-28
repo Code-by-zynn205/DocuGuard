@@ -14,6 +14,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
+import { Types } from 'mongoose';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../auth/guards/roles.guard.js';
 import { Roles } from '../auth/decorators/roles.decorator.js';
@@ -60,8 +61,10 @@ export class DocumentsController {
   async uploadDocument(
     @UploadedFile() file: Express.Multer.File,
     @Body() dto: CreateDocumentDto,
+    @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.documentsService.create(file, dto);
+    const userId = user?.id && Types.ObjectId.isValid(user.id) ? user.id : undefined;
+    return this.documentsService.create(file, dto, userId);
   }
 
   @Get()

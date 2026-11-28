@@ -51,18 +51,18 @@ function LoginFormContent() {
   const redirectTarget = getSafeRedirectTarget(searchParams.get('redirect'));
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const googleError = searchParams.get('googleError');
-    if (googleError) {
-      setErrorMsg(
-        googleError === 'missing_config'
-          ? 'Chưa cấu hình GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET trong backend/.env để đăng nhập Google.'
-          : `Đăng nhập Google thất bại (${googleError}).`,
-      );
-    }
+    const timer = window.setTimeout(() => {
+      const googleError = searchParams.get('googleError');
+      if (googleError) {
+        setErrorMsg(
+          googleError === 'missing_config'
+            ? 'Chưa cấu hình GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET trong backend/.env để đăng nhập Google.'
+            : `Đăng nhập Google thất bại (${googleError}).`,
+        );
+      }
 
-    const hash = window.location.hash;
-    if (hash && hash.startsWith('#googleAuth=')) {
+      const hash = window.location.hash;
+      if (!hash.startsWith('#googleAuth=')) return;
       try {
         const b64 = hash
           .slice('#googleAuth='.length)
@@ -84,12 +84,13 @@ function LoginFormContent() {
       } catch {
         setErrorMsg('Không thể đọc dữ liệu xác thực Google.');
       }
-    }
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [redirectTarget, router, searchParams, toast]);
 
   const handleGoogleLogin = () => {
     const apiBase = getApiBaseUrl();
-    window.location.href = `${apiBase}/api/auth/google`;
+    window.location.assign(new URL(`${apiBase}/api/auth/google`));
   };
 
   const completeLogin = (token: string, user: AuthSessionUser) => {

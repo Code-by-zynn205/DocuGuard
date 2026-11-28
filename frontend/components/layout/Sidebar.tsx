@@ -8,6 +8,7 @@ import {
   AlertTriangle,
   Cloud,
   FileText,
+  MessagesSquare,
   History,
   LayoutDashboard,
   RefreshCw,
@@ -25,6 +26,7 @@ import { AUTH_CHANGE_EVENT, getAuthUser } from '@/lib/auth';
 import type { UserRole } from '@/types';
 
 const ICON_MAP: Record<string, LucideIcon> = {
+  MessagesSquare,
   LayoutDashboard,
   FileText,
   ShieldCheck,
