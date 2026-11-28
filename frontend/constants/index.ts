@@ -26,6 +26,7 @@ export const ROUTES = {
   LOGIN: '/login',
   DASHBOARD: '/dashboard',
   DOCUMENTS: '/documents',
+  AI_CHAT: '/ai-chat',
   HEALTH_SCANNER: '/health-scanner',
   INCIDENTS: '/incidents',
   RECOVERY: '/recovery',
@@ -63,6 +64,13 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: ROUTES.DOCUMENTS,
     icon: 'FileText',
     description: 'Quản lý tài liệu & chữ ký SHA-256',
+    section: 'overview',
+  },
+  {
+    label: 'Chat AI',
+    href: ROUTES.AI_CHAT,
+    icon: 'MessagesSquare',
+    description: 'Hỏi đáp tổng quát và theo tài liệu',
     section: 'overview',
   },
   {

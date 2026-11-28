@@ -1,0 +1,131 @@
+'use client';
+
+import { useState } from 'react';
+import { FileText, History, MessageCircle, MessagesSquare } from 'lucide-react';
+import { Modal } from '@/components/common/Modal';
+import { Button } from '@/components/ui/Button';
+import { useAiChat } from '@/hooks/useAiChat';
+import { useApi } from '@/hooks/useApi';
+import { useToast } from '@/hooks/useToast';
+import { normalizeApiError } from '@/lib/api';
+import { getAuthUser } from '@/lib/auth';
+import { canChatWithDocument, isChatDocumentReady } from '@/lib/chat-documents';
+import type { Document } from '@/types';
+import type { ChatSession } from '@/types/ai-chat';
+import { ChatComposer } from './ChatComposer';
+import { ChatSessionList } from './ChatSessionList';
+import { ChatTranscript } from './ChatTranscript';
+
+export function AiChatWorkspace({ initialDocumentId }: { initialDocumentId?: string }) {
+  const chat = useAiChat(initialDocumentId);
+  const toast = useToast();
+  const [showHistory, setShowHistory] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<ChatSession>();
+  const [deleting, setDeleting] = useState(false);
+  const { data, isMock, loading: documentsLoading, error: documentsError, refetch } = useApi<Document[]>('/documents');
+  const userId = getAuthUser()?._id;
+  const accessibleDocuments = (isMock ? [] : data ?? []).filter((document) => canChatWithDocument(document, userId));
+  const eligibleDocuments = accessibleDocuments.filter(isChatDocumentReady);
+  const currentDocument = accessibleDocuments.find(({ _id }) => _id === chat.documentId);
+  const isDraft = !chat.session;
+  const isScoped = Boolean(chat.documentId);
+  const invalidDocument = isDraft && isScoped &&
+    (!currentDocument || !isChatDocumentReady(currentDocument));
+  const modeLabel = currentDocument?.title ?? (isScoped ? 'Tài liệu đã chọn' : 'Hỏi đáp tổng quát');
+  const blocked = invalidDocument || chat.historyLoading || Boolean(chat.historyIssue);
+
+  const attempt = chat.attempt;
+  const recovery = attempt && (attempt.stage === 'interrupted' || attempt.stage === 'stopped' || attempt.stage === 'failed')
+    ? {
+        label: attempt.stage === 'interrupted' ? 'Khôi phục lượt gửi' : 'Tạo lại câu trả lời',
+        run: () => void chat.send(attempt.request.content, attempt.stage === 'interrupted' ? attempt.request : undefined),
+      }
+    : undefined;
+
+  async function confirmDelete() {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
+    try {
+      await chat.deleteSession(deleteTarget);
+      setDeleteTarget(undefined);
+      toast.success('Đã xóa phiên chat', deleteTarget.title);
+    } catch (error) {
+      toast.error('Không thể xóa phiên chat', normalizeApiError(error));
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  return (
+    <div className="mx-auto flex h-[calc(100dvh-3.5rem)] min-h-[29rem] max-w-7xl flex-col gap-4 p-4 sm:p-6 lg:p-8">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span className="flex size-10 items-center justify-center rounded-xl bg-cyan-500/10 text-cyber-accent">
+            <MessagesSquare className="size-5" aria-hidden />
+          </span>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Chat AI</h1>
+        </div>
+        <Button size="sm" variant="secondary" className="lg:hidden" aria-controls="chat-sessions"
+          aria-expanded={showHistory} onClick={() => setShowHistory((visible) => !visible)} leftIcon={<History className="size-4" />}>
+          {showHistory ? 'Quay lại chat' : 'Lịch sử'}
+        </Button>
+      </div>
+      <div className="grid min-h-0 flex-1 overflow-hidden rounded-xl border border-border-subtle bg-surface lg:grid-cols-[minmax(16rem,18rem)_minmax(0,1fr)]">
+        <aside id="chat-sessions" aria-label="Phiên hội thoại" className={`min-h-0 bg-surface-muted/35 lg:block lg:border-r lg:border-border-subtle ${showHistory ? 'block' : 'hidden'}`}>
+          <ChatSessionList sessions={chat.sessions} activeId={chat.session?.id} loading={chat.sessionsLoading}
+            issue={chat.sessionsIssue} hasMore={chat.sessionCursor !== null} disabled={chat.busy || deleting}
+            onNew={() => { chat.selectSession(); setShowHistory(false); }}
+            onSelect={(session) => { chat.selectSession(session); setShowHistory(false); }}
+            onDelete={setDeleteTarget} onLoadMore={() => void chat.loadSessions(chat.sessionCursor ?? undefined)} />
+        </aside>
+        <section aria-label="Khung Chat AI" className={`min-h-0 min-w-0 flex-col lg:flex ${showHistory ? 'hidden' : 'flex'}`}>
+          <header className="shrink-0 border-b border-border-subtle px-4 py-3 sm:px-6">
+            {isDraft ? (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <label htmlFor="chat-document" className="text-sm font-semibold">Ngữ cảnh</label>
+                <select id="chat-document" value={chat.documentId} disabled={chat.busy}
+                  onChange={(event) => chat.setDocumentId(event.target.value)}
+                  className="max-w-full rounded-lg border border-border-subtle bg-surface-muted px-2 py-1.5 text-sm focus:border-cyber-accent">
+                  <option value="">Hỏi đáp tổng quát</option>
+                  {invalidDocument && <option value={chat.documentId}>{currentDocument?.title ?? 'Tài liệu được chọn'}</option>}
+                  {eligibleDocuments.map(({ _id, title }) => <option key={_id} value={_id}>{title}</option>)}
+                </select>
+                {documentsLoading && <span role="status" className="text-xs text-slate-500">Đang tải tài liệu...</span>}
+                {documentsError && <Button size="sm" variant="ghost" onClick={() => void refetch()}>Tải lại tài liệu</Button>}
+                {invalidDocument && !documentsLoading && (
+                  <p role="alert" className="basis-full text-xs text-rose-700 dark:text-rose-300">
+                    {documentsError ? 'Chưa thể xác minh quyền truy cập tài liệu.' : currentDocument
+                      ? 'Tài liệu chưa được xác minh toàn vẹn, vượt giới hạn 5 MB hoặc có định dạng chưa hỗ trợ.'
+                      : 'Tài liệu không tồn tại hoặc bạn không có quyền hỏi đáp về tài liệu này.'}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="flex min-w-0 items-center gap-2">
+                {isScoped ? <FileText className="size-4 shrink-0 text-cyber-accent" aria-hidden /> : <MessageCircle className="size-4 shrink-0 text-cyber-accent" aria-hidden />}
+                <div className="min-w-0">
+                  <h2 className="truncate text-sm font-semibold">{chat.session?.title}</h2>
+                  <p className="truncate text-xs text-slate-500 dark:text-slate-400">{modeLabel}</p>
+                </div>
+              </div>
+            )}
+          </header>
+          <ChatTranscript key={chat.session?.id ?? 'draft'} messages={chat.messages} attempt={attempt} document={currentDocument}
+            loading={chat.historyLoading} issue={chat.historyIssue} hasMore={chat.messageCursor !== null}
+            canGenerate={!chat.busy && !blocked}
+            onLoadMore={() => { if (chat.session && chat.messageCursor) void chat.loadHistory(chat.session.id, chat.messageCursor); }}
+            onRetry={() => { if (chat.session) void chat.loadHistory(chat.session.id, chat.messageCursor ?? undefined); }}
+            onRegenerate={(content) => void chat.send(content)} />
+          <ChatComposer value={chat.draft} disabled={blocked} busy={chat.busy} canStop={attempt?.stage === 'sending'}
+            issue={chat.turnIssue} recovery={recovery} onChange={chat.setDraft} onStop={chat.stop}
+            onSend={() => void chat.send(chat.draft)} />
+        </section>
+      </div>
+      <Modal isOpen={Boolean(deleteTarget)} title="Xóa phiên hội thoại?" onClose={() => { if (!deleting) setDeleteTarget(undefined); }}
+        footer={<><Button variant="secondary" disabled={deleting} onClick={() => setDeleteTarget(undefined)}>Hủy</Button>
+          <Button variant="danger" loading={deleting} onClick={() => void confirmDelete()}>Xóa phiên</Button></>}>
+        Toàn bộ tin nhắn trong phiên <strong>{deleteTarget?.title}</strong> sẽ bị xóa.
+      </Modal>
+    </div>
+  );
+}
