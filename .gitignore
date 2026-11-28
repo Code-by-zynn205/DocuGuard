@@ -1,36 +1,39 @@
-# Môi trường và bí mật
+# Environment & Secrets
 .env
 .env.local
 .env.production
 .env.*.local
 
-# Thư mục thư viện & build
+# Dependencies & Build Artifacts
 node_modules/
 .pnpm-store/
 dist/
 .next/
 out/
 build/
+coverage/
 
-# Dữ liệu runtime cục bộ
+# Local Runtime Data
 backend/storage/
 
-# Log
+# Test & Security Scan Caches
+.pytest_cache/
+*.sarif
+
+# Logs
 *.log
 logs/
 npm-debug.log*
 yarn-debug.log*
 pnpm-debug.log*
 
-# OS
+# OS & Editors
 .DS_Store
 Thumbs.db
-
-# IDE
 .idea/
 .vscode/
 *.swp
 *.swo
 
-# Docker
+# Runtime PIDs
 *.pid

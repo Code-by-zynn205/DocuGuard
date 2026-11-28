@@ -1,0 +1,10 @@
+# Default repository owner
+* @Code-by-zynn205
+
+# Core services & infrastructure
+/backend/ @Code-by-zynn205
+/frontend/ @Code-by-zynn205
+/n8n/ @Code-by-zynn205
+/deploy/ @Code-by-zynn205
+/.github/ @Code-by-zynn205
+/compose.yaml @Code-by-zynn205
