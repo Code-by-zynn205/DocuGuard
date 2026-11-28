@@ -1,9 +1,28 @@
 import {
   AUTH_COOKIE_NAME,
   AUTH_ROLE_COOKIE_NAME,
+  AUTH_TOKEN_STORAGE_KEY,
   AUTH_USER_STORAGE_KEY,
 } from '@/constants';
-import { clearAuthToken, setAuthToken } from '@/lib/api';
+
+let inMemoryToken: string | null = null;
+
+export function setAuthToken(token: string | null): void {
+  inMemoryToken = token;
+  if (typeof window === 'undefined') return;
+  if (token) window.localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, token);
+  else window.localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
+}
+
+export function getAuthToken(): string | null {
+  if (inMemoryToken || typeof window === 'undefined') return inMemoryToken;
+  inMemoryToken = window.localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
+  return inMemoryToken;
+}
+
+export function clearAuthToken(): void {
+  setAuthToken(null);
+}
 import type { UserRole } from '@/types';
 
 export interface AuthSessionUser {

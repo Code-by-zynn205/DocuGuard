@@ -62,7 +62,7 @@ function redirectToLoginAndClearCookies(
   pathname: string,
 ): NextResponse {
   const loginUrl = new URL(ROUTES.LOGIN, request.url);
-  loginUrl.searchParams.set('redirect', pathname);
+  loginUrl.searchParams.set('redirect', pathname + request.nextUrl.search);
   const res = NextResponse.redirect(loginUrl);
   res.cookies.delete(AUTH_COOKIE_NAME);
   res.cookies.delete(AUTH_ROLE_COOKIE_NAME);
