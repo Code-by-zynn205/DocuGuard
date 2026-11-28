@@ -1,122 +1,154 @@
-# DocuGuard — Kho Tài Liệu Tự Giám Sát, Tự Phục Hồi & Smart Web Clipper AI
+# DocuGuard — Enterprise Document Integrity, Self-Healing & Automation Platform
 
-[![DocuGuard CI Pipeline](https://github.com/Code-by-zynn205/DocuGuard/actions/workflows/ci.yml/badge.svg)](https://github.com/Code-by-zynn205/DocuGuard/actions/workflows/ci.yml)
-[![DocuGuard CD Pipeline](https://github.com/Code-by-zynn205/DocuGuard/actions/workflows/cd.yml/badge.svg)](https://github.com/Code-by-zynn205/DocuGuard/actions/workflows/cd.yml)
+[![CI & Security Pipeline](https://github.com/Code-by-zynn205/DocuGuard/actions/workflows/ci.yml/badge.svg)](https://github.com/Code-by-zynn205/DocuGuard/actions/workflows/ci.yml)
+[![CD Pipeline](https://github.com/Code-by-zynn205/DocuGuard/actions/workflows/cd.yml/badge.svg)](https://github.com/Code-by-zynn205/DocuGuard/actions/workflows/cd.yml)
+[![CodeQL SAST](https://github.com/Code-by-zynn205/DocuGuard/actions/workflows/codeql.yml/badge.svg)](https://github.com/Code-by-zynn205/DocuGuard/actions/workflows/codeql.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
-> Nền tảng quản trị và bảo vệ toàn vẹn tài liệu doanh nghiệp / cá nhân: tự động giám sát SHA-256, phát hiện sự cố, điều phối xử lý qua n8n, phê duyệt **Safe Recovery 1-Click qua Gmail**, đồng bộ **Google Drive**, và thu thập phân loại thông minh từ **Google / Facebook** bằng **Groq AI**.
-
----
-
-## 1. Tính năng cốt lõi (v1.0.0)
-
-- **Document Vault & Integrity Watch**: Quản lý tài liệu, băm SHA-256 theo từng phiên bản, sao lưu an toàn, cách ly tài liệu nghi ngờ giả mạo và xóa mềm.
-- **Health Scanner & Risk Radar**: Quét định kỳ/thủ công toàn bộ kho tài liệu, chấm điểm sức khỏe (`healthScore`), phát hiện tài liệu sắp hết hạn hoặc sai lệch toàn vẹn.
-- **Incident Center & Audit Logs**: Tự động tạo sự cố khi phát hiện sai lệch hash, ghi nhận toàn bộ nhật ký kiểm toán (`AuditLog`) trên toàn hệ thống.
-- **Safe Recovery 1-Click qua Gmail**: Phê duyệt khôi phục bản sao lưu an toàn trực tiếp từ email xác nhận gửi qua Gmail API.
-- **Google OAuth2 & Google Drive Sync**: Đăng nhập trực tiếp bằng Gmail và đồng bộ tài liệu từ Google Drive cá nhân vào DocuGuard.
-- **Smart Web Clipper AI + Chrome Extension (`chrome-extension/`)**: Bôi đen đoạn dữ liệu khi lướt Google Search hoặc Facebook → Groq AI (`llama-3.3-70b-versatile`) tự phân loại và lưu vào kho cá nhân + Google Drive + thông báo Gmail.
-- **Automation Center (n8n)**: 4 workflow tự động hóa trong `n8n/workflows/`:
-  - `document-health-scan.json`
-  - `incident-auto-resolution.json`
-  - `safe-recovery.json`
-  - `web-clipper-ai.json`
+> **DocuGuard v2.0** là nền tảng quản trị và bảo vệ toàn vẹn tài liệu chuẩn doanh nghiệp: giám sát dấu vân tay **SHA-256** theo thời gian thực, phát hiện chỉnh sửa trái phép, điều phối **8 luồng tự động hóa n8n**, phê duyệt **Safe Recovery 1-Click qua Gmail**, đồng bộ **Google Drive**, và thu thập phân loại thông minh qua **Groq AI + Chrome Extension**.
 
 ---
 
-## 2. Cấu trúc dự án
+## Kiến trúc hệ thống
+
+```mermaid
+flowchart LR
+    User["Browser / Chrome Extension"] -->|HTTPS| Tunnel["Cloudflare Tunnel (Free SSL)"]
+    Tunnel --> Gateway["Nginx Reverse Proxy (:8080)"]
+    Gateway -->|"/"| Client["Next.js 16 Frontend (:3000)"]
+    Gateway -->|"/api/*"| Server["NestJS 12 Backend (:3001)"]
+    Server <--> Mongo[("MongoDB 8.2")]
+    Server <--> Storage[("Document & Backup Vault")]
+    Server <--> N8N["n8n Automation Engine (8 Workflows)"]
+    Server <--> Google["Google Drive & Gmail API"]
+    Server <--> Groq["Groq AI (Llama 3.3 70B)"]
+```
+
+---
+
+## Tính năng cốt lõi (v2.0.0)
+
+| Phân hệ | Mô tả chi tiết |
+|---|---|
+| **Document Vault & Integrity Watch** | Lưu trữ đa định dạng, xem nội dung trực tiếp trong ứng dụng (PDF, ảnh, text/Markdown/JSON/CSV), chỉnh sửa kiểm soát, tự động phát hiện sai lệch **SHA-256**, cách ly và xóa mềm. |
+| **Strict RBAC & Session Security** | Phân quyền 3 cấp (`Admin` / `Reviewer` / `Viewer`), cơ chế deny-by-default cho toàn bộ workspace, allowlist quản trị viên duy nhất (`ADMIN_EMAILS`), xác thực vai trò trực tiếp từ MongoDB trên mỗi request. |
+| **Health Scanner & Risk Radar** | Quét toàn bộ kho tài liệu 1-1 với MongoDB, chấm điểm sức khỏe (`healthScore`), tự động tạo sự cố cho tài liệu nguy cơ và tự động đóng sự cố cũ khi tài liệu được khôi phục nguyên vẹn. |
+| **Incident Center & Audit Logs** | Trung tâm sự cố chống trùng lặp, nhật ký kiểm toán chi tiết (`AuditLog`), cảnh báo tức thời qua **Gmail** và **n8n** ngay khi phát hiện hành vi chỉnh sửa trái phép. |
+| **Safe Recovery 1-Click** | Khôi phục an toàn từ bản sao lưu gốc đã xác thực SHA-256; hỗ trợ luồng phê duyệt **1-Click qua Gmail** đối với tài liệu mật. |
+| **Google Workspace & Web Clipper AI** | Đăng nhập Google OAuth2, đồng bộ **Google Drive**, cùng tiện ích `chrome-extension/` thu thập bài viết Google/Facebook và phân loại tự động bằng **Groq AI**. |
+| **Enterprise DevSecOps & Deployment** | CI/CD tích hợp Gitleaks, CodeQL SAST, Trivy CVE, SLSA provenance; triển khai 1 lệnh bằng Docker Compose + Nginx Gateway + Cloudflare Free HTTPS Tunnel. |
+
+---
+
+## 8 luồng tự động hóa n8n (`n8n/workflows/`)
+
+| # | Workflow | Trigger | Vai trò |
+|---|---|---|---|
+| 1 | `document-health-scan.json` | Webhook `/document-health-scan` · Cron `0 2 * * *` | Đồng bộ Google Drive, quét SHA-256 & hạn hiệu lực, tạo sự cố & gửi cảnh báo Gmail |
+| 2 | `incident-auto-resolution.json` | Webhook `/incident-resolution` | Truy vết audit log, cảnh báo Gmail và tự động phục hồi khi phát hiện sai lệch SHA-256 |
+| 3 | `safe-recovery.json` | Webhook `/safe-recovery` | Phục hồi trực tiếp tài liệu thường; yêu cầu phê duyệt 1-Click Gmail cho tài liệu mật |
+| 4 | `web-clipper-ai.json` | Webhook `/web-clipper` | Thu thập & chuẩn hóa dữ liệu web bằng Groq AI vào Kho tài liệu |
+| 5 | `pdf-classification-rename.json` | Webhook `/pdf-classify-rename` | Phân loại PDF, trích xuất metadata và chuẩn hóa tên file bằng AI |
+| 6 | `invoice-ai-audit.json` | Webhook `/invoice-audit` | Bóc tách hóa đơn & kiểm toán phát hiện dấu hiệu gian lận kế toán |
+| 7 | `contract-expiry-sentinel.json` | Webhook `/contract-expiry-sentinel` · Cron `0 8 * * *` | Giám sát hợp đồng sắp hết hạn mỗi sáng và tạo cảnh báo gia hạn |
+| 8 | `error-dead-letter-guard.json` | `Error Trigger` · Webhook `/error-dead-letter-guard` | Bắt lỗi toàn cục các luồng n8n và ghi nhận dead-letter về backend |
+
+> Các mẫu n8n độc lập dùng tham khảo/mở rộng được lưu tại `n8n/templates/`.
+
+---
+
+## Cấu trúc dự án
 
 ```text
 DocuGuard/
-├── compose.yaml                      # Docker Compose chạy client (3000), server (3001), mongo-express (8081)
-├── .github/workflows/                # CI/CD kiểm thử và validate build
-├── backend/                          # NestJS 12 (TypeScript NodeNext ESM) + Mongoose
-│   ├── Dockerfile
-│   ├── .env.example                  # Mẫu biến môi trường (MongoDB, JWT, n8n, Google OAuth2, Groq AI)
+├── .github/                      # CI/CD, CodeQL, Dependabot, CODEOWNERS, PR & Issue Templates
+├── backend/                      # NestJS 12 (TypeScript NodeNext ESM) + Mongoose + Vitest
+│   ├── Dockerfile                # Multi-stage hardened production image
+│   ├── .env.example              # Mẫu biến môi trường (MongoDB, JWT, n8n, Google OAuth2, Groq)
 │   └── src/
-│       ├── main.ts                   # Global prefix /api, CORS, Filters & Interceptors
-│       ├── app.module.ts             # Kết nối đầy đủ các module hệ thống
-│       ├── config/app.config.ts      # Quản lý cấu hình tập trung từ biến môi trường
-│       ├── database/                 # Schemas Mongoose & seed.ts (admin@docuguard.io / Admin@123456)
-│       ├── integrations/n8n/         # N8nClient gọi webhook có xác thực X-DocuGuard-Secret
-│       └── modules/
-│           ├── audit/                # AuditModule — Nhật ký kiểm toán hệ thống
-│           ├── auth/                 # AuthModule — JWT, RBAC & Google OAuth2 callback
-│           ├── automation/           # AutomationModule — Quản lý & kích hoạt workflow n8n
-│           ├── dashboard/            # DashboardModule — Thống kê tổng quan & Risk Radar
-│           ├── documents/            # DocumentsModule — Kho tài liệu, hash SHA-256, soft-delete
-│           ├── google/               # GoogleModule — Google Drive Sync & Gmail Workspace
-│           ├── health/               # HealthModule — GET /api/health
-│           ├── health-scanner/       # HealthScannerModule — Quét sức khỏe & toàn vẹn tài liệu
-│           ├── incidents/            # IncidentsModule — Trung tâm xử lý sự cố
-│           ├── recovery/             # RecoveryModule — Khôi phục an toàn & duyệt 1-click Gmail
-│           ├── settings/             # SettingsModule — Chính sách hệ thống & webhook n8n
-│           └── web-clipper/          # WebClipperModule — Phân loại Groq AI & lưu dữ liệu web
-├── frontend/                         # Next.js 16 (App Router, Tailwind CSS v4, TypeScript)
-│   ├── Dockerfile
-│   ├── proxy.ts                      # Bảo vệ route & redirect chưa đăng nhập
-│   └── app/                          # dashboard, documents, drive-clipper, health-scanner,
-│                                     # incidents, recovery, audit-logs, automation, settings, login
-├── chrome-extension/                 # Extension Chrome bôi đen dữ liệu trên Google / Facebook
-└── n8n/                              # 4 workflow JSON & script kiểm thử test-workflows.mjs
+│       ├── common/security/      # OWASP security headers & rate-limiting middleware
+│       ├── config/               # Cấu hình tập trung (app.config.ts)
+│       ├── database/             # Mongoose schemas & seed script
+│       ├── integrations/n8n/     # N8nClient gọi 8 webhook có xác thực secret
+│       └── modules/              # auth, dashboard, documents, health-scanner, incidents,
+│                                 # recovery, audit, automation, google, web-clipper, settings
+├── frontend/                     # Next.js 16 (App Router, Tailwind CSS v4, TypeScript)
+│   ├── Dockerfile                # Multi-stage hardened production image
+│   ├── proxy.ts                  # Deny-by-default route protection middleware
+│   ├── app/                      # Landing, Login, Dashboard, Vault, Health Scanner, Incidents,
+│   │                             # Recovery, Audit Logs, Automation, Drive & Clipper, Settings
+│   ├── components/               # Reusable layout, data table, landing & UI components
+│   └── lib/                      # Origin-aware API client (getApiBaseUrl) & auth helpers
+├── n8n/
+│   ├── workflows/                # 8 production workflow JSONs
+│   ├── templates/                # Standalone workflow templates
+│   └── test-workflows.mjs        # Automated workflow schema & webhook validator
+├── deploy/
+│   └── nginx/default.conf        # Single-domain reverse proxy (Frontend + Backend API)
+├── chrome-extension/             # Smart Web Clipper Chrome Extension
+├── docs/                         # Architecture, DevSecOps, Deployment & Postman collection
+├── compose.yaml                  # Docker Compose: client, server, gateway, tunnel, mongo-express
+├── CHANGELOG.md                  # Release notes (v1.0.0 → v2.0.0)
+├── CONTRIBUTING.md               # GitFlow & Conventional Commits guide
+├── SECURITY.md                   # Security policy & vulnerability disclosure
+└── LICENSE                       # MIT License
 ```
 
 ---
 
-## 3. Cấu hình môi trường (`backend/.env`)
+## Khởi động nhanh với Docker (bao gồm tên miền HTTPS miễn phí)
 
-Sao chép `backend/.env.example` thành `backend/.env` và điền các khóa tích hợp:
-
-- **Cơ sở dữ liệu & n8n**:
-  - Chạy trực tiếp ngoài host: `MONGODB_URI=mongodb://127.0.0.1:27017/docuguard`, `N8N_BASE_URL=http://localhost:5678`
-  - Chạy trong Docker (`compose.yaml` cùng mạng `docuguard-network`): `MONGODB_URI=mongodb://mongodb:27017/docuguard`, `N8N_BASE_URL=http://n8n:5678`
-- **Google OAuth2 (Google Drive API + Gmail API)**:
-  - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI=http://localhost:3001/api/auth/google/callback`
-  - Authorized JavaScript origins: `http://localhost:3000`
-- **Groq AI (Smart Web Clipper)**:
-  - `GROQ_API_KEY`, `GROQ_MODEL=llama-3.3-70b-versatile`
-
----
-
-## 4. Khởi động nhanh
-
-### Chạy với Docker Compose
+### 1. Chuẩn bị môi trường
 
 ```bash
-# 1. Đảm bảo network docuguard-network cùng container mongodb (27017) và n8n (5678) đang chạy
+cp backend/.env.example backend/.env
+# Cập nhật JWT_SECRET, ADMIN_EMAILS, GOOGLE_CLIENT_ID/SECRET, GROQ_API_KEY trong backend/.env
+```
+
+### 2. Khởi chạy toàn bộ stack
+
+```bash
+# Đảm bảo external network docuguard-network cùng mongodb (27017) & n8n (5678) đang chạy
 docker network ls | grep docuguard-network
-docker ps | grep -E "mongodb|n8n"
 
-# 2. Build và khởi động client & server
+# Build và chạy client, server, nginx gateway, cloudflare tunnel & mongo-express
 docker compose up -d --build
-
-# 3. Nạp dữ liệu mẫu (nếu database trống)
-docker exec -it docuguard-server node dist/database/seed.js
 ```
 
-### Kiểm thử thủ công trên máy dev
+### 3. Truy cập hệ thống
+
+- **Tên miền HTTPS miễn phí công khai (Cloudflare Tunnel)**:
+  ```bash
+  docker logs docuguard-tunnel 2>&1 | grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' | tail -n 1
+  ```
+- **Gateway nội bộ (Nginx)**: `http://localhost:8080`
+- **Frontend trực tiếp**: `http://localhost:3000`
+- **Backend API Health**: `http://localhost:3001/api/health`
+- **Mongo Express**: `http://localhost:8081`
+
+---
+
+## Kiểm thử & Xác minh chất lượng
 
 ```bash
-# Kiểm tra backend (type-check, build, vitest)
-cd backend && npx tsc --noEmit && npm run build && npm run test
+# Backend: type-check, unit tests (Vitest) và build
+cd backend && npx tsc --noEmit && npm run test && npm run build
 
-# Kiểm tra frontend (type-check, build)
+# Frontend: type-check và Next.js production build
 cd frontend && npx tsc --noEmit && npm run build
 
-# Kiểm tra hợp lệ 4 workflow n8n
+# Validate toàn bộ 8 workflow n8n
 node n8n/test-workflows.mjs
 ```
 
 ---
 
-## 5. Cài đặt Chrome Extension & n8n Workflows
+## Tài liệu chuyên sâu (`docs/`)
 
-1. **n8n Workflows**: Truy cập `http://localhost:5678`, lần lượt **Import from File** 4 tệp trong `n8n/workflows/` và bật **Active**.
-2. **Chrome Extension**: Mở `chrome://extensions` → bật **Developer mode** → **Load unpacked** → chọn thư mục `chrome-extension/`.
-
----
-
-## 6. Quy trình GitFlow của dự án
-
-- `main`: Nhánh phát hành ổn định (chỉ nhận merge qua Pull Request từ `develop`).
-- `develop`: Nhánh tích hợp các tính năng đã hoàn thiện.
-- `feat/*`, `fix/*`, `docs/*`: Nhánh công việc tách từ `develop`, tuân thủ Conventional Commits trước khi mở PR vào `develop`.
+- [Kiến trúc hệ thống](./docs/ARCHITECTURE.md)
+- [DevSecOps & CI/CD Enterprise](./docs/ENTERPRISE_DEVSECOPS.md)
+- [Hướng dẫn triển khai tên miền miễn phí](./docs/FREE_DEPLOY_PLAN.md)
+- [Hướng dẫn Docker](./docs/DOCKER_GUIDE.md)
+- [Tích hợp n8n](./docs/N8N_INTEGRATION_GUIDE.md)
+- [Postman Collection](./docs/DocuGuard.postman_collection.json)
+- [Quy chuẩn đóng góp & GitFlow](./CONTRIBUTING.md) · [Chính sách bảo mật](./SECURITY.md) · [Nhật ký phát hành](./CHANGELOG.md)
