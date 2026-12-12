@@ -431,6 +431,8 @@ export default function DashboardPage() {
             label: 'SHA-256 indexed',
           }}
           subtitle={`${stats?.healthyDocuments ?? 0} khỏe mạnh`}
+          href={ROUTES.DOCUMENTS}
+          actionLabel="Mở kho"
         />
 
         <StatCard
@@ -445,6 +447,8 @@ export default function DashboardPage() {
             label: '5 luật chấm điểm',
           }}
           subtitle="Ngưỡng an toàn ≥ 80%"
+          href={ROUTES.HEALTH_SCANNER}
+          actionLabel="Kiểm tra"
         />
 
         <StatCard
@@ -461,6 +465,8 @@ export default function DashboardPage() {
             direction: openIncidentsCount > 0 ? 'down' : 'neutral',
           }}
           subtitle="Giám sát SLA 24/7"
+          href={`${ROUTES.INCIDENTS}?status=open`}
+          actionLabel="Xử lý ngay"
         />
 
         <StatCard
@@ -481,6 +487,8 @@ export default function DashboardPage() {
             label: '1-Click Recovery',
           }}
           subtitle={latestSafeBackup?.department ?? 'Toàn vẹn 100%'}
+          href={ROUTES.RECOVERY}
+          actionLabel="Khôi phục"
         />
       </section>
 
