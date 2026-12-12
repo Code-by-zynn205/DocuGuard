@@ -172,6 +172,20 @@ const DEFAULT_WORKFLOWS: AutomationWorkflowRecord[] = [
     successCount: 0,
     failureCount: 0,
   },
+  {
+    _id: 'wf-rag-knowledge',
+    name: 'DocuGuard — RAG Lập Chỉ Mục & Hỏi Đáp Tri Thức AI',
+    workflowKey: 'rag-index-document',
+    workflowType: WorkflowType.WORKFLOW_MONITOR,
+    description:
+      'Tự động cắt đoạn (chunking), lập chỉ mục tri thức RAG vào MongoDB khi tải lên hoặc niêm phong tài liệu và điều phối truy vấn Hỏi đáp AI có trích dẫn.',
+    isActive: true,
+    webhookPath: '/webhook/rag-index-document',
+    n8nWorkflowId: 'DocuGuardWF0007',
+    lastStatus: 'idle',
+    successCount: 0,
+    failureCount: 0,
+  },
 ];
 
 @Injectable()
@@ -462,6 +476,66 @@ export class AutomationService implements OnModuleInit {
     };
   }
 
+  async recordExecutionFromN8n(body: {
+    workflowKey?: string;
+    workflowName?: string;
+    status?: string;
+    triggerSource?: string;
+    scannedDocumentsCount?: number;
+    incidentsCreatedCount?: number;
+    notificationsSentCount?: number;
+    durationMs?: number;
+    payload?: Record<string, unknown>;
+  }) {
+    const now = new Date();
+    const matchedWf = body.workflowKey
+      ? DEFAULT_WORKFLOWS.find((w) => w.workflowKey === body.workflowKey)
+      : undefined;
+    const safeName = body.workflowName || matchedWf?.name || 'DocuGuard n8n Workflow';
+    const isSuccess = (body.status || 'success').toLowerCase() !== 'failed';
+
+    const created = await this.automationLogModel.create({
+      workflowType: matchedWf?.workflowType || WorkflowType.WORKFLOW_MONITOR,
+      workflowName: safeName,
+      n8nWorkflowId: matchedWf?.n8nWorkflowId,
+      triggerSource:
+        body.triggerSource &&
+        Object.values(TriggerSource).includes(body.triggerSource as TriggerSource)
+          ? (body.triggerSource as TriggerSource)
+          : TriggerSource.WEBHOOK,
+      status: isSuccess ? WorkflowExecutionStatus.SUCCESS : WorkflowExecutionStatus.FAILED,
+      scannedDocumentsCount: Number(body.scannedDocumentsCount ?? 0),
+      incidentsCreatedCount: Number(body.incidentsCreatedCount ?? 0),
+      notificationsSentCount: Number(body.notificationsSentCount ?? 0),
+      startedAt: now,
+      completedAt: now,
+      durationMs: Math.max(1, Number(body.durationMs ?? 50)),
+      payload: body.payload ?? {},
+    });
+
+    if (matchedWf) {
+      await this.collection.updateOne(
+        { _id: matchedWf._id as any },
+        {
+          $set: {
+            lastRunAt: now.toISOString(),
+            lastStatus: isSuccess ? 'success' : 'failed',
+            lastDurationMs: Math.max(1, Number(body.durationMs ?? 50)),
+          },
+          $inc: {
+            ...(isSuccess ? { successCount: 1 } : { failureCount: 1 }),
+          },
+        },
+      );
+    }
+
+    return {
+      recorded: true,
+      logId: String(created?._id ?? ''),
+      workflowName: safeName,
+    };
+  }
+
   async toggleActive(id: string, isActive: boolean) {
     const wf = await this.collection.findOne({ _id: id as any });
     if (!wf) {
@@ -524,6 +598,7 @@ export class AutomationService implements OnModuleInit {
         const targetDoc = await this.findTargetDocument(targetDocumentId, false);
         const ownerEmail = targetDoc?.ownerEmail || (await this.findDefaultOwnerEmail());
         const delivered = await this.n8nClient.triggerIncidentWorkflow({
+          _skipAutomationLog: true,
           triggerSource,
           workflowId: id,
           documentId: targetDoc ? String(targetDoc._id) : undefined,
@@ -533,6 +608,7 @@ export class AutomationService implements OnModuleInit {
           description: 'Kích hoạt kiểm thử workflow điều phối xử lý sự cố từ Automation Center',
           severity: 'low',
           ownerEmail,
+          autoRecover: false,
           testRun: true,
         });
         this.assertWebhookDelivered(delivered, wf.webhookPath);
@@ -550,6 +626,7 @@ export class AutomationService implements OnModuleInit {
         }
         const ownerEmail = targetDoc.ownerEmail || (await this.findDefaultOwnerEmail());
         const delivered = await this.n8nClient.triggerSafeRecovery({
+          _skipAutomationLog: true,
           triggerSource,
           workflowId: id,
           documentId: String(targetDoc._id),
@@ -567,6 +644,7 @@ export class AutomationService implements OnModuleInit {
       } else if (wf.workflowKey === 'web-clipper') {
         const ownerEmail = await this.findDefaultOwnerEmail();
         const delivered = await this.n8nClient.triggerWebClipper({
+          _skipAutomationLog: true,
           triggerSource,
           workflowId: id,
           selectedText: 'Kiểm thử kết nối luồng Smart Web Clipper AI từ DocuGuard Automation Center',
@@ -587,6 +665,7 @@ export class AutomationService implements OnModuleInit {
         const targetDoc = await this.findTargetDocument(targetDocumentId, false, false);
         const ownerEmail = targetDoc?.ownerEmail || (await this.findDefaultOwnerEmail());
         const delivered = await this.n8nClient.triggerPdfClassify({
+          _skipAutomationLog: true,
           triggerSource,
           workflowId: id,
           documentId: targetDoc ? String(targetDoc._id) : undefined,
@@ -602,6 +681,7 @@ export class AutomationService implements OnModuleInit {
         const targetDoc = await this.findTargetDocument(targetDocumentId, false, true);
         const ownerEmail = targetDoc?.ownerEmail || (await this.findDefaultOwnerEmail());
         const delivered = await this.n8nClient.triggerInvoiceAudit({
+          _skipAutomationLog: true,
           triggerSource,
           workflowId: id,
           documentId: targetDoc ? String(targetDoc._id) : undefined,
@@ -617,6 +697,7 @@ export class AutomationService implements OnModuleInit {
       } else if (wf.workflowKey === 'contract-expiry-sentinel') {
         const ownerEmail = await this.findDefaultOwnerEmail();
         const delivered = await this.n8nClient.triggerContractExpirySentinel({
+          _skipAutomationLog: true,
           triggerSource,
           workflowId: id,
           ownerEmail,
@@ -631,6 +712,7 @@ export class AutomationService implements OnModuleInit {
         };
       } else if (wf.workflowKey === 'error-dead-letter-guard') {
         const delivered = await this.n8nClient.triggerErrorDeadLetterGuard({
+          _skipAutomationLog: true,
           triggerSource,
           workflowId: id,
           workflowName: wf.name,
@@ -645,6 +727,7 @@ export class AutomationService implements OnModuleInit {
         };
       } else if (wf.workflowKey === 'document-auto-organize') {
         const delivered = await this.n8nClient.triggerAutoOrganize({
+          _skipAutomationLog: true,
           mode: targetDocumentId ? 'single' : 'all',
           documentId: targetDocumentId,
           triggerSource,
@@ -654,6 +737,28 @@ export class AutomationService implements OnModuleInit {
         details = {
           mode: targetDocumentId ? 'single' : 'all',
           documentId: targetDocumentId ?? null,
+          webhookDelivered: true,
+        };
+      } else if (wf.workflowKey === 'rag-index-document') {
+        const targetDoc = await this.findTargetDocument(targetDocumentId, false, false);
+        const ownerEmail = targetDoc?.ownerEmail || (await this.findDefaultOwnerEmail());
+        const delivered = await this.n8nClient.triggerRagIndex({
+          _skipAutomationLog: true,
+          triggerSource,
+          workflowId: id,
+          documentId: targetDoc ? String(targetDoc._id) : undefined,
+          title: targetDoc?.title,
+          originalFileName: targetDoc?.originalFileName,
+          mimeType: targetDoc?.mimeType,
+          fileHash: targetDoc?.fileHash,
+          versionNumber: targetDoc?.currentVersion ?? 1,
+          uploadedBy: targetDoc?.uploadedBy ? String(targetDoc.uploadedBy) : undefined,
+          uploadedByEmail: ownerEmail,
+        });
+        this.assertWebhookDelivered(delivered, wf.webhookPath);
+        details = {
+          documentId: targetDoc ? String(targetDoc._id) : null,
+          ownerEmail,
           webhookDelivered: true,
         };
       } else {

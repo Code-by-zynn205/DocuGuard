@@ -1,0 +1,371 @@
+{
+  "id": "DocuGuardWF0006",
+  "name": "WF-06: Global Error Trigger & Dead-Letter Guard",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 1. Bắt mọi lỗi từ WF-01 .. WF-05\n- Error Trigger toàn cục chuẩn n8n\n- Webhook kiểm thử Dead-Letter",
+        "width": 560,
+        "height": 420,
+        "color": 3
+      },
+      "id": "st6-1",
+      "name": "Stage 1: Global Error Capture",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        40,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Phân loại lỗi & Lưu Dead-Letter\n- Tách lỗi mạng (retryable) vs lỗi nghiêm trọng (fatal)\n- Ghi Audit Logs qua JwtAuthGuard nội bộ",
+        "width": 1180,
+        "height": 420,
+        "color": 7
+      },
+      "id": "st6-2",
+      "name": "Stage 2: Classify, Persist & Escalate",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        640,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "wf6-error-trigger",
+      "name": "Global Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        100,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "error-dead-letter-guard",
+        "responseMode": "responseNode",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "wf6-webhook",
+      "name": "Webhook: Dead-Letter Self-Test",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        100,
+        280
+      ],
+      "webhookId": "error-dead-letter-guard"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json || {};\nconst p = raw.body || raw;\nconst msg = String(p.errorMessage || p.execution?.error?.message || 'Unhandled n8n workflow error');\nconst isRetryable = /(timeout|econnrefused|502|503|504|network)/i.test(msg);\nreturn [{\n  json: {\n    workflowId: p.workflowId || p.workflow?.id || 'unknown',\n    workflowName: p.workflowName || p.workflow?.name || 'DocuGuard n8n Workflow',\n    executionId: p.executionId || p.execution?.id || ('err-' + Date.now()),\n    lastNodeExecuted: p.lastNodeExecuted || p.execution?.lastNodeExecuted || 'unknown',\n    errorMessage: msg,\n    errorClass: isRetryable ? 'retryable' : 'fatal',\n    failedAt: new Date().toISOString(),\n    isWebhook: Boolean(raw.headers || raw.body),\n  }\n}];"
+      },
+      "id": "wf6-extract",
+      "name": "Extract Failed Node & Classify Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        360,
+        190
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "wf6-err-switch-r0",
+                    "leftValue": "={{ $json.errorClass }}",
+                    "rightValue": "retryable",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "retryable"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "id": "wf6-err-switch",
+      "name": "Error Severity Switch",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        700,
+        190
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "wf6-retry-note-f0",
+              "name": "actionPlan",
+              "value": "Transient fault — logged for auto-retry observation",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "wf6-retry-note",
+      "name": "Set: Retryable Network Fault",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        940,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "wf6-fatal-note-f0",
+              "name": "actionPlan",
+              "value": "Fatal error — escalate to Admin & Dead-Letter queue",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "wf6-fatal-note",
+      "name": "Set: Fatal Logic Fault",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        940,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://docuguard-server:3001/api/automation/error-report",
+        "options": {
+          "timeout": 12000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"workflowId\": {{ JSON.stringify($json.workflowId) }},\n  \"workflowName\": {{ JSON.stringify($json.workflowName) }},\n  \"executionId\": {{ JSON.stringify($json.executionId) }},\n  \"lastNodeExecuted\": {{ JSON.stringify($json.lastNodeExecuted) }},\n  \"errorMessage\": {{ JSON.stringify($json.errorMessage) }},\n  \"failedAt\": {{ JSON.stringify($json.failedAt) }}\n}"
+      },
+      "id": "wf6-persist",
+      "name": "Persist Dead-Letter to Backend Audit",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        190
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "wf6-is-wh-cond",
+              "leftValue": "={{ $(\"Extract Failed Node & Classify Error\").first().json.isWebhook }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "wf6-is-wh",
+      "name": "Triggered via Webhook?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1420,
+        190
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"status\": \"recorded\",\n  \"workflow\": \"WF-06: Global Error Trigger & Dead-Letter Guard\",\n  \"executionId\": {{ JSON.stringify($('Extract Failed Node & Classify Error').first().json.executionId) }},\n  \"errorClass\": {{ JSON.stringify($('Extract Failed Node & Classify Error').first().json.errorClass) }},\n  \"persisted\": {{ Boolean($json.recorded || $json.data?.recorded) }},\n  \"timestamp\": {{ JSON.stringify($now.toISO()) }}\n}",
+        "options": {}
+      },
+      "id": "wf6-respond",
+      "name": "Respond to Dead-Letter Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1640,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "wf6-done-bg-f0",
+              "name": "captured",
+              "value": true,
+              "type": "boolean"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "wf6-done-bg",
+      "name": "Set: Background Capture Done",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1640,
+        280
+      ]
+    }
+  ],
+  "connections": {
+    "Global Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Extract Failed Node & Classify Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook: Dead-Letter Self-Test": {
+      "main": [
+        [
+          {
+            "node": "Extract Failed Node & Classify Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Failed Node & Classify Error": {
+      "main": [
+        [
+          {
+            "node": "Error Severity Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Error Severity Switch": {
+      "main": [
+        [
+          {
+            "node": "Set: Retryable Network Fault",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Set: Fatal Logic Fault",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set: Retryable Network Fault": {
+      "main": [
+        [
+          {
+            "node": "Persist Dead-Letter to Backend Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set: Fatal Logic Fault": {
+      "main": [
+        [
+          {
+            "node": "Persist Dead-Letter to Backend Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Persist Dead-Letter to Backend Audit": {
+      "main": [
+        [
+          {
+            "node": "Triggered via Webhook?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Triggered via Webhook?": {
+      "main": [
+        [
+          {
+            "node": "Respond to Dead-Letter Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Set: Background Capture Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  }
+}

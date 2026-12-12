@@ -1,0 +1,954 @@
+{
+  "id": "DocuGuardWF0005",
+  "name": "WF-05: AI Document Intelligence (Clipper, PDF & Invoice Audit)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 1. Tiếp nhận đa kênh AI\n- Smart Web Clipper (web-clipper)\n- PDF Auto-Rename (pdf-classify-rename)\n- Kế toán Kiểm toán Hóa đơn (invoice-audit)",
+        "width": 620,
+        "height": 560,
+        "color": 5
+      },
+      "id": "st5-1",
+      "name": "Stage 1: 3 AI Intelligence Triggers",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        40,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Phân luồng Nghiệp vụ AI\n- Switch 3 nhánh chuyên biệt\n- Quét PII nhạy cảm / Chuẩn hóa PDF / Kiểm toán gian lận hóa đơn",
+        "width": 760,
+        "height": 640,
+        "color": 4
+      },
+      "id": "st5-2",
+      "name": "Stage 2: Pipeline Router & AI Execution",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        700,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Kiểm duyệt Rủi ro & Gian lận\n- Nếu phát hiện CCCD/Mật khẩu hoặc Hóa đơn bất thường -> Cảnh báo ngay\n- Nếu an toàn -> Xác nhận vào Kho",
+        "width": 660,
+        "height": 640,
+        "color": 6
+      },
+      "id": "st5-3",
+      "name": "Stage 3: Risk & Fraud Gate",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1500,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 4. Ghi nhật ký & Phản hồi\n- Lưu kết quả chuẩn workflowKey vào automation_logs\n- Trả JSON kết quả về Webhook",
+        "width": 660,
+        "height": 380,
+        "color": 7
+      },
+      "id": "st5-4",
+      "name": "Stage 4: Automation Log & Response",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2200,
+        20
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "web-clipper",
+        "responseMode": "responseNode",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "wf5-wh-clip",
+      "name": "Webhook: Smart Web Clipper",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        100,
+        40
+      ],
+      "webhookId": "web-clipper"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "pdf-classify-rename",
+        "responseMode": "responseNode",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "wf5-wh-pdf",
+      "name": "Webhook: PDF Classify & Rename",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        100,
+        220
+      ],
+      "webhookId": "pdf-classify-rename"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "invoice-audit",
+        "responseMode": "responseNode",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "wf5-wh-inv",
+      "name": "Webhook: Invoice AI Audit",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        100,
+        400
+      ],
+      "webhookId": "invoice-audit"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "wf5-tag-clip-f0",
+              "name": "aiPipeline",
+              "value": "web-clipper",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "wf5-tag-clip",
+      "name": "Set: Web Clipper",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        340,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "wf5-tag-pdf-f0",
+              "name": "aiPipeline",
+              "value": "pdf-classify-rename",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "wf5-tag-pdf",
+      "name": "Set: PDF Classify",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        340,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "wf5-tag-inv-f0",
+              "name": "aiPipeline",
+              "value": "invoice-audit",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "wf5-tag-inv",
+      "name": "Set: Invoice Audit",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        340,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "wf5-pipe-switch-r0",
+                    "leftValue": "={{ $json.aiPipeline }}",
+                    "rightValue": "web-clipper",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "web-clipper"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "wf5-pipe-switch-r1",
+                    "leftValue": "={{ $json.aiPipeline }}",
+                    "rightValue": "pdf-classify-rename",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "pdf-classify-rename"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "id": "wf5-pipe-switch",
+      "name": "AI Pipeline Switch",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        600,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $input.first().json || {};\nconst p = r.body ? { ...r.body, aiPipeline: 'web-clipper' } : { ...r, aiPipeline: 'web-clipper' };\nconst text = String(p.selectedText || p.title || '');\nconst hasSensitivePii = /(cccd|cmnd|mật khẩu|password|secret|token|số tài khoản|\\b0\\d{9}\\b)/i.test(text);\nreturn [{ json: { ...p, hasRisk: hasSensitivePii, outcome: hasSensitivePii ? 'sensitive_flagged' : 'clip_verified', riskNote: hasSensitivePii ? 'Phát hiện dữ liệu nhạy cảm (PII/Secret)' : 'Nội dung lưu web an toàn' } }];"
+      },
+      "id": "wf5-clip-scan",
+      "name": "Analyze Clipped Text & PII Risk",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        920,
+        20
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "wf5-clip-if-cond",
+              "leftValue": "={{ $json.hasRisk }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "wf5-clip-if",
+      "name": "Sensitive PII Detected?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        20
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "wf5-clip-risk-f0",
+              "name": "outcome",
+              "value": "sensitive_flagged",
+              "type": "string"
+            },
+            {
+              "id": "wf5-clip-risk-f1",
+              "name": "aiPipeline",
+              "value": "web-clipper",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "wf5-clip-risk",
+      "name": "Set: Sensitive Clip Flagged",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1540,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "wf5-clip-ok-f0",
+              "name": "outcome",
+              "value": "clip_verified",
+              "type": "string"
+            },
+            {
+              "id": "wf5-clip-ok-f1",
+              "name": "aiPipeline",
+              "value": "web-clipper",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "wf5-clip-ok",
+      "name": "Set: Clean Clip Verified",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1540,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://docuguard-server:3001/api/documents/pdf-classify",
+        "options": {
+          "timeout": 12000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"documentId\": {{ JSON.stringify($json.body?.documentId || $json.documentId || \"\") }}, \"ownerEmail\": {{ JSON.stringify($json.body?.ownerEmail || $json.ownerEmail || \"\") }} }"
+      },
+      "id": "wf5-pdf-call",
+      "name": "Execute PDF AI Classification",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        920,
+        220
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $input.first().json || {}; const d = r.data || r; return [{ json: { aiPipeline: 'pdf-classify-rename', needsReview: Boolean(d.needsReview), standardizedFileName: d.standardizedFileName || '', outcome: d.needsReview ? 'pdf_needs_review' : 'pdf_standardized' } }];"
+      },
+      "id": "wf5-pdf-eval",
+      "name": "Evaluate PDF Confidence",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "wf5-pdf-if-cond",
+              "leftValue": "={{ $json.needsReview }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "wf5-pdf-if",
+      "name": "PDF Needs Manual Review?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "wf5-pdf-flag-f0",
+              "name": "flagged",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "wf5-pdf-flag-f1",
+              "name": "aiPipeline",
+              "value": "pdf-classify-rename",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "wf5-pdf-flag",
+      "name": "Set: PDF Review Notice",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1820,
+        170
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "wf5-pdf-ok-f0",
+              "name": "flagged",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "wf5-pdf-ok-f1",
+              "name": "aiPipeline",
+              "value": "pdf-classify-rename",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "wf5-pdf-ok",
+      "name": "Set: PDF Standardized",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1820,
+        270
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://docuguard-server:3001/api/documents/invoice-audit",
+        "options": {
+          "timeout": 12000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"documentId\": {{ JSON.stringify($json.body?.documentId || $json.documentId || \"\") }}, \"ownerEmail\": {{ JSON.stringify($json.body?.ownerEmail || $json.ownerEmail || \"\") }} }"
+      },
+      "id": "wf5-inv-call",
+      "name": "Execute Invoice AI Fraud Audit",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        920,
+        420
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $input.first().json || {}; const d = r.data || r; return [{ json: { aiPipeline: 'invoice-audit', isSuspicious: Boolean(d.isSuspicious), supplierName: d.supplierName || 'NCC', totalAmount: Number(d.totalAmount || 0), outcome: d.isSuspicious ? 'invoice_suspicious' : 'invoice_verified' } }];"
+      },
+      "id": "wf5-inv-eval",
+      "name": "Evaluate Invoice Fraud Risk",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "wf5-inv-if-cond",
+              "leftValue": "={{ $json.isSuspicious }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "wf5-inv-if",
+      "name": "Suspicious Invoice Detected?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://docuguard-server:3001/api/google/gmail/send",
+        "options": {
+          "timeout": 8000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"toEmail\": \"\", \"subject\": {{ JSON.stringify(\"[CẢNH BÁO HÓA ĐƠN] Phát hiện bất thường từ \" + $json.supplierName) }}, \"htmlBody\": {{ JSON.stringify(\"<h3>Cảnh báo kiểm toán hóa đơn</h3><p>Nhà cung cấp: \" + $json.supplierName + \" — Giá trị: \" + $json.totalAmount + \" VNĐ</p>\") }} }"
+      },
+      "id": "wf5-inv-mail",
+      "name": "Alert Suspicious Invoice via Gmail",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1820,
+        380
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "wf5-inv-ok-f0",
+              "name": "flagged",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "wf5-inv-ok-f1",
+              "name": "aiPipeline",
+              "value": "invoice-audit",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "wf5-inv-ok",
+      "name": "Set: Verified Invoice",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1820,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cur = $input.first().json || {};\nlet resolved = cur.aiPipeline ? cur : null;\nif (!resolved) {\n  try { const inv = $('Evaluate Invoice Fraud Risk').first()?.json; if (inv?.aiPipeline) resolved = inv; } catch {}\n}\nif (!resolved) {\n  try { const pdf = $('Evaluate PDF Confidence').first()?.json; if (pdf?.aiPipeline) resolved = pdf; } catch {}\n}\nif (!resolved) {\n  try { const clip = $('Analyze Clipped Text & PII Risk').first()?.json; if (clip?.aiPipeline) resolved = clip; } catch {}\n}\nresolved = resolved || {};\nreturn [{\n  json: {\n    status: 'completed',\n    workflow: 'WF-05: AI Document Intelligence (Clipper, PDF & Invoice Audit)',\n    aiPipeline: resolved.aiPipeline || 'web-clipper',\n    outcome: resolved.outcome || 'completed',\n    ...(resolved.supplierName ? { supplierName: resolved.supplierName } : {}),\n    ...(resolved.totalAmount !== undefined ? { totalAmount: resolved.totalAmount } : {}),\n    ...(resolved.standardizedFileName ? { standardizedFileName: resolved.standardizedFileName } : {}),\n    timestamp: new Date().toISOString(),\n  }\n}];"
+      },
+      "id": "wf5-agg",
+      "name": "Aggregate AI Intelligence Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2260,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://docuguard-server:3001/api/automation/log-execution",
+        "options": {
+          "timeout": 12000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"workflowKey\": {{ JSON.stringify($json.aiPipeline || \"web-clipper\") }},\n  \"status\": \"success\",\n  \"triggerSource\": \"webhook\",\n  \"payload\": {{ JSON.stringify($json) }}\n}"
+      },
+      "id": "wf5-log",
+      "name": "Record Execution in Automation Logs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2480,
+        220
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($('Aggregate AI Intelligence Result').first().json) }}",
+        "options": {}
+      },
+      "id": "wf5-respond",
+      "name": "Respond to AI Intelligence Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2700,
+        220
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook: Smart Web Clipper": {
+      "main": [
+        [
+          {
+            "node": "Set: Web Clipper",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook: PDF Classify & Rename": {
+      "main": [
+        [
+          {
+            "node": "Set: PDF Classify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook: Invoice AI Audit": {
+      "main": [
+        [
+          {
+            "node": "Set: Invoice Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set: Web Clipper": {
+      "main": [
+        [
+          {
+            "node": "AI Pipeline Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set: PDF Classify": {
+      "main": [
+        [
+          {
+            "node": "AI Pipeline Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set: Invoice Audit": {
+      "main": [
+        [
+          {
+            "node": "AI Pipeline Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Pipeline Switch": {
+      "main": [
+        [
+          {
+            "node": "Analyze Clipped Text & PII Risk",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Execute PDF AI Classification",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Execute Invoice AI Fraud Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze Clipped Text & PII Risk": {
+      "main": [
+        [
+          {
+            "node": "Sensitive PII Detected?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sensitive PII Detected?": {
+      "main": [
+        [
+          {
+            "node": "Set: Sensitive Clip Flagged",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Set: Clean Clip Verified",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set: Sensitive Clip Flagged": {
+      "main": [
+        [
+          {
+            "node": "Aggregate AI Intelligence Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set: Clean Clip Verified": {
+      "main": [
+        [
+          {
+            "node": "Aggregate AI Intelligence Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute PDF AI Classification": {
+      "main": [
+        [
+          {
+            "node": "Evaluate PDF Confidence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate PDF Confidence": {
+      "main": [
+        [
+          {
+            "node": "PDF Needs Manual Review?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PDF Needs Manual Review?": {
+      "main": [
+        [
+          {
+            "node": "Set: PDF Review Notice",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Set: PDF Standardized",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set: PDF Review Notice": {
+      "main": [
+        [
+          {
+            "node": "Aggregate AI Intelligence Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set: PDF Standardized": {
+      "main": [
+        [
+          {
+            "node": "Aggregate AI Intelligence Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute Invoice AI Fraud Audit": {
+      "main": [
+        [
+          {
+            "node": "Evaluate Invoice Fraud Risk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate Invoice Fraud Risk": {
+      "main": [
+        [
+          {
+            "node": "Suspicious Invoice Detected?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Suspicious Invoice Detected?": {
+      "main": [
+        [
+          {
+            "node": "Alert Suspicious Invoice via Gmail",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Set: Verified Invoice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert Suspicious Invoice via Gmail": {
+      "main": [
+        [
+          {
+            "node": "Aggregate AI Intelligence Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set: Verified Invoice": {
+      "main": [
+        [
+          {
+            "node": "Aggregate AI Intelligence Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate AI Intelligence Result": {
+      "main": [
+        [
+          {
+            "node": "Record Execution in Automation Logs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Execution in Automation Logs": {
+      "main": [
+        [
+          {
+            "node": "Respond to AI Intelligence Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "DocuGuardWF0006"
+  }
+}
