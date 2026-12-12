@@ -4,21 +4,18 @@ import { useMemo, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
-  ArrowRight,
   Bot,
   CalendarClock,
-  Check,
   CheckCircle2,
   Clock,
-  Copy,
   History,
   Play,
   Power,
   RefreshCw,
   Search,
   ShieldAlert,
-  Webhook,
-  Workflow,
+  Sparkles,
+  Zap,
 } from 'lucide-react';
 import { StatCard } from '@/components/common/StatCard';
 import { Badge } from '@/components/ui/Badge';
@@ -45,22 +42,18 @@ interface ExecutionRecord {
 }
 
 const WORKFLOW_TYPE_LABELS: Record<WorkflowType, string> = {
-  health_scanner: 'Health & Audit',
-  auto_remediation: 'Auto-Remediation',
-  renewal_reminder: 'Contract & Recovery',
-  workflow_monitor: 'AI & Error Guard',
+  health_scanner: 'Giám sát & Kiểm toán',
+  auto_remediation: 'Phản ứng sự cố',
+  renewal_reminder: 'Hợp đồng & Khôi phục',
+  workflow_monitor: 'Xử lý AI & Hệ thống',
 };
 
-const WORKFLOW_TOPOLOGY: Record<string, string[]> = {
-  'wf-health-scanner': ['Cron 02:00 / Webhook', 'SHA-256 Scan', 'Score & Risk IF', 'Incident + Drive'],
-  'wf-incident-resolution': ['Tamper Webhook', 'Severity Triage', 'Quarantine File', 'Gmail Alert'],
-  'wf-safe-recovery': ['Recovery Webhook', 'Confidential IF', 'Gmail 1-Click', 'Restore Backup'],
-  'wf-web-clipper': ['Extension Webhook', 'Groq Llama 3.3', 'SHA-256 Seal', 'Vault + Drive'],
-  'wf-pdf-classify': ['Upload Webhook', 'PDF Text Extract', 'Groq Classifier', 'Auto-Rename'],
-  'wf-invoice-audit': ['Invoice Webhook', 'AI VAT Parser', 'Anomaly Check', 'Audit Ledger'],
-  'wf-contract-expiry-sentinel': ['Cron 08:00', 'Vault Query', 'SLA <=7d/30d', 'Renewal Incident'],
-  'wf-error-dead-letter-guard': ['n8n Error Trigger', 'Normalize Context', 'Dead-Letter API', 'Critical Audit'],
-};
+function formatScheduleLabel(cron?: string): string {
+  if (!cron) return 'Tự động theo sự kiện';
+  if (cron === '0 2 * * *') return 'Định kỳ mỗi ngày 02:00';
+  if (cron === '0 8 * * *') return 'Định kỳ mỗi ngày 08:00';
+  return 'Định kỳ tự động';
+}
 
 function formatDateTime(value?: string): string {
   if (!value) return 'Chưa chạy';
@@ -103,7 +96,6 @@ export default function AutomationPage() {
     Record<string, AutomationWorkflow>
   >({});
   const [triggeringId, setTriggeringId] = useState<string | null>(null);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [banner, setBanner] = useState<{
     type: 'success' | 'error';
     message: string;
@@ -239,7 +231,7 @@ export default function AutomationPage() {
         const errReason =
           typeof triggerResult.details?.error === 'string' && triggerResult.details.error
             ? triggerResult.details.error
-            : 'Kiểm tra workflow đã Publish/Active trên n8n chưa.';
+            : 'Dịch vụ xử lý nền tạm thời chưa sẵn sàng.';
         setBanner({
           type: 'error',
           message: `Thực thi "${wf.workflowName}" chưa thành công: ${errReason}`,
@@ -265,16 +257,6 @@ export default function AutomationPage() {
     }
   };
 
-  const handleCopyCurl = (wf: AutomationWorkflow) => {
-    const path = wf.webhookUrl ?? `/webhook/${wf._id}`;
-    const cmd = `curl -X POST http://localhost:5678${path} -H "Content-Type: application/json" -H "X-DocuGuard-Secret: $N8N_WEBHOOK_SECRET" -d '{"triggerSource":"manual"}'`;
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      void navigator.clipboard.writeText(cmd);
-      setCopiedId(wf._id);
-      setTimeout(() => setCopiedId((prev) => (prev === wf._id ? null : prev)), 2000);
-    }
-  };
-
   const handleRefreshAll = async () => {
     await Promise.all([refetch(), refetchExecutions()]);
   };
@@ -286,14 +268,14 @@ export default function AutomationPage() {
         <div>
           <div className="flex items-center gap-2.5">
             <h1 className="text-2xl font-semibold tracking-tight text-zinc-950 dark:text-white">
-              n8n Automation Studio
+              Quy tắc vận hành tự động
             </h1>
             <span className="rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 px-2 py-0.5 font-mono text-[11px] text-zinc-600 dark:text-zinc-400">
-              {stats.total} pipelines
+              {stats.total} quy tắc
             </span>
           </div>
           <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-            Điều phối luồng tự động hóa, theo dõi topology từng node, lịch sử thực thi và Global Error Guard chuẩn n8n-io/n8n.
+            Quản lý các tác vụ bảo vệ, phân loại AI và nhắc lịch chạy tự động trong hệ thống.
           </p>
         </div>
 
@@ -309,8 +291,8 @@ export default function AutomationPage() {
                   : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white',
               ].join(' ')}
             >
-              <Workflow className="h-3.5 w-3.5" />
-              Workflows
+              <Sparkles className="h-3.5 w-3.5" />
+              Quy tắc
             </button>
             <button
               type="button"
@@ -323,7 +305,7 @@ export default function AutomationPage() {
               ].join(' ')}
             >
               <History className="h-3.5 w-3.5" />
-              Executions ({executionHistory?.length ?? 0})
+              Lịch sử ({executionHistory?.length ?? 0})
             </button>
           </div>
 
@@ -370,12 +352,12 @@ export default function AutomationPage() {
       {/* Stat Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-y border-slate-200/80 dark:border-white/[0.07] divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-white/[0.07]">
         <StatCard
-          title="Tổng Workflows"
+          title="Tổng quy tắc"
           value={stats.total}
           tone="cyan"
           loading={loading}
-          icon={<Workflow className="h-5 w-5" />}
-          subtitle="n8n + Dead-Letter Guard"
+          icon={<Sparkles className="h-5 w-5" />}
+          subtitle="Đang cấu hình trong hệ thống"
         />
         <StatCard
           title="Đang kích hoạt"
@@ -440,7 +422,7 @@ export default function AutomationPage() {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Tìm workflow hoặc webhook..."
+                placeholder="Tìm kiếm quy tắc tự động..."
                 className="h-9 w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] pl-8 pr-3 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:border-teal-600 focus:outline-none"
               />
             </div>
@@ -461,12 +443,6 @@ export default function AutomationPage() {
               {filteredWorkflows.map((wf) => {
                 const successRate = wf.successRate ?? 100;
                 const isTriggering = triggeringId === wf._id;
-                const nodes = WORKFLOW_TOPOLOGY[wf._id] ?? [
-                  'Webhook Trigger',
-                  'DocuGuard Engine',
-                  'Policy Router',
-                  'Audit & Notify',
-                ];
 
                 return (
                   <article
@@ -494,10 +470,10 @@ export default function AutomationPage() {
                           </div>
 
                           <h2 className="text-sm font-semibold text-zinc-950 dark:text-white">
-                            {wf.workflowName}
+                            {wf.workflowName.replace(/^DocuGuard\s*[—-]\s*/i, '')}
                           </h2>
                           <p className="text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
-                            {wf.description ?? 'Luồng tự động hóa bảo mật DocuGuard.'}
+                            {wf.description ?? 'Tác vụ bảo vệ tự động của hệ thống.'}
                           </p>
                         </div>
 
@@ -524,33 +500,6 @@ export default function AutomationPage() {
                         </button>
                       </div>
 
-                      {/* n8n Node Pipeline Preview */}
-                      <div className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-zinc-950/70 p-3">
-                        <div className="mb-2 flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-zinc-400">
-                          <span>Pipeline Topology</span>
-                          <span>{wf.webhookUrl ?? '/webhook'}</span>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {nodes.map((node, idx) => (
-                            <div key={node} className="flex items-center gap-1.5">
-                              <span
-                                className={[
-                                  'rounded-md border px-2 py-1 font-mono text-[11px] font-medium transition-colors',
-                                  isTriggering
-                                    ? 'border-teal-500/40 bg-teal-500/10 text-teal-700 dark:text-teal-300'
-                                    : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300',
-                                ].join(' ')}
-                              >
-                                {node}
-                              </span>
-                              {idx < nodes.length - 1 && (
-                                <ArrowRight className="h-3 w-3 shrink-0 text-zinc-400" />
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-
                       {/* Execution Metadata */}
                       <div className="grid grid-cols-2 gap-3 text-xs">
                         <div>
@@ -568,14 +517,12 @@ export default function AutomationPage() {
                             {wf.scheduleCron ? (
                               <CalendarClock className="h-3.5 w-3.5" />
                             ) : (
-                              <Webhook className="h-3.5 w-3.5" />
+                              <Zap className="h-3.5 w-3.5" />
                             )}
-                            Cơ chế kích hoạt
+                            Lịch vận hành
                           </p>
-                          <p className="mt-1 font-mono font-medium text-zinc-800 dark:text-zinc-200">
-                            {wf.scheduleCron
-                              ? `CRON (${wf.scheduleCron})`
-                              : `Webhook (${wf.triggerSource})`}
+                          <p className="mt-1 font-medium text-zinc-800 dark:text-zinc-200">
+                            {formatScheduleLabel(wf.scheduleCron)}
                           </p>
                         </div>
                       </div>
@@ -609,7 +556,7 @@ export default function AutomationPage() {
                           </strong>
                         </span>
                         <span>
-                          Sự cố:{' '}
+                          Cảnh báo:{' '}
                           <strong className="text-zinc-800 dark:text-zinc-200">
                             {wf.incidentsCreatedCount ?? 0}
                           </strong>
@@ -622,36 +569,15 @@ export default function AutomationPage() {
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => handleCopyCurl(wf)}
-                          title="Sao chép lệnh cURL gọi webhook n8n"
-                          className="inline-flex h-8 items-center gap-1 rounded-lg border border-zinc-200 dark:border-zinc-800 px-2.5 text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
-                        >
-                          {copiedId === wf._id ? (
-                            <>
-                              <Check className="h-3.5 w-3.5 text-emerald-500" />
-                              Đã chép
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="h-3.5 w-3.5" />
-                              cURL
-                            </>
-                          )}
-                        </button>
-
-                        <Button
-                          variant="primary"
-                          size="sm"
-                          loading={isTriggering}
-                          onClick={() => void handleTriggerNow(wf)}
-                          leftIcon={<Play className="h-3.5 w-3.5" />}
-                        >
-                          {isTriggering ? 'Đang chạy...' : 'Chạy ngay'}
-                        </Button>
-                      </div>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        loading={isTriggering}
+                        onClick={() => void handleTriggerNow(wf)}
+                        leftIcon={<Play className="h-3.5 w-3.5" />}
+                      >
+                        {isTriggering ? 'Đang chạy...' : 'Chạy ngay'}
+                      </Button>
                     </div>
                   </article>
                 );
@@ -660,15 +586,15 @@ export default function AutomationPage() {
           )}
         </>
       ) : (
-        /* Execution History Inspector (n8n Executions Tab Pattern) */
+        /* Execution History */
         <div className="overflow-hidden rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#111113]">
           <div className="flex items-center justify-between border-b border-zinc-200/80 dark:border-zinc-800/80 px-5 py-3.5">
             <div>
               <h2 className="text-sm font-semibold text-zinc-950 dark:text-white">
-                Lịch sử Thực thi (Execution Log &amp; Dead-Letter)
+                Lịch sử hoạt động tự động
               </h2>
               <p className="text-xs text-zinc-500">
-                Ghi nhận toàn bộ lần chạy n8n và lỗi được bắt bởi Global Error Trigger.
+                Ghi nhận toàn bộ các lượt xử lý định kỳ và sự kiện tự động trong hệ thống.
               </p>
             </div>
           </div>
@@ -679,7 +605,7 @@ export default function AutomationPage() {
             </div>
           ) : (executionHistory?.length ?? 0) === 0 ? (
             <div className="p-10 text-center text-xs text-zinc-500">
-              Chưa có bản ghi thực thi nào. Hãy bấm &ldquo;Chạy ngay&rdquo; ở tab Workflows để ghi nhận log đầu tiên.
+              Chưa có bản ghi nào. Hãy bấm &ldquo;Chạy ngay&rdquo; để ghi nhận lượt thực thi đầu tiên.
             </div>
           ) : (
             <div className="divide-y divide-zinc-100 dark:divide-zinc-800/80">

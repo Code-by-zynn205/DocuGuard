@@ -194,7 +194,7 @@ function LoginFormContent() {
             </span>
             <h2 className="text-3xl font-bold tracking-tight text-white xl:text-4xl leading-tight">
               Giám sát toàn vẹn{' '}
-              <span className="text-gradient-brand">SHA-256 &amp; n8n AI</span>{' '}
+              <span className="text-gradient-brand">SHA-256 &amp; Trợ lý AI</span>{' '}
               trong một bảng điều khiển duy nhất.
             </h2>
             <p className="text-sm leading-relaxed text-slate-400">

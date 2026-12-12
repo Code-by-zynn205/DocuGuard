@@ -91,7 +91,7 @@ export function IntegrityPlayground() {
     setRecoveryLog({
       type: 'alert',
       message:
-        'n8n Webhook /incident-resolution đã kích hoạt → Tạo Incident CRITICAL & gửi Gmail phê duyệt Safe Recovery.',
+        'Hệ thống phát hiện sai lệch chữ ký số → Tự động tạo cảnh báo khẩn cấp & gửi email xác nhận khôi phục.',
     });
   };
 

@@ -672,7 +672,7 @@ export default function DashboardPage() {
               Nhật ký hoạt động mới nhất
             </h2>
             <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
-              Theo dõi các sự kiện toàn vẹn tệp, phê duyệt khôi phục và workflow tự động.
+              Theo dõi các sự kiện toàn vẹn tệp, phê duyệt khôi phục và tác vụ bảo vệ tự động.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
