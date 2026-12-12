@@ -66,7 +66,9 @@ export class DocumentsController {
   async organizeOne(
     @Param('id') id: string,
     @Body('triggerSource') triggerSource?: string,
+    @CurrentUser() user?: AuthenticatedUser,
   ) {
+    await this.documentsService.findOne(id, user);
     return this.documentsService.organizeDocument(id, triggerSource || 'manual');
   }
 
@@ -79,7 +81,7 @@ export class DocumentsController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     const userId = user?.id && Types.ObjectId.isValid(user.id) ? user.id : undefined;
-    return this.documentsService.create(file, dto, userId);
+    return this.documentsService.create(file, dto, userId, user?.email);
   }
 
   @Get()
@@ -87,18 +89,26 @@ export class DocumentsController {
     @Query('category') category?: string,
     @Query('status') status?: string,
     @Query('search') search?: string,
+    @CurrentUser() user?: AuthenticatedUser,
   ) {
-    return this.documentsService.findAll({ category, status, search });
+    return this.documentsService.findAll({ category, status, search }, user);
   }
 
   @Get(':id')
-  async findOne(@Param('id') id: string) {
-    return this.documentsService.findOne(id);
+  async findOne(
+    @Param('id') id: string,
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
+    return this.documentsService.findOne(id, user);
   }
 
   @Post(':id/verify-integrity')
   @Roles('admin', 'reviewer')
-  async verifyIntegrity(@Param('id') id: string) {
+  async verifyIntegrity(
+    @Param('id') id: string,
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
+    await this.documentsService.findOne(id, user);
     return this.documentsService.verifyIntegrity(id);
   }
 
@@ -107,7 +117,9 @@ export class DocumentsController {
   async recover(
     @Param('id') id: string,
     @Body('reason') reason?: string,
+    @CurrentUser() user?: AuthenticatedUser,
   ) {
+    await this.documentsService.findOne(id, user);
     return this.documentsService.recover(id, reason);
   }
 
@@ -127,7 +139,7 @@ export class DocumentsController {
     },
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.documentsService.updateDocument(id, dto, user?.email, user?.role);
+    return this.documentsService.updateDocument(id, dto, user?.email, user?.role, user);
   }
 
   @Patch(':id/health')
@@ -135,7 +147,9 @@ export class DocumentsController {
   async updateHealth(
     @Param('id') id: string,
     @Body() dto: UpdateDocumentHealthDto,
+    @CurrentUser() user?: AuthenticatedUser,
   ) {
+    await this.documentsService.findOne(id, user);
     return this.documentsService.updateHealth(id, dto);
   }
 
@@ -145,15 +159,16 @@ export class DocumentsController {
     @Param('id') id: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.documentsService.softDelete(id, user?.email);
+    return this.documentsService.softDelete(id, user?.email, user);
   }
 
   @Get(':id/download')
   async downloadFile(
     @Param('id') id: string,
     @Res() res: Response,
+    @CurrentUser() user?: AuthenticatedUser,
   ) {
-    const { stream, fileName, mimeType } = await this.documentsService.getFileStream(id);
+    const { stream, fileName, mimeType } = await this.documentsService.getFileStream(id, user);
     res.setHeader('Content-Type', mimeType);
     res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(fileName)}"`);
     stream.pipe(res);
@@ -163,8 +178,9 @@ export class DocumentsController {
   async previewFile(
     @Param('id') id: string,
     @Res() res: Response,
+    @CurrentUser() user?: AuthenticatedUser,
   ) {
-    const { stream, fileName, mimeType } = await this.documentsService.getFileStream(id);
+    const { stream, fileName, mimeType } = await this.documentsService.getFileStream(id, user);
     res.setHeader('Content-Type', mimeType || 'application/octet-stream');
     res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(fileName)}"`);
     res.setHeader('X-Content-Type-Options', 'nosniff');

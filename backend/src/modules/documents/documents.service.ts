@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException, Logger, Optional } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ForbiddenException, Logger, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import * as crypto from 'node:crypto';
@@ -26,6 +26,11 @@ import {
   classifyDocumentByRules,
   classifyDocumentSmart,
 } from './document-organizer.util.js';
+import {
+  buildVisibleDocumentsFilter,
+  canUserAccessDocument,
+  type DocumentViewer,
+} from './document-visibility.util.js';
 
 @Injectable()
 export class DocumentsService {
@@ -143,7 +148,12 @@ export class DocumentsService {
     return { score, status, deductions };
   }
 
-  async create(file: Express.Multer.File, dto: CreateDocumentDto, userId?: string) {
+  async create(
+    file: Express.Multer.File,
+    dto: CreateDocumentDto,
+    userId?: string,
+    ownerEmail?: string,
+  ) {
     if (!file) {
       throw new BadRequestException('Vui lòng chọn một tệp để tải lên');
     }
@@ -225,6 +235,7 @@ export class DocumentsService {
       hasMissingAppendix: parsedAppendices.length > 0,
       currentVersion: 1,
       uploadedBy: userId ? new Types.ObjectId(userId) : undefined,
+      ownerEmail: ownerEmail?.trim().toLowerCase() || undefined,
       tags: Array.from(new Set([...parsedTags, ...initialClassification.tags])),
       lastHealthScanAt: new Date(),
       lastIntegrityCheckAt: new Date(),
@@ -271,7 +282,10 @@ export class DocumentsService {
     return doc;
   }
 
-  async findAll(query?: { category?: string; status?: string; search?: string }) {
+  async findAll(
+    query?: { category?: string; status?: string; search?: string },
+    viewer?: DocumentViewer,
+  ) {
     const filter: Record<string, unknown> = {};
 
     if (query?.category) {
@@ -286,16 +300,27 @@ export class DocumentsService {
       filter.title = { $regex: query.search, $options: 'i' };
     }
 
-    return this.documentModel.find(filter).sort({ createdAt: -1 }).exec();
+    const visibilityFilter = buildVisibleDocumentsFilter(viewer);
+    const mergedFilter =
+      Object.keys(visibilityFilter).length > 0
+        ? { $and: [filter, visibilityFilter] }
+        : filter;
+
+    return this.documentModel.find(mergedFilter).sort({ createdAt: -1 }).exec();
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, viewer?: DocumentViewer) {
     if (!Types.ObjectId.isValid(id)) {
       throw new BadRequestException('ID tài liệu không hợp lệ');
     }
     const doc = await this.documentModel.findById(id).exec();
     if (!doc) {
       throw new NotFoundException(`Không tìm thấy tài liệu có ID ${id}`);
+    }
+    if (!canUserAccessDocument(doc, viewer)) {
+      throw new ForbiddenException(
+        'Bạn không có quyền truy cập tài liệu riêng tư hoặc tài liệu tối mật này.',
+      );
     }
     return doc;
   }
@@ -595,8 +620,9 @@ export class DocumentsService {
     },
     actorEmail?: string,
     actorRole?: string,
+    viewer?: DocumentViewer,
   ) {
-    const doc = await this.findOne(id);
+    const doc = await this.findOne(id, viewer);
     const changes: string[] = [];
     let alertTriggered = false;
     let incidentCode: string | undefined;
@@ -787,8 +813,8 @@ export class DocumentsService {
     };
   }
 
-  async softDelete(id: string, actorEmail?: string) {
-    const doc = await this.findOne(id);
+  async softDelete(id: string, actorEmail?: string, viewer?: DocumentViewer) {
+    const doc = await this.findOne(id, viewer);
     doc.status = DocumentStatus.DELETED;
     await doc.save();
 
@@ -805,8 +831,8 @@ export class DocumentsService {
     return { deleted: true, id: doc._id.toString() };
   }
 
-  async getFileStream(id: string) {
-    const doc = await this.findOne(id);
+  async getFileStream(id: string, viewer?: DocumentViewer) {
+    const doc = await this.findOne(id, viewer);
     const candidates = [
       doc.filePath,
       path.resolve(this.storageDir, path.basename(doc.filePath || '')),

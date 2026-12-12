@@ -67,6 +67,8 @@ export class GoogleWorkspaceService {
   }
 
   private async resolveGoogleUser(identifier?: { userId?: string; email?: string }): Promise<UserDocument | null> {
+    const hasExplicitTarget = Boolean(identifier?.userId || identifier?.email);
+
     if (identifier?.userId && Types.ObjectId.isValid(identifier.userId)) {
       const byId = await this.userModel.findById(identifier.userId).exec();
       if (byId && (byId.googleAccessToken || byId.googleRefreshToken)) {
@@ -81,6 +83,11 @@ export class GoogleWorkspaceService {
       if (byEmail && (byEmail.googleAccessToken || byEmail.googleRefreshToken)) {
         return byEmail;
       }
+    }
+
+    // Nếu request thuộc về một tài khoản cụ thể chưa kết nối Google, TUYỆT ĐỐI không fallback sang token của người khác
+    if (hasExplicitTarget) {
+      return null;
     }
 
     return this.userModel
@@ -134,10 +141,25 @@ export class GoogleWorkspaceService {
     const googleConfigured = Boolean(appConfig.googleClientId && appConfig.googleClientSecret);
     const user = await this.resolveGoogleUser(identifier);
 
-    const driveDocsCount = await this.documentModel.countDocuments({
-      status: { $ne: DocumentStatus.DELETED },
-      driveFileId: { $exists: true, $nin: ['', null] },
-    });
+    const driveDocsCount = user
+      ? await this.documentModel.countDocuments({
+          status: { $ne: DocumentStatus.DELETED },
+          $and: [
+            {
+              $or: [
+                { driveFileId: { $exists: true, $nin: ['', null] } },
+                { 'metadata.driveFileId': { $exists: true, $nin: ['', null] } },
+              ],
+            },
+            {
+              $or: [
+                { uploadedBy: user._id },
+                { ownerEmail: user.email.toLowerCase() },
+              ],
+            },
+          ],
+        })
+      : 0;
 
     return {
       googleConfigured,
@@ -264,7 +286,11 @@ export class GoogleWorkspaceService {
     const currentHash = crypto.createHash('sha256').update(buffer).digest('hex');
 
     const existing = await this.documentModel
-      .findOne({ driveFileId: file.id, status: { $ne: DocumentStatus.DELETED } })
+      .findOne({
+        driveFileId: file.id,
+        uploadedBy: user._id,
+        status: { $ne: DocumentStatus.DELETED },
+      })
       .exec();
 
     if (!existing) {
