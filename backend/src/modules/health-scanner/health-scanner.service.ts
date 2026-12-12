@@ -33,6 +33,10 @@ import {
 import { AuditAction, AuditEntityType } from '../../database/schemas/audit-log.schema.js';
 import { AuditService } from '../audit/audit.service.js';
 import { N8nClient } from '../../integrations/n8n/n8n.client.js';
+import {
+  buildVisibleDocumentsFilter,
+  type DocumentViewer,
+} from '../documents/document-visibility.util.js';
 
 @Injectable()
 export class HealthScannerService {
@@ -213,7 +217,10 @@ export class HealthScannerService {
     return { score: boundedScore, status, deductions };
   }
 
-  async getResults(filters?: { status?: string; search?: string }) {
+  async getResults(
+    filters?: { status?: string; search?: string },
+    viewer?: DocumentViewer,
+  ) {
     const query: Record<string, unknown> = { status: { $ne: DocumentStatus.DELETED } };
     if (filters?.status && filters.status !== 'all') {
       if (filters.status === 'tampered') {
@@ -227,17 +234,24 @@ export class HealthScannerService {
       query.$or = [{ title: regex }, { department: regex }, { originalFileName: regex }];
     }
 
+    const visibilityFilter = buildVisibleDocumentsFilter(viewer);
+    const mergedQuery =
+      Object.keys(visibilityFilter).length > 0
+        ? { $and: [query, visibilityFilter] }
+        : query;
+
     const docs = await this.documentModel
-      .find(query)
+      .find(mergedQuery)
       .sort({ createdAt: -1 })
       .exec();
 
     return docs.map((doc) => this.mapScanResult(doc));
   }
 
-  async getSummary() {
+  async getSummary(viewer?: DocumentViewer) {
+    const visibilityFilter = buildVisibleDocumentsFilter(viewer);
     const docs = await this.documentModel
-      .find({ status: { $ne: DocumentStatus.DELETED } })
+      .find({ status: { $ne: DocumentStatus.DELETED }, ...visibilityFilter })
       .select('healthScore healthStatus integrityStatus lastHealthScanAt updatedAt')
       .exec();
 
