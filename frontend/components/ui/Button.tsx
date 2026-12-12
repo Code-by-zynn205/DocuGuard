@@ -59,7 +59,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         disabled={isDisabled}
         aria-busy={loading}
         className={[
-          'inline-flex items-center justify-center font-semibold tracking-tight transition-all duration-200',
+          'inline-flex items-center justify-center whitespace-nowrap shrink-0 font-semibold tracking-tight transition-all duration-200',
           'focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950',
           'disabled:opacity-55 disabled:pointer-events-none cursor-pointer select-none',
           VARIANT_CLASSES[variant],
@@ -76,7 +76,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         ) : (
           leftIcon && <span className="shrink-0">{leftIcon}</span>
         )}
-        {children && <span>{children}</span>}
+        {children && <span className="whitespace-nowrap">{children}</span>}
         {!loading && rightIcon && <span className="shrink-0">{rightIcon}</span>}
       </button>
     );

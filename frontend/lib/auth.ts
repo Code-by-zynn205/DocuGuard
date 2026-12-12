@@ -36,25 +36,6 @@ export interface AuthSessionUser {
 
 export const AUTH_CHANGE_EVENT = 'docuguard:auth-change';
 
-export const DEMO_ACCOUNTS: Record<'admin' | 'auditor', AuthSessionUser> = {
-  admin: {
-    _id: 'usr_admin_01',
-    email: 'admin@docuguard.io',
-    fullName: 'Nguyễn Minh Quân',
-    role: 'admin',
-    department: 'Security Operations Center',
-    title: 'SOC Administrator',
-  },
-  auditor: {
-    _id: 'usr_auditor_01',
-    email: 'auditor@docuguard.io',
-    fullName: 'Trần Thảo Vy',
-    role: 'auditor',
-    department: 'Kiểm toán nội bộ',
-    title: 'Lead Security Auditor',
-  },
-};
-
 const COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24; // 24 giờ
 
 export function setAuthSession(token: string, user: AuthSessionUser): void {

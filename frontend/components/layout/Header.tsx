@@ -21,7 +21,6 @@ import { useToast } from '@/hooks/useToast';
 import {
   AUTH_CHANGE_EVENT,
   clearAuthSession,
-  DEMO_ACCOUNTS,
   getAuthUser,
   getUserInitials,
   type AuthSessionUser,
@@ -396,14 +395,12 @@ export function Header({ onMenuClick }: HeaderProps) {
               className="flex items-center gap-2 rounded-lg py-1 pl-1 pr-2 hover:bg-slate-100 dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
             >
               <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-500 to-indigo-600 text-xs font-bold text-white shadow-xs">
-                {getUserInitials(
-                  currentUser?.fullName ?? DEMO_ACCOUNTS.admin.fullName,
-                )}
+                {getUserInitials(currentUser?.fullName)}
               </div>
               <div className="hidden text-left sm:block leading-tight">
                 <div className="flex items-center gap-1.5">
                   <p className="text-xs font-semibold text-slate-800 dark:text-slate-100">
-                    {currentUser?.fullName ?? 'Guest Operator'}
+                    {currentUser?.fullName ?? 'Đang tải...'}
                   </p>
                   {currentUser && (
                     <span
