@@ -1,23 +1,25 @@
 import React, { Suspense } from 'react';
 import type { Metadata } from 'next';
-import { Geist, Geist_Mono } from 'next/font/google';
+import { Inter, JetBrains_Mono } from 'next/font/google';
 import { AppShell } from '@/components/layout/AppShell';
 import './globals.css';
 
-const geistSans = Geist({
-  variable: '--font-geist-sans',
-  subsets: ['latin'],
+const inter = Inter({
+  variable: '--font-inter',
+  subsets: ['latin', 'vietnamese'],
+  display: 'swap',
 });
 
-const geistMono = Geist_Mono({
-  variable: '--font-geist-mono',
-  subsets: ['latin'],
+const jetbrainsMono = JetBrains_Mono({
+  variable: '--font-jetbrains-mono',
+  subsets: ['latin', 'vietnamese'],
+  display: 'swap',
 });
 
 export const metadata: Metadata = {
-  title: 'DocuGuard — Nền tảng bảo mật & giám sát tài liệu',
+  title: 'DocuGuard — Quản trị & Bảo vệ Toàn vẹn Tài liệu Thông minh',
   description:
-    'Hệ thống quản lý tài liệu doanh nghiệp chuẩn Cybersecurity SaaS: kiểm tra toàn vẹn SHA-256, phát hiện bất thường và Safe Recovery 1-Click.',
+    'Nền tảng quản trị, tự động phân loại thư mục thông minh, giám sát toàn vẹn SHA-256 và khôi phục an toàn tài liệu doanh nghiệp.',
 };
 
 export default function RootLayout({
@@ -28,10 +30,10 @@ export default function RootLayout({
   return (
     <html
       lang="vi"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${inter.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-[#f8fafc] dark:bg-[#06080f] font-sans text-slate-950 dark:text-slate-100">
-        <Suspense fallback={<div className="min-h-screen bg-[#06080f]" />}>
+      <body className="min-h-full bg-[#F2F0EB] dark:bg-[#1C1E22] font-sans text-[15px] leading-relaxed text-[#24231F] dark:text-[#E6E4DF]">
+        <Suspense fallback={<div className="min-h-screen bg-[#F2F0EB]" />}>
           <AppShell>{children}</AppShell>
         </Suspense>
       </body>

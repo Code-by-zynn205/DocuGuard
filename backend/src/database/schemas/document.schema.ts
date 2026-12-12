@@ -106,6 +106,15 @@ export class Document {
   @Prop({ required: true, trim: true, index: true })
   department!: string; // Phòng ban sở hữu (Kế toán, Pháp chế, Nhân sự...)
 
+  @Prop({ trim: true, default: 'Tài liệu chung', index: true })
+  folderPath!: string; // Thư mục phân loại tự động (Học tập & Nghiên cứu, Tài chính & Hóa đơn...)
+
+  @Prop({ type: Date })
+  autoOrganizedAt?: Date;
+
+  @Prop({ trim: true })
+  organizedReason?: string;
+
   @Prop({ type: Date })
   issueDate?: Date; // Ngày ban hành
 

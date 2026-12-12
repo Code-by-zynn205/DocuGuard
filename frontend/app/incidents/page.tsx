@@ -243,7 +243,7 @@ export default function IncidentsPage() {
       key: "incidentCode",
       header: "Mã sự cố",
       render: (inc) => (
-        <span className="font-mono text-xs font-semibold text-cyan-600 dark:text-cyan-400 whitespace-nowrap">
+        <span className="font-mono text-[13px] font-bold text-blue-600 dark:text-blue-400 whitespace-nowrap">
           {inc.incidentCode}
         </span>
       ),
@@ -255,10 +255,10 @@ export default function IncidentsPage() {
         const doc = resolveDocumentInfo(inc.documentId);
         return (
           <div className="min-w-[240px]">
-            <p className="font-semibold text-slate-900 dark:text-white line-clamp-1">
+            <p className="text-[15px] font-semibold text-slate-900 dark:text-white line-clamp-1">
               {inc.title}
             </p>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 line-clamp-1">
+            <p className="mt-1 text-[13px] text-slate-600 dark:text-slate-300 line-clamp-1">
               {doc ? `Tài liệu: ${doc.originalFileName}` : inc.description}
             </p>
           </div>
@@ -291,10 +291,10 @@ export default function IncidentsPage() {
       render: (inc) => (
         <span
           className={[
-            "font-mono text-xs whitespace-nowrap",
+            "font-mono text-[13px] whitespace-nowrap",
             inc.slaBreached
               ? "font-semibold text-rose-600 dark:text-rose-400"
-              : "text-slate-500 dark:text-slate-400",
+              : "text-slate-600 dark:text-slate-300",
           ].join(" ")}
         >
           {formatDateTime(inc.slaDeadline)}
@@ -305,7 +305,7 @@ export default function IncidentsPage() {
       key: "createdAt",
       header: "Thời gian phát hiện",
       render: (inc) => (
-        <span className="font-mono text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
+        <span className="font-mono text-[13px] text-slate-600 dark:text-slate-300 whitespace-nowrap">
           {formatDateTime(inc.createdAt)}
         </span>
       ),
@@ -417,7 +417,7 @@ export default function IncidentsPage() {
       )}
 
       {/* Stat Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-y border-slate-200/80 dark:border-white/[0.07] divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-white/[0.07]">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 overflow-hidden rounded-2xl border border-[#DFDCD3] dark:border-[#323741] bg-[#FAF9F5] dark:bg-[#23262C] divide-y sm:divide-y-0 sm:divide-x divide-[#E5E2D9] dark:divide-[#323741]">
         <StatCard
           title="Tổng sự cố"
           value={summary.total}

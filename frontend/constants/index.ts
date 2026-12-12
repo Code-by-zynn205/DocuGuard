@@ -141,69 +141,69 @@ export type StatusColorKey =
  * Nền bán trong suốt, viền sắc nét, độ tương phản cao trên cả Light & Dark mode.
  */
 export const STATUS_COLORS: Record<StatusColorKey, string> = {
-  // Health Status
+  // Health Status — Muted Eye-Friendly Tones (Zero Neon Glare)
   healthy:
-    'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25',
+    'bg-[#E6F2EC] dark:bg-[#1E332A] text-[#21634A] dark:text-[#86CFAF] border border-[#C2DFD0] dark:border-[#2E4D40]',
   warning:
-    'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25',
+    'bg-[#F7EFE0] dark:bg-[#332A1D] text-[#8F5312] dark:text-[#E2B474] border border-[#E6D4B2] dark:border-[#4F402A]',
   critical:
-    'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/30',
+    'bg-[#F7E7E9] dark:bg-[#362125] text-[#9E3542] dark:text-[#E2939D] border border-[#E5C2C7] dark:border-[#523238]',
   unknown:
-    'bg-slate-500/10 text-slate-600 dark:text-slate-400 border border-slate-500/25',
+    'bg-[#EAE7E0] dark:bg-[#2A2D33] text-[#57534E] dark:text-[#A8A49B] border border-[#D8D4CA] dark:border-[#3D424D]',
 
   // Integrity Status
   intact:
-    'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25',
+    'bg-[#E6F2EC] dark:bg-[#1E332A] text-[#21634A] dark:text-[#86CFAF] border border-[#C2DFD0] dark:border-[#2E4D40]',
   tampered:
-    'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/35',
+    'bg-[#F7E7E9] dark:bg-[#362125] text-[#9E3542] dark:text-[#E2939D] border border-[#E5C2C7] dark:border-[#523238]',
   missing:
-    'bg-red-500/15 text-red-600 dark:text-red-400 border border-red-500/35',
+    'bg-[#F7E7E9] dark:bg-[#362125] text-[#9E3542] dark:text-[#E2939D] border border-[#E5C2C7] dark:border-[#523238]',
 
   // Document Status
   active:
-    'bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/25',
+    'bg-[#E6EEF6] dark:bg-[#222D3D] text-[#2E4A73] dark:text-[#96B8E5] border border-[#C6D6E8] dark:border-[#33445C]',
   archived:
-    'bg-slate-500/10 text-slate-600 dark:text-slate-400 border border-slate-500/25',
+    'bg-[#EAE7E0] dark:bg-[#2A2D33] text-[#57534E] dark:text-[#A8A49B] border border-[#D8D4CA] dark:border-[#3D424D]',
   deleted:
-    'bg-zinc-500/10 text-zinc-500 dark:text-zinc-400 border border-zinc-500/25',
+    'bg-[#EAE7E0] dark:bg-[#2A2D33] text-[#78716C] dark:text-[#8F8B82] border border-[#D8D4CA] dark:border-[#3D424D]',
 
   // Incident Status
   open:
-    'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30',
+    'bg-[#F7EFE0] dark:bg-[#332A1D] text-[#8F5312] dark:text-[#E2B474] border border-[#E6D4B2] dark:border-[#4F402A]',
   in_progress:
-    'bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/30',
+    'bg-[#E6EEF6] dark:bg-[#222D3D] text-[#2E4A73] dark:text-[#96B8E5] border border-[#C6D6E8] dark:border-[#33445C]',
   resolved:
-    'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25',
+    'bg-[#E6F2EC] dark:bg-[#1E332A] text-[#21634A] dark:text-[#86CFAF] border border-[#C2DFD0] dark:border-[#2E4D40]',
   closed:
-    'bg-slate-500/10 text-slate-500 dark:text-slate-400 border border-slate-500/25',
+    'bg-[#EAE7E0] dark:bg-[#2A2D33] text-[#57534E] dark:text-[#A8A49B] border border-[#D8D4CA] dark:border-[#3D424D]',
 
   // Recovery Status
   pending_approval:
-    'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30',
+    'bg-[#F7EFE0] dark:bg-[#332A1D] text-[#8F5312] dark:text-[#E2B474] border border-[#E6D4B2] dark:border-[#4F402A]',
   approved:
-    'bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/30',
+    'bg-[#E6EEF6] dark:bg-[#222D3D] text-[#2E4A73] dark:text-[#96B8E5] border border-[#C6D6E8] dark:border-[#33445C]',
   rejected:
-    'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/30',
+    'bg-[#F7E7E9] dark:bg-[#362125] text-[#9E3542] dark:text-[#E2939D] border border-[#E5C2C7] dark:border-[#523238]',
   executing:
-    'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30',
+    'bg-[#EAE9F5] dark:bg-[#272638] text-[#45417A] dark:text-[#ABA7DC] border border-[#CECCE6] dark:border-[#3D3B57]',
   completed:
-    'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25',
+    'bg-[#E6F2EC] dark:bg-[#1E332A] text-[#21634A] dark:text-[#86CFAF] border border-[#C2DFD0] dark:border-[#2E4D40]',
   failed:
-    'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/35',
+    'bg-[#F7E7E9] dark:bg-[#362125] text-[#9E3542] dark:text-[#E2939D] border border-[#E5C2C7] dark:border-[#523238]',
 
   // Automation Workflow & Audit Status
   idle:
-    'bg-slate-500/10 text-slate-500 dark:text-slate-400 border border-slate-500/25',
+    'bg-[#EAE7E0] dark:bg-[#2A2D33] text-[#57534E] dark:text-[#A8A49B] border border-[#D8D4CA] dark:border-[#3D424D]',
   running:
-    'bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/30',
+    'bg-[#E6EEF6] dark:bg-[#222D3D] text-[#2E4A73] dark:text-[#96B8E5] border border-[#C6D6E8] dark:border-[#33445C]',
   success:
-    'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25',
+    'bg-[#E6F2EC] dark:bg-[#1E332A] text-[#21634A] dark:text-[#86CFAF] border border-[#C2DFD0] dark:border-[#2E4D40]',
   stuck:
-    'bg-orange-500/15 text-orange-600 dark:text-orange-400 border border-orange-500/30',
+    'bg-[#F7EBE0] dark:bg-[#36271C] text-[#9A4E1A] dark:text-[#E2A578] border border-[#E8CEB8] dark:border-[#523B2A]',
   retrying:
-    'bg-violet-500/10 text-violet-600 dark:text-violet-400 border border-violet-500/30',
+    'bg-[#EAE9F5] dark:bg-[#272638] text-[#45417A] dark:text-[#ABA7DC] border border-[#CECCE6] dark:border-[#3D3B57]',
   failure:
-    'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/35',
+    'bg-[#F7E7E9] dark:bg-[#362125] text-[#9E3542] dark:text-[#E2939D] border border-[#E5C2C7] dark:border-[#523238]',
 } as const;
 
 /** Tương thích ngược với docs/FRONTEND_GUIDE.md */
@@ -215,47 +215,47 @@ export const HEALTH_STATUS_COLORS: Record<HealthStatus, string> = {
 } as const;
 
 /**
- * Màu chấm tròn (indicator dot) đi kèm badge trạng thái.
+ * Màu chấm tròn (indicator dot) dịu mắt đi kèm badge trạng thái.
  */
 export const STATUS_DOT_COLORS: Record<StatusColorKey, string> = {
-  healthy: 'bg-emerald-500',
-  warning: 'bg-amber-500',
-  critical: 'bg-rose-500',
-  unknown: 'bg-slate-400',
-  intact: 'bg-emerald-500',
-  tampered: 'bg-rose-500',
-  missing: 'bg-red-500',
-  active: 'bg-cyan-500',
-  archived: 'bg-slate-400',
-  deleted: 'bg-zinc-400',
-  open: 'bg-amber-500',
-  in_progress: 'bg-sky-500',
-  resolved: 'bg-emerald-500',
-  closed: 'bg-slate-400',
-  pending_approval: 'bg-amber-500',
-  approved: 'bg-cyan-500',
-  rejected: 'bg-rose-500',
-  executing: 'bg-indigo-500',
-  completed: 'bg-emerald-500',
-  failed: 'bg-rose-500',
-  idle: 'bg-slate-400',
-  running: 'bg-cyan-500',
-  success: 'bg-emerald-500',
-  stuck: 'bg-orange-500',
-  retrying: 'bg-violet-500',
-  failure: 'bg-rose-500',
+  healthy: 'bg-[#2E7D5E]',
+  warning: 'bg-[#B87323]',
+  critical: 'bg-[#B84A58]',
+  unknown: 'bg-[#8A857C]',
+  intact: 'bg-[#2E7D5E]',
+  tampered: 'bg-[#B84A58]',
+  missing: 'bg-[#B84A58]',
+  active: 'bg-[#3F6396]',
+  archived: 'bg-[#8A857C]',
+  deleted: 'bg-[#8A857C]',
+  open: 'bg-[#B87323]',
+  in_progress: 'bg-[#3F6396]',
+  resolved: 'bg-[#2E7D5E]',
+  closed: 'bg-[#8A857C]',
+  pending_approval: 'bg-[#B87323]',
+  approved: 'bg-[#3F6396]',
+  rejected: 'bg-[#B84A58]',
+  executing: 'bg-[#5B5696]',
+  completed: 'bg-[#2E7D5E]',
+  failed: 'bg-[#B84A58]',
+  idle: 'bg-[#8A857C]',
+  running: 'bg-[#3F6396]',
+  success: 'bg-[#2E7D5E]',
+  stuck: 'bg-[#B5652E]',
+  retrying: 'bg-[#5B5696]',
+  failure: 'bg-[#B84A58]',
 } as const;
 
 /**
- * Ánh xạ màu sắc mức độ nghiêm trọng sự cố (Incident Severity).
+ * Ánh xạ màu sắc mức độ nghiêm trọng sự cố — dịu mắt, rõ ràng.
  */
 export const SEVERITY_COLORS: Record<IncidentSeverity, string> = {
-  low: 'bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/25',
+  low: 'bg-[#E6EEF6] dark:bg-[#222D3D] text-[#2E4A73] dark:text-[#96B8E5] border border-[#C6D6E8] dark:border-[#33445C]',
   medium:
-    'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30',
-  high: 'bg-orange-500/15 text-orange-600 dark:text-orange-400 border border-orange-500/30',
+    'bg-[#F7EFE0] dark:bg-[#332A1D] text-[#8F5312] dark:text-[#E2B474] border border-[#E6D4B2] dark:border-[#4F402A]',
+  high: 'bg-[#F7EBE0] dark:bg-[#36271C] text-[#9A4E1A] dark:text-[#E2A578] border border-[#E8CEB8] dark:border-[#523B2A]',
   critical:
-    'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/35',
+    'bg-[#F7E7E9] dark:bg-[#362125] text-[#9E3542] dark:text-[#E2939D] border border-[#E5C2C7] dark:border-[#523238]',
 } as const;
 
 // ─────────────────────────────────────────────────────────────
@@ -328,11 +328,11 @@ export const ROLE_LABELS: Record<UserRole, string> = {
 
 export const ROLE_COLORS: Record<UserRole, string> = {
   admin:
-    'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30',
+    'bg-[#F7E7E9] dark:bg-[#362125] text-[#9E3542] dark:text-[#E2939D] border border-[#E5C2C7] dark:border-[#523238]',
   auditor:
-    'bg-violet-500/15 text-violet-600 dark:text-violet-400 border border-violet-500/30',
+    'bg-[#EAE9F5] dark:bg-[#272638] text-[#45417A] dark:text-[#ABA7DC] border border-[#CECCE6] dark:border-[#3D3B57]',
   reviewer:
-    'bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 border border-cyan-500/30',
+    'bg-[#E6EEF6] dark:bg-[#222D3D] text-[#2E4A73] dark:text-[#96B8E5] border border-[#C6D6E8] dark:border-[#33445C]',
   viewer:
-    'bg-slate-500/15 text-slate-600 dark:text-slate-300 border border-slate-500/30',
+    'bg-[#EAE7E0] dark:bg-[#2A2D33] text-[#57534E] dark:text-[#A8A49B] border border-[#D8D4CA] dark:border-[#3D424D]',
 };

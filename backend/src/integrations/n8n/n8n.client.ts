@@ -130,4 +130,11 @@ export class N8nClient {
   async triggerErrorDeadLetterGuard(payload: Record<string, unknown>): Promise<boolean> {
     return this.postWebhook('error-dead-letter-guard', payload);
   }
+
+  /**
+   * Trigger workflow Tự động phân loại & sắp xếp tài liệu vào thư mục (cũ & mới)
+   */
+  async triggerAutoOrganize(payload: Record<string, unknown>): Promise<boolean> {
+    return this.postWebhook('document-auto-organize', payload);
+  }
 }

@@ -22,6 +22,10 @@ import { N8nClient } from '../../integrations/n8n/n8n.client.js';
 import { AuditService } from '../audit/audit.service.js';
 import { GoogleWorkspaceService } from '../google/google-workspace.service.js';
 import { CreateDocumentDto, UpdateDocumentHealthDto } from './dto/create-document.dto.js';
+import {
+  classifyDocumentByRules,
+  classifyDocumentSmart,
+} from './document-organizer.util.js';
 
 @Injectable()
 export class DocumentsService {
@@ -181,6 +185,13 @@ export class DocumentsService {
       : [];
 
     const isConfidential = dto.isConfidential === 'true' || dto.isConfidential === true;
+    const initialClassification = classifyDocumentByRules({
+      title: dto.title,
+      originalFileName: file.originalname,
+      description: dto.description,
+      mimeType: file.mimetype,
+      category: dto.category,
+    });
 
     const doc = await this.documentModel.create({
       title: dto.title,
@@ -192,8 +203,11 @@ export class DocumentsService {
       fileHash: sha256,
       mimeType: file.mimetype,
       fileSize: file.size,
-      category: dto.category || DocumentCategory.OTHER,
-      department: dto.department || 'Chung',
+      category: dto.category || initialClassification.category,
+      department: dto.department || initialClassification.department,
+      folderPath: initialClassification.folderPath,
+      autoOrganizedAt: new Date(),
+      organizedReason: initialClassification.reason,
       issueDate,
       expiresAt: expiresDate,
       status: DocumentStatus.ACTIVE,
@@ -211,7 +225,7 @@ export class DocumentsService {
       hasMissingAppendix: parsedAppendices.length > 0,
       currentVersion: 1,
       uploadedBy: userId ? new Types.ObjectId(userId) : undefined,
-      tags: parsedTags,
+      tags: Array.from(new Set([...parsedTags, ...initialClassification.tags])),
       lastHealthScanAt: new Date(),
       lastIntegrityCheckAt: new Date(),
     });
@@ -229,7 +243,17 @@ export class DocumentsService {
       uploadedBy: userId ? new Types.ObjectId(userId) : undefined,
     });
 
-    // Bắn webhook sang n8n (chạy nền, không chặn request)
+    // Bắn webhook sang n8n (chạy nền, không chặn request): tự động sắp xếp & quét an toàn
+    this.n8nClient
+      .triggerAutoOrganize({
+        mode: 'single',
+        documentId: String(doc._id),
+        title: doc.title,
+      })
+      .catch((err) => {
+        this.logger.debug(`Không thể trigger n8n auto-organize: ${err?.message}`);
+      });
+
     this.n8nClient.triggerHealthScan({ documentId: String(doc._id), title: doc.title }).catch((err) => {
       this.logger.warn(`Không thể trigger n8n health scan: ${err.message}`);
     });
@@ -799,6 +823,145 @@ export class DocumentsService {
       stream: fs.createReadStream(localPath),
       fileName: doc.originalFileName,
       mimeType: doc.mimeType,
+    };
+  }
+
+  private readSnippetSafe(doc: DocumentDocument): string {
+    const mime = (doc.mimeType || '').toLowerCase();
+    const isTextLike =
+      mime.startsWith('text/') ||
+      mime.includes('json') ||
+      /\.(txt|md|csv|json)$/i.test(doc.originalFileName || '');
+    if (!isTextLike) return '';
+
+    const candidates = [
+      doc.filePath,
+      path.resolve(this.storageDir, path.basename(doc.filePath || '')),
+    ].filter((p): p is string => Boolean(p));
+
+    const localPath = candidates.find((p) => fs.existsSync(p));
+    if (!localPath) return '';
+
+    try {
+      return fs.readFileSync(localPath, 'utf-8').slice(0, 800);
+    } catch {
+      return '';
+    }
+  }
+
+  /**
+   * Phân loại & sắp xếp tự động 1 tài liệu vào thư mục phù hợp (được gọi khi thêm mới hoặc từ n8n)
+   */
+  async organizeDocument(id: string, triggerSource = 'manual') {
+    const doc = await this.findOne(id);
+    const snippet = this.readSnippetSafe(doc);
+    const result = await classifyDocumentSmart(
+      {
+        title: doc.title,
+        originalFileName: doc.originalFileName,
+        description: doc.description,
+        mimeType: doc.mimeType,
+        category: doc.category,
+        contentSnippet: snippet,
+      },
+      true,
+    );
+
+    doc.folderPath = result.folderPath;
+    doc.category = result.category;
+    if (!doc.department || doc.department === 'Google Workspace' || doc.department === 'Google Drive' || doc.department === 'Chung') {
+      doc.department = result.department;
+    }
+    doc.tags = Array.from(new Set([...(doc.tags || []), ...result.tags]));
+    doc.autoOrganizedAt = new Date();
+    doc.organizedReason = result.reason;
+    await doc.save();
+
+    await this.auditService?.logAction({
+      action: AuditAction.DOCUMENT_UPDATE,
+      entityType: AuditEntityType.DOCUMENT,
+      entityId: doc._id,
+      entityName: doc.title,
+      actorName: triggerSource === 'n8n' ? 'Hệ thống tự động sắp xếp' : 'Quản trị viên DocuGuard',
+      severity: 'info',
+      description: `Tự động sắp xếp "${doc.title}" vào thư mục "${result.folderPath}" (${result.reason})`,
+    });
+
+    return {
+      documentId: String(doc._id),
+      title: doc.title,
+      folderPath: doc.folderPath,
+      category: doc.category,
+      department: doc.department,
+      reason: result.reason,
+    };
+  }
+
+  /**
+   * Sắp xếp tự động toàn bộ tài liệu hiện có trong Kho tài liệu vào các thư mục khoa học
+   */
+  async organizeAllDocuments(triggerSource = 'manual') {
+    const docs = await this.documentModel
+      .find({ status: { $ne: DocumentStatus.DELETED } })
+      .sort({ createdAt: -1 })
+      .exec();
+
+    const folderCounts: Record<string, number> = {};
+    let updatedCount = 0;
+
+    for (const doc of docs) {
+      const snippet = this.readSnippetSafe(doc);
+      const result = await classifyDocumentSmart(
+        {
+          title: doc.title,
+          originalFileName: doc.originalFileName,
+          description: doc.description,
+          mimeType: doc.mimeType,
+          category: doc.category,
+          contentSnippet: snippet,
+        },
+        true,
+      );
+
+      const changed =
+        doc.folderPath !== result.folderPath ||
+        doc.category !== result.category ||
+        !doc.autoOrganizedAt;
+
+      doc.folderPath = result.folderPath;
+      doc.category = result.category;
+      if (
+        !doc.department ||
+        doc.department === 'Google Workspace' ||
+        doc.department === 'Google Drive' ||
+        doc.department === 'Chung' ||
+        doc.department === 'Cá Nhân'
+      ) {
+        doc.department = result.department;
+      }
+      doc.tags = Array.from(new Set([...(doc.tags || []), ...result.tags]));
+      doc.autoOrganizedAt = new Date();
+      doc.organizedReason = result.reason;
+      await doc.save();
+
+      if (changed) updatedCount += 1;
+      folderCounts[result.folderPath] = (folderCounts[result.folderPath] || 0) + 1;
+    }
+
+    await this.auditService?.logAction({
+      action: AuditAction.WORKFLOW_HEALTH_SCAN,
+      entityType: AuditEntityType.WORKFLOW,
+      entityName: 'Tự động sắp xếp Kho tài liệu',
+      actorName: triggerSource === 'n8n' ? 'Hệ thống tự động sắp xếp' : 'Quản trị viên DocuGuard',
+      severity: 'info',
+      description: `Đã tự động phân loại & sắp xếp ${docs.length} tài liệu vào ${Object.keys(folderCounts).length} thư mục`,
+    });
+
+    return {
+      totalProcessed: docs.length,
+      updatedCount,
+      folderCount: Object.keys(folderCounts).length,
+      folderCounts,
     };
   }
 }

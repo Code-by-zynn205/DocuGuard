@@ -33,6 +33,7 @@ import {
 import { AuditAction, AuditEntityType } from '../../database/schemas/audit-log.schema.js';
 import { AuditService } from '../audit/audit.service.js';
 import { N8nClient } from '../../integrations/n8n/n8n.client.js';
+import { classifyDocumentByRules } from '../documents/document-organizer.util.js';
 
 export interface DriveFileItem {
   id: string;
@@ -274,6 +275,13 @@ export class GoogleWorkspaceService {
       fs.writeFileSync(filePath, buffer);
       fs.writeFileSync(backupFilePath, buffer);
 
+      const initialFolder = classifyDocumentByRules({
+        title: file.name,
+        originalFileName: fileName,
+        mimeType,
+        category: this.inferCategoryFromName(file.name),
+      });
+
       const doc = await this.documentModel.create({
         title: file.name,
         description: `Đồng bộ tự động từ Google Drive (${user.email})`,
@@ -284,8 +292,11 @@ export class GoogleWorkspaceService {
         fileHash: currentHash,
         mimeType,
         fileSize: buffer.length,
-        category: this.inferCategoryFromName(file.name),
-        department: user.department || 'Google Drive',
+        category: initialFolder.category,
+        department: initialFolder.department,
+        folderPath: initialFolder.folderPath,
+        autoOrganizedAt: new Date(),
+        organizedReason: initialFolder.reason,
         status: DocumentStatus.ACTIVE,
         healthScore: 100,
         healthStatus: HealthStatus.HEALTHY,
@@ -295,7 +306,7 @@ export class GoogleWorkspaceService {
         uploadedBy: user._id,
         ownerEmail: user.email,
         driveFileId: file.id,
-        tags: ['google-drive', 'synced'],
+        tags: Array.from(new Set(['google-drive', 'synced', ...initialFolder.tags])),
         metadata: {
           driveFileId: file.id,
           driveWebViewLink: file.webViewLink,
@@ -314,6 +325,14 @@ export class GoogleWorkspaceService {
         changeReason: 'Đồng bộ khởi tạo từ Google Drive',
         uploadedBy: user._id,
       });
+
+      this.n8nClient
+        .triggerAutoOrganize({
+          mode: 'single',
+          documentId: String(doc._id),
+          title: doc.title,
+        })
+        .catch(() => undefined);
 
       return { outcome: 'created' };
     }

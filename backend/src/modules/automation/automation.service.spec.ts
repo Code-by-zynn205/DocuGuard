@@ -63,6 +63,7 @@ describe('AutomationService - n8n Workflow Triggers', () => {
       triggerInvoiceAudit: vi.fn().mockResolvedValue(true),
       triggerContractExpirySentinel: vi.fn().mockResolvedValue(true),
       triggerErrorDeadLetterGuard: vi.fn().mockResolvedValue(true),
+      triggerAutoOrganize: vi.fn().mockResolvedValue(true),
     };
 
     service = new AutomationService(mockConnection, mockLogModel, mockN8nClient);

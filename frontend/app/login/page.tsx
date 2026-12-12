@@ -136,10 +136,10 @@ function LoginFormContent() {
         department: apiUser.department ?? 'DocuGuard Workspace',
         title:
           apiUser.role === 'admin'
-            ? 'SOC Administrator'
+            ? 'Quản trị hệ thống'
             : apiUser.role === 'reviewer' || apiUser.role === 'auditor'
-              ? 'Security Reviewer'
-              : 'Document Viewer',
+              ? 'Kiểm duyệt viên'
+              : 'Thành viên',
       };
 
       completeLogin(token, user);
@@ -152,135 +152,125 @@ function LoginFormContent() {
   };
 
   return (
-    <div className="relative grid min-h-screen grid-cols-1 bg-[#06080f] text-slate-100 lg:grid-cols-12">
-      {/* Left Showcase Panel (Desktop) */}
-      <div className="relative hidden overflow-hidden border-r border-white/8 bg-hero-mesh p-10 lg:col-span-6 lg:flex lg:flex-col lg:justify-between xl:p-14">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-grid-subtle opacity-50"
-        />
-
+    <div className="grid min-h-screen grid-cols-1 bg-[#F2F0EB] text-[#24231F] lg:grid-cols-12">
+      {/* Left Showcase Panel (Desktop — Warm Matte Paper) */}
+      <div className="relative hidden overflow-hidden border-r border-[#DCD8CE] bg-[#EAE7E0] p-10 lg:col-span-6 lg:flex lg:flex-col lg:justify-between xl:p-14">
         {/* Brand + Back link */}
-        <div className="relative flex items-center justify-between">
-          <Link href={ROUTES.HOME} className="flex items-center gap-2.5 group">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 to-indigo-600 text-white shadow-lg shadow-cyan-500/25 ring-1 ring-white/20">
+        <div className="flex items-center justify-between">
+          <Link href={ROUTES.HOME} className="flex items-center gap-3 group">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#36537E] text-[#FAF9F5]">
               <Shield className="h-5 w-5" aria-hidden="true" />
             </div>
             <div>
-              <span className="text-base font-bold tracking-tight text-white">
+              <span className="text-lg font-bold tracking-tight text-[#24231F]">
                 DocuGuard
               </span>
-              <p className="font-mono text-[10px] uppercase tracking-widest text-cyan-300">
-                SOC Integrity Suite
+              <p className="text-xs font-medium text-[#36537E]">
+                Quản trị &amp; Bảo vệ Tài liệu
               </p>
             </div>
           </Link>
 
           <Link
             href={ROUTES.HOME}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-white/[0.08] hover:text-white transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#D4D0C5] bg-[#FAF9F5] px-3.5 py-2 text-sm font-medium text-[#3F3C36] hover:bg-[#F2F0EB] transition-colors"
           >
-            <ArrowLeft className="h-3.5 w-3.5" />
+            <ArrowLeft className="h-4 w-4" />
             Trang chủ
           </Link>
         </div>
 
-        {/* Center Narrative + Live Telemetry Preview */}
-        <div className="relative space-y-7 max-w-lg">
+        {/* Center Narrative */}
+        <div className="space-y-7 max-w-lg">
           <div className="space-y-3">
-            <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              Zero-Trust Document Vault Online
+            <span className="inline-flex items-center gap-2 rounded-full border border-[#C2DFD0] bg-[#E6F2EC] px-3.5 py-1 text-xs font-semibold text-[#21634A]">
+              <span className="h-2 w-2 rounded-full bg-[#2E7D5E]" />
+              Hệ thống bảo vệ SHA-256 đang hoạt động
             </span>
-            <h2 className="text-3xl font-bold tracking-tight text-white xl:text-4xl leading-tight">
-              Giám sát toàn vẹn{' '}
-              <span className="text-gradient-brand">SHA-256 &amp; Trợ lý AI</span>{' '}
-              trong một bảng điều khiển duy nhất.
+            <h2 className="text-3xl font-bold tracking-tight text-[#24231F] xl:text-4xl leading-tight">
+              Kho tài liệu gọn gàng,{' '}
+              <span className="text-[#36537E]">an toàn &amp; tự động sắp xếp</span>{' '}
+              trong một không gian duy nhất.
             </h2>
-            <p className="text-sm leading-relaxed text-slate-400">
-              Đăng nhập để quản trị kho tài liệu niêm phong, theo dõi Risk Radar, phê duyệt Safe Recovery 1-Click và đồng bộ Google Drive.
+            <p className="text-base leading-relaxed text-[#57534E]">
+              Đăng nhập để truy cập Thư mục thông minh, kiểm tra sức khỏe tài liệu, khôi phục 1-Click và đồng bộ Google Drive.
             </p>
           </div>
 
-          {/* Live Security Posture Card */}
-          <div className="bento-card rounded-2xl p-5 space-y-4">
+          {/* Security Posture Card */}
+          <div className="rounded-2xl border border-[#D8D4CA] bg-[#FAF9F5] p-5 space-y-4">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Live Vault Telemetry
+              <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[#57534E]">
+                Trạng thái kho tài liệu
               </span>
-              <span className="font-mono text-xs font-bold text-emerald-400">
-                99.98% INTACT
+              <span className="font-mono text-xs font-bold text-[#21634A]">
+                NGUYÊN VẸN 100%
               </span>
             </div>
 
-            <div className="space-y-2 font-mono text-[11px]">
+            <div className="space-y-2.5 font-mono text-xs">
               {[
                 { name: 'HopDong_NDA_2026.pdf', hash: '8f4b2c...91e0a4' },
                 { name: 'BaoCao_KiemToan_Q4.pdf', hash: '3a9d11...c74f02' },
               ].map((doc) => (
                 <div
                   key={doc.name}
-                  className="flex items-center justify-between rounded-lg border border-white/6 bg-black/30 px-3 py-2"
+                  className="flex items-center justify-between rounded-lg border border-[#E5E2D9] bg-[#F2F0EB] px-3.5 py-2.5"
                 >
-                  <span className="inline-flex items-center gap-2 text-slate-200 truncate">
-                    <Fingerprint className="h-3.5 w-3.5 text-cyan-400 shrink-0" />
+                  <span className="inline-flex items-center gap-2 font-semibold text-[#24231F] truncate">
+                    <Fingerprint className="h-4 w-4 text-[#36537E] shrink-0" />
                     <span className="truncate">{doc.name}</span>
                   </span>
-                  <span className="text-emerald-400 shrink-0">{doc.hash}</span>
+                  <span className="text-[#21634A] font-semibold shrink-0">{doc.hash}</span>
                 </div>
               ))}
             </div>
 
-            <div className="flex flex-wrap items-center gap-4 pt-1 text-[11px] text-slate-400">
+            <div className="flex flex-wrap items-center gap-4 pt-1 text-xs font-medium text-[#57534E]">
               <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="h-3.5 w-3.5 text-cyan-400" />
-                RBAC JWT Auth
+                <CheckCircle2 className="h-4 w-4 text-[#36537E]" />
+                Phân quyền RBAC
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="h-3.5 w-3.5 text-cyan-400" />
-                Immutable AuditLog
+                <CheckCircle2 className="h-4 w-4 text-[#36537E]" />
+                Nhật ký bất biến
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="h-3.5 w-3.5 text-cyan-400" />
-                Google OAuth2
+                <CheckCircle2 className="h-4 w-4 text-[#36537E]" />
+                Google Workspace
               </span>
             </div>
           </div>
         </div>
 
         {/* Bottom Copyright */}
-        <p className="relative text-xs text-slate-500">
-          DocuGuard Zero-Trust Document Integrity Platform • v2.0
+        <p className="text-xs font-medium text-[#6B665E]">
+          DocuGuard Document Integrity Platform • v2.0
         </p>
       </div>
 
       {/* Right Auth Form Panel */}
-      <div className="relative flex flex-col items-center justify-center px-4 py-12 sm:px-8 lg:col-span-6">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(6,182,212,0.12),transparent_45%)] lg:hidden"
-        />
-
-        <div className="relative z-10 w-full max-w-md space-y-6">
+      <div className="flex flex-col items-center justify-center px-4 py-12 sm:px-8 lg:col-span-6">
+        <div className="w-full max-w-md space-y-6">
           {/* Mobile Brand Header */}
           <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-400 to-indigo-600 text-white shadow-lg shadow-cyan-500/25 ring-1 ring-white/20 lg:hidden">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#36537E] text-[#FAF9F5] lg:hidden">
               <Shield className="h-6 w-6" aria-hidden="true" />
             </div>
-            <h1 className="mt-4 text-2xl font-bold tracking-tight text-white lg:mt-0">
-              Đăng nhập DocuGuard SOC
+            <h1 className="mt-4 text-2xl sm:text-3xl font-bold tracking-tight text-[#24231F] lg:mt-0">
+              Đăng nhập DocuGuard
             </h1>
-            <p className="mt-1.5 text-sm text-slate-400">
-              Nhập tài khoản quản trị hoặc sử dụng Google Workspace để tiếp tục.
+            <p className="mt-2 text-[15px] text-[#57534E]">
+              Sử dụng tài khoản Google Workspace hoặc email doanh nghiệp để tiếp tục.
             </p>
           </div>
 
-          {/* Login Card */}
-          <div className="rounded-2xl border border-white/10 bg-[#0c111d]/95 p-6 sm:p-7 shadow-2xl shadow-black/60 backdrop-blur-xl space-y-5">
+          {/* Warm Matte Login Card */}
+          <div className="rounded-2xl border border-[#DFDCD3] bg-[#FAF9F5] p-6 sm:p-8 space-y-5">
             {errorMsg && (
               <div
                 role="alert"
-                className="rounded-xl border border-rose-500/35 bg-rose-500/12 px-3.5 py-2.5 text-xs text-rose-200"
+                className="rounded-xl border border-[#E5C2C7] bg-[#F7E7E9] px-4 py-3 text-sm text-[#9E3542]"
               >
                 {errorMsg}
               </div>
@@ -290,13 +280,13 @@ function LoginFormContent() {
               <div>
                 <label
                   htmlFor="login-email"
-                  className="mb-1.5 block text-xs font-semibold text-slate-300"
+                  className="mb-1.5 block text-sm font-semibold text-[#24231F]"
                 >
                   Email doanh nghiệp
                 </label>
                 <div className="relative">
                   <Mail
-                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
+                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#78716C]"
                     aria-hidden="true"
                   />
                   <input
@@ -306,8 +296,8 @@ function LoginFormContent() {
                     autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="admin@docuguard.io"
-                    className="h-11 w-full rounded-xl border border-white/10 bg-[#060913] pl-10 pr-3.5 text-sm text-white placeholder:text-slate-500 focus:border-cyan-400/70 focus:outline-none focus:ring-2 focus:ring-cyan-500/25 transition-all"
+                    placeholder="name@company.com"
+                    className="h-11 w-full rounded-xl border border-[#D4D0C5] bg-[#F2F0EB] pl-10 pr-4 text-[15px] text-[#24231F] placeholder:text-[#8A857C] focus:border-[#36537E] focus:bg-[#FAF9F5] focus:outline-none transition-all"
                   />
                 </div>
               </div>
@@ -315,13 +305,13 @@ function LoginFormContent() {
               <div>
                 <label
                   htmlFor="login-password"
-                  className="mb-1.5 block text-xs font-semibold text-slate-300"
+                  className="mb-1.5 block text-sm font-semibold text-[#24231F]"
                 >
                   Mật khẩu
                 </label>
                 <div className="relative">
                   <Lock
-                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
+                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#78716C]"
                     aria-hidden="true"
                   />
                   <input
@@ -332,13 +322,13 @@ function LoginFormContent() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="h-11 w-full rounded-xl border border-white/10 bg-[#060913] pl-10 pr-10 text-sm text-white placeholder:text-slate-500 focus:border-cyan-400/70 focus:outline-none focus:ring-2 focus:ring-cyan-500/25 transition-all"
+                    className="h-11 w-full rounded-xl border border-[#D4D0C5] bg-[#F2F0EB] pl-10 pr-11 text-[15px] text-[#24231F] placeholder:text-[#8A857C] focus:border-[#36537E] focus:bg-[#FAF9F5] focus:outline-none transition-all"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
                     aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white transition-colors cursor-pointer"
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#6B665E] hover:text-[#24231F] transition-colors cursor-pointer"
                   >
                     {showPassword ? (
                       <EyeOff className="h-4 w-4" />
@@ -360,10 +350,21 @@ function LoginFormContent() {
                 Đăng nhập hệ thống
               </Button>
 
+              <div className="relative py-1">
+                <div className="absolute inset-0 flex items-center">
+                  <div className="w-full border-t border-[#DFDCD3]" />
+                </div>
+                <div className="relative flex justify-center text-xs">
+                  <span className="bg-[#FAF9F5] px-3 font-medium text-[#6B665E]">
+                    hoặc
+                  </span>
+                </div>
+              </div>
+
               <button
                 type="button"
                 onClick={handleGoogleLogin}
-                className="flex h-11 w-full items-center justify-center gap-2.5 rounded-xl border border-white/12 bg-white/[0.04] px-4 text-sm font-semibold text-white transition-all hover:border-cyan-400/50 hover:bg-white/[0.08] cursor-pointer"
+                className="flex h-11 w-full items-center justify-center gap-2.5 rounded-xl border border-[#D4D0C5] bg-[#F7F6F2] px-4 text-[15px] font-semibold text-[#24231F] transition-all hover:bg-[#EFECE5] cursor-pointer"
               >
                 <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                   <path
@@ -388,17 +389,15 @@ function LoginFormContent() {
             </form>
 
             {/* RBAC Security Notice */}
-            <div className="rounded-xl border border-white/8 bg-white/[0.025] p-3.5 text-[11px] leading-relaxed text-slate-400">
-              <div className="flex items-center gap-2 font-semibold text-slate-200">
-                <UserCheck className="h-3.5 w-3.5 text-cyan-400" />
-                Chính sách phân quyền RBAC (Least Privilege)
+            <div className="rounded-xl border border-[#DFDCD3] bg-[#F2F0EB] p-4 text-[13px] leading-relaxed text-[#57534E]">
+              <div className="flex items-center gap-2 font-semibold text-[#24231F]">
+                <UserCheck className="h-4 w-4 text-[#36537E]" />
+                Chính sách phân quyền tài khoản
               </div>
               <p className="mt-1">
-                Tài khoản đăng nhập Google lần đầu được cấp quyền{' '}
-                <span className="font-mono font-semibold text-slate-200">VIEWER</span>.
-                Quản trị viên (<span className="font-mono text-rose-300">ADMIN</span>) có thể nâng cấp lên{' '}
-                <span className="font-mono text-cyan-300">REVIEWER</span> hoặc{' '}
-                <span className="font-mono text-rose-300">ADMIN</span> trong mục Cài đặt → Phân quyền.
+                Tài khoản đăng nhập lần đầu được cấp quyền{' '}
+                <span className="font-mono font-semibold text-[#24231F]">VIEWER</span>.
+                Quản trị viên có thể cấp quyền chỉnh sửa hoặc quản trị trong mục Cài đặt.
               </p>
             </div>
           </div>
@@ -406,9 +405,9 @@ function LoginFormContent() {
           <div className="text-center lg:hidden">
             <Link
               href={ROUTES.HOME}
-              className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-white transition-colors"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-[#57534E] hover:text-[#24231F] transition-colors"
             >
-              <ArrowLeft className="h-3.5 w-3.5" />
+              <ArrowLeft className="h-4 w-4" />
               Quay lại trang giới thiệu
             </Link>
           </div>
@@ -420,7 +419,7 @@ function LoginFormContent() {
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#06080f]" />}>
+    <Suspense fallback={<div className="min-h-screen bg-[#F2F0EB]" />}>
       <LoginFormContent />
     </Suspense>
   );
