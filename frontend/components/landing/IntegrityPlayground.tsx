@@ -65,11 +65,6 @@ export function IntegrityPlayground() {
   } | null>(null);
 
   useEffect(() => {
-    setCurrentText(selectedDoc.content);
-    setRecoveryLog(null);
-  }, [selectedDoc]);
-
-  useEffect(() => {
     let active = true;
     void sha256Hex(selectedDoc.content).then((hash) => {
       if (active) setBaselineHash(hash);
@@ -160,7 +155,12 @@ export function IntegrityPlayground() {
               <button
                 key={doc.id}
                 type="button"
-                onClick={() => setSelectedId(doc.id)}
+                onClick={() => {
+                  if (doc.id === selectedId) return;
+                  setSelectedId(doc.id);
+                  setCurrentText(doc.content);
+                  setRecoveryLog(null);
+                }}
                 className={[
                   'rounded-md px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer',
                   doc.id === selectedId

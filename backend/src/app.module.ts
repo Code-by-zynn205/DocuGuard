@@ -13,6 +13,7 @@ import { AutomationModule } from './modules/automation/automation.module.js';
 import { SettingsModule } from './modules/settings/settings.module.js';
 import { GoogleModule } from './modules/google/google.module.js';
 import { WebClipperModule } from './modules/web-clipper/web-clipper.module.js';
+import { AiChatModule } from './modules/ai-chat/ai-chat.module.js';
 
 @Module({
   imports: [
@@ -30,6 +31,7 @@ import { WebClipperModule } from './modules/web-clipper/web-clipper.module.js';
     AutomationModule,
     SettingsModule,
     WebClipperModule,
+    AiChatModule,
   ],
 })
 export class AppModule {}

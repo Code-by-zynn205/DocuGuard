@@ -241,7 +241,7 @@ function collectOperatorsText(source: string, chunks: string[]): void {
  * Trích xuất văn bản thuần từ Buffer PDF (hỗ trợ cả stream nén FlateDecode bằng Node zlib)
  * mà không cần cài thêm thư viện ngoài.
  */
-export function extractTextFromPdfBuffer(buffer: Buffer): string {
+export function extractTextFromPdfBuffer(buffer: Buffer, maxInflatedBytes?: number): string {
   if (!buffer || buffer.length === 0) {
     return '';
   }
@@ -258,11 +258,13 @@ export function extractTextFromPdfBuffer(buffer: Buffer): string {
   const rawLatin1 = buffer.toString('latin1');
   const chunks: string[] = [];
 
-  collectOperatorsText(rawLatin1, chunks);
-
   const streamRegex = /stream\r?\n([\s\S]*?)\r?\n?endstream/g;
+  let remainingBytes = maxInflatedBytes;
+  let outsideStreamStart = 0;
   let match: RegExpExecArray | null;
   while ((match = streamRegex.exec(rawLatin1)) !== null) {
+    collectOperatorsText(rawLatin1.slice(outsideStreamStart, match.index), chunks);
+    outsideStreamStart = streamRegex.lastIndex;
     const streamHeader = rawLatin1.slice(Math.max(0, match.index - 220), match.index);
     const streamContentStart = match.index + match[0].indexOf(match[1]);
     const streamSlice = buffer.subarray(
@@ -272,15 +274,18 @@ export function extractTextFromPdfBuffer(buffer: Buffer): string {
 
     let decodedStream = '';
     if (streamHeader.includes('/FlateDecode')) {
+      if (remainingBytes !== undefined && remainingBytes <= 0) continue;
+      const options = remainingBytes === undefined ? undefined : { maxOutputLength: remainingBytes };
       try {
-        decodedStream = zlib.inflateSync(streamSlice).toString('latin1');
+        decodedStream = zlib.inflateSync(streamSlice, options).toString('latin1');
       } catch {
         try {
-          decodedStream = zlib.inflateRawSync(streamSlice).toString('latin1');
+          decodedStream = zlib.inflateRawSync(streamSlice, options).toString('latin1');
         } catch {
           decodedStream = '';
         }
       }
+      if (remainingBytes !== undefined) remainingBytes -= decodedStream.length;
     } else {
       decodedStream = match[1];
     }
@@ -289,6 +294,7 @@ export function extractTextFromPdfBuffer(buffer: Buffer): string {
       collectOperatorsText(decodedStream, chunks);
     }
   }
+  collectOperatorsText(rawLatin1.slice(outsideStreamStart), chunks);
 
   return chunks
     .join(' ')

@@ -84,12 +84,13 @@ export default function DriveClipperPage() {
   }, []);
 
   useEffect(() => {
-    void loadData();
+    const timer = window.setTimeout(() => void loadData(), 0);
+    return () => window.clearTimeout(timer);
   }, [loadData]);
 
   const handleConnectGoogle = () => {
     const apiBase = getApiBaseUrl();
-    window.location.href = `${apiBase}/api/auth/google`;
+    window.location.assign(new URL(`${apiBase}/api/auth/google`));
   };
 
   const handleSyncDrive = async () => {
@@ -105,8 +106,8 @@ export default function DriveClipperPage() {
         `Đã quét ${res.data.scannedFiles} file Drive: thêm mới ${res.data.createdCount}, nguyên vẹn ${res.data.verifiedCount}, cảnh báo ${res.data.tamperedCount}.`,
       );
       await loadData();
-    } catch (err: any) {
-      toast.error(err?.message || 'Chưa có tài khoản Google kết nối Drive.');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Chưa có tài khoản Google kết nối Drive.');
     } finally {
       setSyncingDrive(false);
     }
@@ -125,8 +126,8 @@ export default function DriveClipperPage() {
       } else {
         toast.warning(res.data.reason || 'Chưa kết nối Gmail OAuth.');
       }
-    } catch (err: any) {
-      toast.error(err?.message || 'Không gửi được Gmail kiểm tra.');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Không gửi được Gmail kiểm tra.');
     } finally {
       setTestingGmail(false);
     }
@@ -160,8 +161,8 @@ export default function DriveClipperPage() {
       setSelectedText('');
       setPageTitle('');
       await loadData();
-    } catch (err: any) {
-      toast.error(err?.message || 'Không thể lưu đoạn dữ liệu.');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Không thể lưu đoạn dữ liệu.');
     } finally {
       setClipping(false);
     }
@@ -363,15 +364,15 @@ export default function DriveClipperPage() {
                     <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
                       <span className="flex items-center gap-1">
                         <Globe className="h-3 w-3" />
-                        {String((clip as any).metadata?.sourcePlatform || 'web').toUpperCase()}
+                        {String(clip.metadata?.sourcePlatform || 'web').toUpperCase()}
                       </span>
                       <span className="flex items-center gap-1 text-emerald-500">
                         <CheckCircle2 className="h-3 w-3" />
                         SHA-256: {clip.fileHash.slice(0, 10)}...
                       </span>
-                      {Boolean((clip as any).metadata?.driveWebViewLink) && (
+                      {Boolean(clip.metadata?.driveWebViewLink) && (
                         <a
-                          href={String((clip as any).metadata?.driveWebViewLink)}
+                          href={String(clip.metadata?.driveWebViewLink)}
                           target="_blank"
                           rel="noreferrer"
                           className="flex items-center gap-1 text-cyan-400 hover:underline"
