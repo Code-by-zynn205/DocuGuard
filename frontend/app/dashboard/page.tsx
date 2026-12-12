@@ -349,8 +349,8 @@ export default function DashboardPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-              Security Operations Dashboard
+            <h1 className="text-2xl sm:text-[28px] font-bold tracking-tight text-slate-900 dark:text-white">
+              Tổng quan hệ thống
             </h1>
             {statsIsMock && (
               <Badge status="active" showDot>
@@ -358,7 +358,7 @@ export default function DashboardPage() {
               </Badge>
             )}
           </div>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          <p className="mt-1.5 text-[15px] text-slate-600 dark:text-slate-300">
             Giám sát toàn vẹn tài liệu SHA-256, xu hướng rủi ro và khôi phục sự cố theo thời gian thực.
           </p>
         </div>
@@ -389,12 +389,12 @@ export default function DashboardPage() {
         <div
           role="status"
           className={[
-            'flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm',
+            'flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-medium',
             actionMessage.type === 'success'
-              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300'
               : actionMessage.type === 'error'
-                ? 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
-                : 'border-cyan-500/30 bg-cyan-500/10 text-cyan-700 dark:text-cyan-300',
+                ? 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300'
+                : 'border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-300',
           ].join(' ')}
         >
           <div className="flex items-center gap-2">
@@ -404,17 +404,17 @@ export default function DashboardPage() {
           <button
             type="button"
             onClick={() => setActionMessage(null)}
-            className="text-xs font-medium opacity-75 hover:opacity-100 cursor-pointer"
+            className="text-xs font-semibold opacity-80 hover:opacity-100 cursor-pointer"
           >
             Đóng
           </button>
         </div>
       )}
 
-      {/* Top Row: Clean Hairline KPI Strip (Vercel / Stripe style — no heavy boxes) */}
+      {/* Top Row: Soft Warm Matte KPI Strip */}
       <section
         aria-label="Chỉ số bảo mật tổng quan"
-        className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 border-y border-slate-200/80 dark:border-white/[0.07] divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-white/[0.07]"
+        className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 overflow-hidden rounded-2xl border border-[#DFDCD3] dark:border-[#323741] bg-[#FAF9F5] dark:bg-[#23262C] divide-y sm:divide-y-0 sm:divide-x divide-[#E5E2D9] dark:divide-[#323741]"
       >
         <StatCard
           title="Tổng tài liệu được bảo vệ"
@@ -484,50 +484,50 @@ export default function DashboardPage() {
         />
       </section>
 
-      {/* Middle Section: Open Split — 7-Day Trend + Critical Incidents (No nested boxes) */}
-      <section className="grid grid-cols-1 gap-8 border-b border-slate-200/80 dark:border-white/[0.07] pb-8 lg:grid-cols-12 lg:gap-0 lg:divide-x lg:divide-slate-200/80 dark:lg:divide-white/[0.07]">
+      {/* Middle Section: Two Warm Matte Cards — 7-Day Trend + Critical Incidents */}
+      <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* 7-Day Trend Chart */}
-        <div className="lg:col-span-7 flex flex-col justify-between lg:pr-8">
+        <div className="lg:col-span-7 flex flex-col justify-between rounded-2xl border border-[#DFDCD3] dark:border-[#323741] bg-[#FAF9F5] dark:bg-[#23262C] p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+              <h2 className="text-base font-bold text-[#24231F] dark:text-[#EAE8E3]">
                 Xu hướng quét &amp; phát hiện rủi ro (7 ngày)
               </h2>
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
+              <p className="mt-1 text-[13px] text-[#57534E] dark:text-[#A8A49B]">
                 Ngày {activePoint.day} ({activePoint.dateLabel}) •{' '}
-                <span className="text-cyan-600 dark:text-cyan-400 font-medium">
+                <span className="text-[#36537E] dark:text-[#8FB3E6] font-semibold">
                   {activePoint.scans} lượt quét
                 </span>{' '}
                 •{' '}
-                <span className="text-rose-600 dark:text-rose-400 font-medium">
+                <span className="text-[#9E3542] dark:text-[#E2939D] font-semibold">
                   {activePoint.risks} rủi ro
                 </span>{' '}
-                • Health{' '}
-                <span className="text-emerald-600 dark:text-emerald-400 font-medium">
+                • Sức khỏe{' '}
+                <span className="text-[#21634A] dark:text-[#86CFAF] font-semibold">
                   {activePoint.avgScore}%
                 </span>
               </p>
             </div>
 
-            <div className="flex items-center gap-4 text-[11px] text-slate-500 dark:text-zinc-400">
+            <div className="flex items-center gap-4 text-xs font-medium text-[#57534E] dark:text-[#A8A49B]">
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-cyan-500" />
+                <span className="h-2.5 w-2.5 rounded-full bg-[#4A6B99] dark:bg-[#6E93C7]" />
                 Lượt quét
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-rose-500" />
+                <span className="h-2.5 w-2.5 rounded-full bg-[#B85A66] dark:bg-[#D47D88]" />
                 Rủi ro
               </span>
             </div>
           </div>
 
-          {/* Open Chart directly on canvas */}
+          {/* Open Chart — Calm Muted Bars */}
           <div className="relative mt-6 h-52 pt-4">
             <div className="pointer-events-none absolute inset-x-0 top-4 bottom-7 flex flex-col justify-between">
               {[100, 66, 33, 0].map((mark) => (
                 <div
                   key={mark}
-                  className="border-b border-dashed border-slate-200/80 dark:border-white/[0.06]"
+                  className="border-b border-dashed border-[#DFDCD3] dark:border-[#323741]"
                 />
               ))}
             </div>
@@ -553,24 +553,24 @@ export default function DashboardPage() {
                     className={[
                       'group relative flex h-full flex-col items-center justify-end rounded-lg px-1 pt-2 transition-colors cursor-pointer',
                       isSelected
-                        ? 'bg-cyan-500/[0.07]'
-                        : 'hover:bg-slate-100/70 dark:hover:bg-white/[0.03]',
+                        ? 'bg-[#E6EEF6] dark:bg-[#2A3342]'
+                        : 'hover:bg-[#EFECE5] dark:hover:bg-[#2A2E36]',
                     ].join(' ')}
                   >
                     <div className="flex h-full w-full items-end justify-center gap-1.5">
                       <div
                         style={{ height: `${scanHeightPct}%` }}
-                        className="w-3 sm:w-3.5 rounded-t bg-gradient-to-t from-cyan-600 to-cyan-400 transition-all duration-300 group-hover:brightness-110"
+                        className="w-3.5 sm:w-4 rounded-t bg-[#4A6B99] dark:bg-[#6E93C7] transition-all duration-300 group-hover:bg-[#36537E]"
                         title={`${point.scans} sự kiện quét/kiểm tra`}
                       />
                       <div
                         style={{ height: `${riskHeightPct}%` }}
-                        className="w-2.5 sm:w-3 rounded-t bg-gradient-to-t from-rose-600 to-amber-400 transition-all duration-300 group-hover:brightness-110"
+                        className="w-3 sm:w-3.5 rounded-t bg-[#B85A66] dark:bg-[#D47D88] transition-all duration-300 group-hover:bg-[#9E3542]"
                         title={`${point.risks} sự cố phát hiện`}
                       />
                     </div>
 
-                    <span className="absolute -bottom-6 text-[11px] font-medium text-slate-400 dark:text-zinc-500">
+                    <span className="absolute -bottom-6 text-xs font-semibold text-[#6B665E] dark:text-[#969288]">
                       {point.day}
                     </span>
                   </button>
@@ -579,42 +579,42 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          <div className="mt-5 flex items-center justify-between text-xs text-slate-500 dark:text-zinc-500">
-            <span>Tổng sự kiện quét &amp; kiểm tra 7 ngày: {totalSevenDayEvents}</span>
+          <div className="mt-6 flex items-center justify-between text-[13px] text-[#57534E] dark:text-[#A8A49B]">
+            <span>Tổng sự kiện quét &amp; kiểm tra 7 ngày: <strong className="text-[#24231F] dark:text-[#EAE8E3]">{totalSevenDayEvents}</strong></span>
             <Link
               href={ROUTES.HEALTH_SCANNER}
-              className="inline-flex items-center gap-1 font-medium text-cyan-600 dark:text-cyan-400 hover:underline"
+              className="inline-flex items-center gap-1 font-semibold text-[#36537E] dark:text-[#8FB3E6] hover:underline"
             >
-              Mở Health Scanner
-              <ArrowRight className="h-3.5 w-3.5" />
+              Mở Kiểm tra an toàn
+              <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
         </div>
 
-        {/* Recent Critical Incidents (Clean list, no card box) */}
-        <div className="lg:col-span-5 flex flex-col lg:pl-8">
-          <div className="flex items-center justify-between pb-3">
+        {/* Recent Critical Incidents */}
+        <div className="lg:col-span-5 flex flex-col rounded-2xl border border-[#DFDCD3] dark:border-[#323741] bg-[#FAF9F5] dark:bg-[#23262C] p-6">
+          <div className="flex items-center justify-between pb-4 border-b border-[#E5E2D9] dark:border-[#323741]">
             <div className="flex items-center gap-2">
-              <ShieldAlert className="h-4 w-4 text-rose-500" />
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+              <ShieldAlert className="h-5 w-5 text-[#A63A48] dark:text-[#E2939D]" />
+              <h2 className="text-base font-bold text-[#24231F] dark:text-[#EAE8E3]">
                 Sự cố gần đây
               </h2>
             </div>
             <Link
               href={ROUTES.INCIDENTS}
-              className="text-xs font-medium text-cyan-600 dark:text-cyan-400 hover:underline"
+              className="text-[13px] font-semibold text-[#36537E] dark:text-[#8FB3E6] hover:underline"
             >
               Xem tất cả
             </Link>
           </div>
 
-          <div className="flex-1 divide-y divide-slate-100 dark:divide-white/[0.05]">
+          <div className="flex-1 divide-y divide-[#EAE7E0] dark:divide-[#2E333C] pt-2">
             {incidentsLoading ? (
               <div className="space-y-3 py-2">
                 {Array.from({ length: 3 }).map((_, idx) => (
                   <div
                     key={idx}
-                    className="h-14 animate-pulse rounded bg-slate-100 dark:bg-zinc-800/80"
+                    className="h-14 animate-pulse rounded bg-[#EAE7E0] dark:bg-[#2A2E36]"
                   />
                 ))}
               </div>
@@ -622,30 +622,29 @@ export default function DashboardPage() {
               criticalAndRecentIncidents.map((inc) => (
                 <div
                   key={inc._id}
-                  className="py-3 first:pt-1 last:pb-0 flex flex-col gap-1.5"
+                  className="py-3.5 first:pt-2 last:pb-0 flex flex-col gap-1.5"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="font-mono text-[11px] font-semibold text-cyan-600 dark:text-cyan-400">
+                      <span className="font-mono text-xs font-bold text-[#36537E] dark:text-[#8FB3E6]">
                         {inc.incidentCode}
                       </span>
                       <Badge
                         severity={inc.severity}
                         showDot
-                        pulse={inc.severity === 'critical'}
                       />
                     </div>
                     <Badge status={inc.status} />
                   </div>
 
-                  <p className="text-xs font-medium text-slate-800 dark:text-zinc-200 line-clamp-1">
+                  <p className="text-sm font-semibold text-[#24231F] dark:text-[#E6E4DF] line-clamp-1">
                     {inc.title}
                   </p>
 
-                  <div className="flex items-center justify-between text-[11px] text-slate-400 dark:text-zinc-500">
+                  <div className="flex items-center justify-between text-xs text-[#6B665E] dark:text-[#969288]">
                     <span>{formatDateTime(inc.createdAt)}</span>
                     {inc.slaDeadline && (
-                      <span className="font-mono text-amber-600 dark:text-amber-400">
+                      <span className="font-mono font-medium text-[#8F5312] dark:text-[#E2B474]">
                         SLA: {formatRelativeTime(inc.slaDeadline)}
                       </span>
                     )}
@@ -654,8 +653,8 @@ export default function DashboardPage() {
               ))
             ) : (
               <div className="flex h-full min-h-[180px] flex-col items-center justify-center text-center">
-                <ShieldCheck className="h-7 w-7 text-emerald-500" />
-                <p className="mt-2 text-xs font-medium text-slate-700 dark:text-zinc-200">
+                <ShieldCheck className="h-8 w-8 text-[#246B50] dark:text-[#6BC4A0]" />
+                <p className="mt-2.5 text-sm font-semibold text-[#24231F] dark:text-[#E6E4DF]">
                   Không có sự cố nghiêm trọng nào
                 </p>
               </div>
@@ -664,31 +663,31 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      {/* Bottom Section: Full-width Frameless Audit Logs + Inline Quick Links */}
-      <section className="space-y-3">
+      {/* Bottom Section: Full-width Audit Logs + Quick Links */}
+      <section className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
               Nhật ký hoạt động mới nhất
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
-              Theo dõi các sự kiện toàn vẹn tệp, phê duyệt khôi phục và tác vụ bảo vệ tự động.
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+              Theo dõi các sự kiện toàn vẹn tệp, tự động sắp xếp thư mục và tác vụ bảo vệ.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Link href={ROUTES.DOCUMENTS}>
-              <Button variant="ghost" size="sm" leftIcon={<Upload className="h-3.5 w-3.5" />}>
+              <Button variant="secondary" size="sm" leftIcon={<Upload className="h-4 w-4" />}>
                 Kho tài liệu
               </Button>
             </Link>
             <Link href={ROUTES.RECOVERY}>
-              <Button variant="ghost" size="sm" leftIcon={<RotateCcw className="h-3.5 w-3.5" />}>
-                Safe Recovery
+              <Button variant="secondary" size="sm" leftIcon={<RotateCcw className="h-4 w-4" />}>
+                Khôi phục dữ liệu
               </Button>
             </Link>
             <Link href={ROUTES.AUDIT_LOGS}>
-              <Button variant="secondary" size="sm" rightIcon={<ArrowRight className="h-3.5 w-3.5" />}>
-                Toàn bộ Audit Log
+              <Button variant="primary" size="sm" rightIcon={<ArrowRight className="h-4 w-4" />}>
+                Toàn bộ nhật ký
               </Button>
             </Link>
           </div>

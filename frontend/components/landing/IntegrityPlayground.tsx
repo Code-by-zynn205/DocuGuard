@@ -91,7 +91,7 @@ export function IntegrityPlayground() {
     setRecoveryLog({
       type: 'alert',
       message:
-        'Hệ thống phát hiện sai lệch chữ ký số → Tự động tạo cảnh báo khẩn cấp & gửi email xác nhận khôi phục.',
+        'Hệ thống phát hiện sai lệch chữ ký số SHA-256 → Tự động tạo cảnh báo khẩn cấp và gửi email xác nhận khôi phục.',
     });
   };
 
@@ -100,57 +100,44 @@ export function IntegrityPlayground() {
     setRecoveryLog({
       type: 'success',
       message:
-        'Safe Recovery 1-Click hoàn tất → Bản sao lưu SHA-256 đã được khôi phục và xác minh toàn vẹn 100%.',
+        'Khôi phục 1-Click hoàn tất → Bản sao lưu gốc sạch 100% đã được phục hồi và xác minh toàn vẹn.',
     });
   };
 
   return (
     <div className="relative">
-      {/* Ambient dynamic glow behind terminal */}
-      <div
-        aria-hidden="true"
-        className={[
-          'pointer-events-none absolute -inset-1 rounded-3xl blur-2xl transition-all duration-500',
-          isIntact
-            ? 'bg-gradient-to-tr from-cyan-500/25 via-indigo-500/20 to-emerald-500/25'
-            : 'bg-gradient-to-tr from-rose-600/35 via-orange-500/25 to-rose-500/30',
-        ].join(' ')}
-      />
-
       <div
         className={[
-          'relative overflow-hidden rounded-2xl border bg-[#0b101d]/95 backdrop-blur-xl shadow-2xl shadow-black/70 transition-colors duration-300',
-          isIntact ? 'border-white/12' : 'border-rose-500/45',
+          'relative overflow-hidden rounded-2xl border bg-[#FAF9F5] shadow-md transition-colors duration-300',
+          isIntact ? 'border-[#D8D4CA]' : 'border-[#C97681]',
         ].join(' ')}
       >
-        {/* Top inner highlight */}
+        {/* Top accent bar */}
         <div
           aria-hidden="true"
           className={[
-            'h-[2px] w-full bg-gradient-to-r transition-colors duration-300',
-            isIntact
-              ? 'from-cyan-400 via-indigo-500 to-emerald-400'
-              : 'from-rose-500 via-orange-500 to-rose-500',
+            'h-1 w-full transition-colors duration-300',
+            isIntact ? 'bg-[#36537E]' : 'bg-[#A63A48]',
           ].join(' ')}
         />
 
         {/* Window Chrome */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/8 bg-white/[0.03] px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#DFDCD3] bg-[#EFECE5] px-5 py-3.5">
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-1.5" aria-hidden="true">
-              <span className="h-2.5 w-2.5 rounded-full bg-rose-500/80" />
-              <span className="h-2.5 w-2.5 rounded-full bg-amber-400/80" />
-              <span className="h-2.5 w-2.5 rounded-full bg-emerald-400/80" />
+              <span className="h-2.5 w-2.5 rounded-full bg-[#C97681]" />
+              <span className="h-2.5 w-2.5 rounded-full bg-[#D1A25A]" />
+              <span className="h-2.5 w-2.5 rounded-full bg-[#5A9E7E]" />
             </div>
-            <div className="flex items-center gap-1.5 rounded-md border border-white/8 bg-black/30 px-2 py-0.5">
-              <Terminal className="h-3 w-3 text-cyan-400" />
-              <span className="font-mono text-[11px] font-medium text-slate-300">
-                sha256-integrity-sandbox
+            <div className="flex items-center gap-1.5 rounded-md border border-[#D4D0C5] bg-[#FAF9F5] px-2.5 py-1">
+              <Terminal className="h-3.5 w-3.5 text-[#36537E]" />
+              <span className="font-mono text-xs font-semibold text-[#3F3C36]">
+                Kiểm chứng SHA-256 trực tiếp
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-1 rounded-lg border border-white/8 bg-black/30 p-0.5">
+          <div className="flex items-center gap-1 rounded-lg border border-[#D4D0C5] bg-[#FAF9F5] p-0.5">
             {SAMPLE_DOCS.map((doc) => (
               <button
                 key={doc.id}
@@ -162,10 +149,10 @@ export function IntegrityPlayground() {
                   setRecoveryLog(null);
                 }}
                 className={[
-                  'rounded-md px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer',
+                  'rounded-md px-3 py-1 text-xs font-semibold transition-all cursor-pointer',
                   doc.id === selectedId
-                    ? 'bg-gradient-to-r from-cyan-500 to-indigo-600 text-white shadow-sm'
-                    : 'text-slate-400 hover:text-white',
+                    ? 'bg-[#36537E] text-[#FAF9F5]'
+                    : 'text-[#57534E] hover:text-[#24231F]',
                 ].join(' ')}
               >
                 {doc.department}
@@ -175,33 +162,33 @@ export function IntegrityPlayground() {
         </div>
 
         {/* Body */}
-        <div className="p-5 space-y-4">
+        <div className="p-5 sm:p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="font-mono text-xs font-semibold text-white">
+              <p className="font-mono text-sm font-semibold text-[#24231F]">
                 {selectedDoc.name}
               </p>
-              <p className="mt-0.5 text-[11px] text-slate-400">
-                Sửa bất kỳ ký tự nào bên dưới để kiểm chứng hàm băm SHA-256 tức thì
+              <p className="mt-0.5 text-[13px] text-[#57534E]">
+                Thử sửa bất kỳ ký tự nào bên dưới để xem mã SHA-256 phát hiện tức thì
               </p>
             </div>
 
             <span
               className={[
-                'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold tracking-tight transition-all',
+                'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold tracking-tight transition-all',
                 isIntact
-                  ? 'border-emerald-400/30 bg-emerald-500/15 text-emerald-300 shadow-sm shadow-emerald-500/15'
-                  : 'border-rose-400/40 bg-rose-500/20 text-rose-200 shadow-sm shadow-rose-500/25 animate-pulse',
+                  ? 'border-[#C2DFD0] bg-[#E6F2EC] text-[#21634A]'
+                  : 'border-[#E5C2C7] bg-[#F7E7E9] text-[#9E3542]',
               ].join(' ')}
             >
               {isIntact ? (
                 <>
-                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-                  Nguyên vẹn (SHA-256 khớp)
+                  <ShieldCheck className="h-4 w-4 text-[#21634A]" />
+                  Nguyên vẹn (Khớp 100%)
                 </>
               ) : (
                 <>
-                  <AlertTriangle className="h-3.5 w-3.5 text-rose-400" />
+                  <AlertTriangle className="h-4 w-4 text-[#9E3542]" />
                   Phát hiện giả mạo!
                 </>
               )}
@@ -217,40 +204,40 @@ export function IntegrityPlayground() {
             rows={4}
             aria-label="Nội dung tài liệu kiểm thử SHA-256"
             className={[
-              'w-full rounded-xl border bg-[#060913] p-3.5 font-mono text-xs leading-relaxed text-slate-200 focus:outline-none focus:ring-2 transition-all',
+              'w-full rounded-xl border bg-[#F2F0EB] p-3.5 font-mono text-[13px] leading-relaxed text-[#24231F] focus:bg-[#FAF9F5] focus:outline-none transition-all',
               isIntact
-                ? 'border-white/10 focus:border-cyan-400/60 focus:ring-cyan-500/20'
-                : 'border-rose-500/45 focus:border-rose-400 focus:ring-rose-500/25',
+                ? 'border-[#D4D0C5] focus:border-[#36537E]'
+                : 'border-[#C97681] focus:border-[#A63A48]',
             ].join(' ')}
           />
 
           {/* Cryptographic Hash Comparison */}
-          <div className="space-y-2.5 rounded-xl border border-white/8 bg-black/40 p-3.5 font-mono text-[11px]">
+          <div className="space-y-2.5 rounded-xl border border-[#DFDCD3] bg-[#F2F0EB] p-3.5 font-mono text-xs">
             <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-              <span className="inline-flex items-center gap-1.5 text-slate-400 shrink-0">
-                <Fingerprint className="h-3.5 w-3.5 text-cyan-400" />
-                Baseline Vault SHA-256
+              <span className="inline-flex items-center gap-1.5 font-semibold text-[#3F3C36] shrink-0">
+                <Fingerprint className="h-4 w-4 text-[#36537E]" />
+                Mã gốc SHA-256
               </span>
-              <span className="truncate text-slate-300">
+              <span className="truncate text-[#57534E]">
                 {baselineHash || 'Đang tính toán...'}
               </span>
             </div>
-            <div className="h-px bg-white/8" />
+            <div className="h-px bg-[#DCD8CE]" />
             <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-              <span className="inline-flex items-center gap-1.5 text-slate-400 shrink-0">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-[#3F3C36] shrink-0">
                 <Fingerprint
                   className={
                     isIntact
-                      ? 'h-3.5 w-3.5 text-emerald-400'
-                      : 'h-3.5 w-3.5 text-rose-400'
+                      ? 'h-4 w-4 text-[#21634A]'
+                      : 'h-4 w-4 text-[#9E3542]'
                   }
                 />
-                Current File SHA-256
+                Mã hiện tại
               </span>
               <span
                 className={[
-                  'truncate font-semibold',
-                  isIntact ? 'text-emerald-400' : 'text-rose-400',
+                  'truncate font-bold',
+                  isIntact ? 'text-[#21634A]' : 'text-[#9E3542]',
                 ].join(' ')}
               >
                 {liveHash || 'Đang tính toán...'}
@@ -263,9 +250,9 @@ export function IntegrityPlayground() {
             <button
               type="button"
               onClick={handleTamper}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/35 bg-rose-500/15 px-3.5 py-2 text-xs font-semibold text-rose-200 hover:bg-rose-500/25 hover:border-rose-400/50 transition-all cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5C2C7] bg-[#F7E7E9] px-4 py-2 text-[13px] font-semibold text-[#9E3542] hover:bg-[#F1D8DC] transition-all cursor-pointer"
             >
-              <Zap className="h-3.5 w-3.5 text-rose-400" />
+              <Zap className="h-4 w-4 text-[#9E3542]" />
               Giả lập sửa đổi 1 giá trị
             </button>
 
@@ -273,26 +260,26 @@ export function IntegrityPlayground() {
               type="button"
               onClick={handleRestore}
               disabled={isIntact}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-cyan-500 to-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-md shadow-cyan-500/20 hover:from-cyan-400 hover:to-indigo-500 disabled:opacity-35 disabled:shadow-none transition-all cursor-pointer disabled:cursor-not-allowed"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#36537E] px-4 py-2 text-[13px] font-semibold text-[#FAF9F5] hover:bg-[#2A4266] disabled:opacity-40 transition-all cursor-pointer disabled:cursor-not-allowed"
             >
-              <RotateCcw className="h-3.5 w-3.5" />
-              Safe Recovery 1-Click
+              <RotateCcw className="h-4 w-4" />
+              Khôi phục 1-Click
             </button>
           </div>
 
           {recoveryLog && (
             <div
               className={[
-                'flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs leading-relaxed',
+                'flex items-start gap-2.5 rounded-xl border px-4 py-3 text-[13px] leading-relaxed',
                 recoveryLog.type === 'alert'
-                  ? 'border-rose-500/30 bg-rose-500/10 text-rose-200'
-                  : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200',
+                  ? 'border-[#E5C2C7] bg-[#F7E7E9] text-[#8E2F3B]'
+                  : 'border-[#C2DFD0] bg-[#E6F2EC] text-[#1D5740]',
               ].join(' ')}
             >
               {recoveryLog.type === 'alert' ? (
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#9E3542]" />
               ) : (
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#21634A]" />
               )}
               <span>{recoveryLog.message}</span>
             </div>

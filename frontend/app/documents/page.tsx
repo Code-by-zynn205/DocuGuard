@@ -13,6 +13,9 @@ import {
   FileLock2,
   FileSearch,
   FileText,
+  Folder,
+  FolderKanban,
+  FolderOpen,
   HardDrive,
   Loader2,
   Lock,
@@ -89,6 +92,68 @@ function CitationPreviewRoute({ documents, loading, onOpen, onError }: {
 }
 
 type VaultStatus = 'verified' | 'quarantined' | 'pending_scan';
+
+interface FolderTheme {
+  iconBg: string;
+  iconText: string;
+  badgeBg: string;
+  badgeText: string;
+}
+
+const FOLDER_THEMES: Record<string, FolderTheme> = {
+  'Học tập & Nghiên cứu': {
+    iconBg: 'bg-[#E6EEF6] dark:bg-[#222D3D]',
+    iconText: 'text-[#36537E] dark:text-[#8FB3E6]',
+    badgeBg: 'bg-[#E6EEF6] dark:bg-[#222D3D] border-[#C6D6E8] dark:border-[#33445C]',
+    badgeText: 'text-[#2E4A73] dark:text-[#96B8E5]',
+  },
+  'Tài chính & Hóa đơn': {
+    iconBg: 'bg-[#E6F2EC] dark:bg-[#1E332A]',
+    iconText: 'text-[#21634A] dark:text-[#86CFAF]',
+    badgeBg: 'bg-[#E6F2EC] dark:bg-[#1E332A] border-[#C2DFD0] dark:border-[#2E4D40]',
+    badgeText: 'text-[#21634A] dark:text-[#86CFAF]',
+  },
+  'Hợp đồng & Pháp lý': {
+    iconBg: 'bg-[#EAE9F5] dark:bg-[#272638]',
+    iconText: 'text-[#45417A] dark:text-[#ABA7DC]',
+    badgeBg: 'bg-[#EAE9F5] dark:bg-[#272638] border-[#CECCE6] dark:border-[#3D3B57]',
+    badgeText: 'text-[#45417A] dark:text-[#ABA7DC]',
+  },
+  'Nhân sự & Hồ sơ': {
+    iconBg: 'bg-[#F7EFE0] dark:bg-[#332A1D]',
+    iconText: 'text-[#8F5312] dark:text-[#E2B474]',
+    badgeBg: 'bg-[#F7EFE0] dark:bg-[#332A1D] border-[#E6D4B2] dark:border-[#4F402A]',
+    badgeText: 'text-[#8F5312] dark:text-[#E2B474]',
+  },
+  'Dự án & Kỹ thuật': {
+    iconBg: 'bg-[#EFEAF5] dark:bg-[#2D2538]',
+    iconText: 'text-[#5C447A] dark:text-[#BDA5DC]',
+    badgeBg: 'bg-[#EFEAF5] dark:bg-[#2D2538] border-[#D8CCE6] dark:border-[#453957]',
+    badgeText: 'text-[#5C447A] dark:text-[#BDA5DC]',
+  },
+  'Kiến thức AI & Lưu web': {
+    iconBg: 'bg-[#E5F0F5] dark:bg-[#1F2F38]',
+    iconText: 'text-[#2B5D75] dark:text-[#8BC2DC]',
+    badgeBg: 'bg-[#E5F0F5] dark:bg-[#1F2F38] border-[#C1DCE8] dark:border-[#304A57]',
+    badgeText: 'text-[#2B5D75] dark:text-[#8BC2DC]',
+  },
+  'Hình ảnh & Media': {
+    iconBg: 'bg-[#F6E8EE] dark:bg-[#36222B]',
+    iconText: 'text-[#8C3D5E] dark:text-[#DCA0B8]',
+    badgeBg: 'bg-[#F6E8EE] dark:bg-[#36222B] border-[#E3C4D1] dark:border-[#523442]',
+    badgeText: 'text-[#8C3D5E] dark:text-[#DCA0B8]',
+  },
+  'Tài liệu chung': {
+    iconBg: 'bg-[#EAE7E0] dark:bg-[#2A2D33]',
+    iconText: 'text-[#57534E] dark:text-[#A8A49B]',
+    badgeBg: 'bg-[#EAE7E0] dark:bg-[#2A2D33] border-[#D8D4CA] dark:border-[#3D424D]',
+    badgeText: 'text-[#57534E] dark:text-[#A8A49B]',
+  },
+};
+
+function getFolderTheme(folderName: string): FolderTheme {
+  return FOLDER_THEMES[folderName] ?? FOLDER_THEMES['Tài liệu chung'];
+}
 
 const VAULT_STATUS_META: Record<
   VaultStatus,
@@ -223,6 +288,10 @@ export default function DocumentsPage() {
   const [editResealBaseline, setEditResealBaseline] = useState(false);
   const [editSaving, setEditSaving] = useState(false);
 
+  // State cho Thư mục thông minh & Tự động sắp xếp
+  const [selectedFolder, setSelectedFolder] = useState<string>('all');
+  const [organizingAll, setOrganizingAll] = useState(false);
+
   // State cho Modal xác nhận Xóa tài liệu (chỉ Admin)
   const [deleteTargetDoc, setDeleteTargetDoc] = useState<Document | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -284,6 +353,56 @@ export default function DocumentsPage() {
         : doc,
     );
   }, [addedDocuments, fetchedDocuments, quarantinedIds, deletedIds]);
+
+  const folderSummary = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const doc of documents) {
+      const folder = doc.folderPath?.trim() || 'Tài liệu chung';
+      counts.set(folder, (counts.get(folder) ?? 0) + 1);
+    }
+    return Array.from(counts.entries())
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => {
+        if (a.name === 'Tài liệu chung') return 1;
+        if (b.name === 'Tài liệu chung') return -1;
+        return b.count - a.count;
+      });
+  }, [documents]);
+
+  const displayedDocuments = useMemo(() => {
+    if (selectedFolder === 'all') return documents;
+    return documents.filter(
+      (doc) => (doc.folderPath?.trim() || 'Tài liệu chung') === selectedFolder,
+    );
+  }, [documents, selectedFolder]);
+
+  const handleOrganizeAll = async () => {
+    if (!canEdit || organizingAll) return;
+    setOrganizingAll(true);
+    try {
+      const res = await apiClient.post<{
+        totalProcessed?: number;
+        updatedCount?: number;
+        folderCounts?: Record<string, number>;
+      }>(
+        '/documents/organize-all',
+        { triggerSource: 'manual' },
+        { timeoutMs: 60_000, mockFallback: false },
+      );
+      await refetch();
+      const total = res.data?.totalProcessed ?? documents.length;
+      const folderNum = Object.keys(res.data?.folderCounts ?? {}).length;
+      const msg = `Đã tự động phân loại và sắp xếp ${total} tài liệu vào ${folderNum} thư mục gọn gàng.`;
+      toast.success('Hoàn tất tự động sắp xếp', msg);
+      setBanner({ type: 'success', text: msg });
+    } catch (err) {
+      const msg = normalizeApiError(err);
+      toast.error('Không thể sắp xếp tài liệu', msg);
+      setBanner({ type: 'error', text: msg });
+    } finally {
+      setOrganizingAll(false);
+    }
+  };
 
   const vaultStats = useMemo(() => {
     let verified = 0;
@@ -815,58 +934,70 @@ export default function DocumentsPage() {
   const columns: DataTableColumn<Document>[] = [
     {
       key: 'originalFileName',
-      header: 'Tên file',
-      render: (doc) => (
-        <button
-          type="button"
-          onClick={() => void handleOpenPreview(doc)}
-          title="Bấm để xem nội dung tệp"
-          className="group flex items-start gap-3 min-w-[220px] text-left cursor-pointer"
-        >
-          <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-800 text-cyan-600 dark:text-cyan-400 group-hover:bg-cyan-500/15 group-hover:ring-1 group-hover:ring-cyan-400/40 transition-all">
-            {doc.isConfidential ? (
-              <FileLock2 className="h-4 w-4" />
-            ) : (
-              <FileText className="h-4 w-4" />
-            )}
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <p className="truncate font-semibold text-slate-900 dark:text-white group-hover:text-cyan-600 dark:group-hover:text-cyan-400 group-hover:underline underline-offset-4 transition-colors max-w-[240px]">
-                {doc.title}
-              </p>
-              {doc.isConfidential && (
-                <span
-                  title="Tài liệu tối mật"
-                  className="inline-flex items-center rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400"
-                >
-                  <Lock className="mr-0.5 h-2.5 w-2.5" />
-                  Mật
-                </span>
+      header: 'Tên tài liệu & Thư mục',
+      render: (doc) => {
+        const folderName = doc.folderPath?.trim() || 'Tài liệu chung';
+        const folderTheme = getFolderTheme(folderName);
+        return (
+          <button
+            type="button"
+            onClick={() => void handleOpenPreview(doc)}
+            title="Bấm để xem nội dung tệp"
+            className="group flex items-start gap-3 min-w-[260px] text-left cursor-pointer"
+          >
+            <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 group-hover:bg-blue-100 dark:group-hover:bg-blue-500/25 transition-all">
+              {doc.isConfidential ? (
+                <FileLock2 className="h-5 w-5" />
+              ) : (
+                <FileText className="h-5 w-5" />
               )}
             </div>
-            <p className="truncate font-mono text-[11px] text-slate-500 dark:text-slate-400 max-w-[260px]">
-              {doc.originalFileName}
-            </p>
-            <p className="mt-0.5 text-[11px] text-slate-400">
-              {doc.department} • v{doc.currentVersion}{' '}
-              <span className="text-cyan-500/80 opacity-0 group-hover:opacity-100 transition-opacity">
-                • Bấm để xem
-              </span>
-            </p>
-          </div>
-        </button>
-      ),
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="truncate text-[15px] font-semibold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 group-hover:underline underline-offset-4 transition-colors max-w-[280px]">
+                  {doc.title}
+                </p>
+                {doc.isConfidential && (
+                  <span
+                    title="Tài liệu tối mật"
+                    className="inline-flex items-center rounded-md bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 px-1.5 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300"
+                  >
+                    <Lock className="mr-0.5 h-3 w-3" />
+                    Mật
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium ${folderTheme.badgeBg} ${folderTheme.badgeText}`}
+                >
+                  <FolderOpen className="h-3 w-3 shrink-0" />
+                  {folderName}
+                </span>
+                <span className="truncate font-mono text-xs text-slate-500 dark:text-slate-400 max-w-[220px]">
+                  {doc.originalFileName}
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {doc.department} • v{doc.currentVersion}
+                <span className="text-blue-600 dark:text-blue-400 font-medium opacity-0 group-hover:opacity-100 transition-opacity">
+                  {' '}• Bấm để xem
+                </span>
+              </p>
+            </div>
+          </button>
+        );
+      },
     },
     {
       key: 'mimeType',
       header: 'Định dạng',
       render: (doc) => (
         <div className="whitespace-nowrap">
-          <span className="inline-flex items-center rounded-md border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+          <span className="inline-flex items-center rounded-md border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 font-mono text-xs font-semibold text-slate-700 dark:text-slate-200">
             {getFileExtension(doc)}
           </span>
-          <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+          <p className="mt-1 text-xs text-slate-600 dark:text-slate-300 tabular-nums">
             {formatBytes(doc.fileSize)}
           </p>
         </div>
@@ -881,7 +1012,7 @@ export default function DocumentsPage() {
           <div className="flex items-center gap-1.5 whitespace-nowrap">
             <code
               title={doc.fileHash}
-              className="rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-2 py-1 font-mono text-xs text-slate-700 dark:text-cyan-300"
+              className="rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1 font-mono text-xs font-medium text-slate-700 dark:text-blue-300"
             >
               {shortenHash(doc.fileHash)}
             </code>
@@ -890,12 +1021,12 @@ export default function DocumentsPage() {
               onClick={() => void handleCopyHash(doc)}
               title="Sao chép đầy đủ mã SHA-256"
               aria-label={`Sao chép hash của ${doc.originalFileName}`}
-              className="flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-cyan-600 dark:hover:text-cyan-400 transition-colors cursor-pointer"
+              className="flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer"
             >
               {copied ? (
-                <Check className="h-3.5 w-3.5 text-emerald-500" />
+                <Check className="h-4 w-4 text-emerald-600" />
               ) : (
-                <Copy className="h-3.5 w-3.5" />
+                <Copy className="h-4 w-4" />
               )}
             </button>
           </div>
@@ -915,22 +1046,22 @@ export default function DocumentsPage() {
               : 'bg-rose-500';
         const textColor =
           riskScore <= 20
-            ? 'text-emerald-600 dark:text-emerald-400'
+            ? 'text-emerald-700 dark:text-emerald-400'
             : riskScore < 50
-              ? 'text-amber-600 dark:text-amber-400'
-              : 'text-rose-600 dark:text-rose-400';
+              ? 'text-amber-700 dark:text-amber-400'
+              : 'text-rose-700 dark:text-rose-400';
 
         return (
           <div className="w-32">
-            <div className="flex items-center justify-between text-xs tabular-nums">
+            <div className="flex items-center justify-between text-[13px] tabular-nums">
               <span className={`font-semibold ${textColor}`}>
                 {riskScore}/100
               </span>
-              <span className="text-[11px] text-slate-400">
+              <span className="text-xs text-slate-500 dark:text-slate-400">
                 HP {doc.healthScore}%
               </span>
             </div>
-            <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+            <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
               <div
                 style={{ width: `${Math.max(4, riskScore)}%` }}
                 className={`h-full rounded-full transition-all duration-300 ${barColor}`}
@@ -961,7 +1092,7 @@ export default function DocumentsPage() {
       key: 'updatedAt',
       header: 'Ngày cập nhật',
       render: (doc) => (
-        <span className="font-mono text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
+        <span className="font-mono text-[13px] text-slate-600 dark:text-slate-300 whitespace-nowrap">
           {formatDateTime(doc.updatedAt)}
         </span>
       ),
@@ -1056,33 +1187,44 @@ export default function DocumentsPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+            <h1 className="text-2xl sm:text-[28px] font-bold tracking-tight text-slate-900 dark:text-white">
               Kho tài liệu
             </h1>
             <span
-              className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide ${ROLE_COLORS[userRole]}`}
+              className={`rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wide ${ROLE_COLORS[userRole]}`}
             >
               {ROLE_LABELS[userRole]}:{' '}
               {canDelete ? 'Xem • Sửa • Xóa' : canEdit ? 'Xem • Sửa' : 'Chỉ xem'}
             </span>
           </div>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Lưu trữ tập trung, niêm phong toàn vẹn SHA-256 và phân loại/kiểm toán AI — bấm trực tiếp vào tên tệp để xem nội dung.
+          <p className="mt-1.5 text-[15px] text-slate-600 dark:text-slate-300">
+            Tự động phân loại thư mục gọn gàng cho cả tài liệu cũ &amp; mới thêm — bấm trực tiếp vào tên tệp để xem nội dung.
           </p>
         </div>
 
         {canEdit && (
-          <Button
-            variant="primary"
-            size="md"
-            onClick={() => {
-              resetUploadModal();
-              setUploadModalOpen(true);
-            }}
-            leftIcon={<Upload className="h-4 w-4" />}
-          >
-            Tải tài liệu lên
-          </Button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button
+              variant="secondary"
+              size="md"
+              loading={organizingAll}
+              onClick={() => void handleOrganizeAll()}
+              leftIcon={<FolderKanban className="h-4 w-4 text-blue-600 dark:text-blue-400" />}
+            >
+              {organizingAll ? 'Đang sắp xếp...' : 'Tự động sắp xếp'}
+            </Button>
+            <Button
+              variant="primary"
+              size="md"
+              onClick={() => {
+                resetUploadModal();
+                setUploadModalOpen(true);
+              }}
+              leftIcon={<Upload className="h-4 w-4" />}
+            >
+              Tải tài liệu lên
+            </Button>
+          </div>
         )}
       </div>
 
@@ -1091,12 +1233,12 @@ export default function DocumentsPage() {
         <div
           role="status"
           className={[
-            'flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm',
+            'flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-medium',
             banner.type === 'success'
-              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300'
               : banner.type === 'warning'
-                ? 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300'
-                : 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300',
+                ? 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300'
+                : 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300',
           ].join(' ')}
         >
           <div className="flex items-center gap-2">
@@ -1106,25 +1248,25 @@ export default function DocumentsPage() {
           <button
             type="button"
             onClick={() => setBanner(null)}
-            className="text-xs font-medium opacity-75 hover:opacity-100 cursor-pointer"
+            className="text-xs font-semibold opacity-80 hover:opacity-100 cursor-pointer"
           >
             Đóng
           </button>
         </div>
       )}
 
-      {/* Vault Summary Strip (Clean Hairline Metrics — no heavy boxes) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-y border-slate-200/80 dark:border-white/[0.07] divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-white/[0.07]">
+      {/* Vault Summary Strip (Soft Warm Matte Card) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 overflow-hidden rounded-2xl border border-[#DFDCD3] dark:border-[#323741] bg-[#FAF9F5] dark:bg-[#23262C] divide-y sm:divide-y-0 sm:divide-x divide-[#E5E2D9] dark:divide-[#323741]">
         <StatCard
-          title="Tổng tệp trong Vault"
+          title="Tổng tệp trong Kho"
           value={vaultStats.total}
           tone="cyan"
           loading={loading}
           icon={<HardDrive className="h-5 w-5" />}
-          subtitle="SHA-256 Protected"
+          subtitle="Bảo vệ SHA-256"
         />
         <StatCard
-          title="Verified"
+          title="Đã xác minh"
           value={vaultStats.verified}
           tone="emerald"
           loading={loading}
@@ -1132,47 +1274,150 @@ export default function DocumentsPage() {
           subtitle="Nguyên vẹn & an toàn"
         />
         <StatCard
-          title="Pending Scan"
+          title="Cần rà soát"
           value={vaultStats.pendingScan}
           tone="amber"
           loading={loading}
           icon={<Sparkles className="h-5 w-5" />}
-          subtitle="Chờ quét / cần rà soát"
+          subtitle="Chờ quét / cảnh báo"
         />
         <StatCard
-          title="Quarantined"
+          title="Đã cách ly"
           value={vaultStats.quarantined}
           tone={vaultStats.quarantined > 0 ? 'rose' : 'default'}
           loading={loading}
           icon={<ShieldAlert className="h-5 w-5" />}
-          subtitle="Đã cách ly kiểm dịch"
+          subtitle="Vùng kiểm dịch"
         />
       </div>
 
+      {/* Smart Folders View (Warm Matte Cards) */}
+      <section aria-label="Thư mục thông minh" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <FolderKanban className="h-5 w-5 text-[#36537E] dark:text-[#8FB3E6]" />
+            <h2 className="text-base font-bold text-[#24231F] dark:text-[#EAE8E3]">
+              Thư mục thông minh
+            </h2>
+            <span className="rounded-full bg-[#E5E2D9] dark:bg-[#2D313A] px-2.5 py-0.5 text-xs font-semibold text-[#44403C] dark:text-[#D4D1C9]">
+              {folderSummary.length} thư mục
+            </span>
+          </div>
+          <span className="text-[13px] text-[#6B665E] dark:text-[#969288]">
+            Tài liệu mới tải lên hoặc đồng bộ từ Google Drive sẽ tự động vào đúng thư mục
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+          {/* All Documents Card */}
+          <button
+            type="button"
+            onClick={() => setSelectedFolder('all')}
+            className={[
+              'flex items-center gap-3 rounded-xl border p-3.5 text-left transition-all cursor-pointer',
+              selectedFolder === 'all'
+                ? 'border-[#36537E] dark:border-[#6E93C7] bg-[#E6EEF6] dark:bg-[#242E3E]'
+                : 'border-[#DFDCD3] dark:border-[#323741] bg-[#FAF9F5] dark:bg-[#23262C] hover:border-[#C8C3B6] dark:hover:border-[#434A57] hover:bg-[#F3F1EC] dark:hover:bg-[#2A2E36]',
+            ].join(' ')}
+          >
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#36537E] dark:bg-[#4A6FA5] text-[#FAF9F5]">
+              <HardDrive className="h-5 w-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold text-[#24231F] dark:text-[#EAE8E3]">
+                Tất cả tài liệu
+              </p>
+              <p className="mt-0.5 text-xs font-medium text-[#6B665E] dark:text-[#969288] tabular-nums">
+                {documents.length} tệp
+              </p>
+            </div>
+          </button>
+
+          {/* Populated Smart Folders */}
+          {folderSummary.map((folder) => {
+            const isActive = selectedFolder === folder.name;
+            const theme = getFolderTheme(folder.name);
+            return (
+              <button
+                key={folder.name}
+                type="button"
+                onClick={() =>
+                  setSelectedFolder(isActive ? 'all' : folder.name)
+                }
+                className={[
+                  'flex items-center gap-3 rounded-xl border p-3.5 text-left transition-all cursor-pointer',
+                  isActive
+                    ? 'border-[#36537E] dark:border-[#6E93C7] bg-[#E6EEF6] dark:bg-[#242E3E]'
+                    : 'border-[#DFDCD3] dark:border-[#323741] bg-[#FAF9F5] dark:bg-[#23262C] hover:border-[#C8C3B6] dark:hover:border-[#434A57] hover:bg-[#F3F1EC] dark:hover:bg-[#2A2E36]',
+                ].join(' ')}
+              >
+                <div
+                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${theme.iconBg} ${theme.iconText}`}
+                >
+                  {isActive ? (
+                    <FolderOpen className="h-5 w-5" />
+                  ) : (
+                    <Folder className="h-5 w-5" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p
+                    title={folder.name}
+                    className="truncate text-sm font-semibold text-[#24231F] dark:text-[#EAE8E3]"
+                  >
+                    {folder.name}
+                  </p>
+                  <p className="mt-0.5 text-xs font-medium text-[#6B665E] dark:text-[#969288] tabular-nums">
+                    {folder.count} tệp
+                  </p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
       {/* Document Vault DataTable */}
       <DataTable
-        data={documents}
+        data={displayedDocuments}
         columns={columns}
         loading={loading}
         searchable
-        searchPlaceholder="Tìm kiếm tên file, tiêu đề hoặc mã SHA-256..."
+        searchPlaceholder="Tìm kiếm tên file, tiêu đề, thư mục hoặc mã SHA-256..."
         searchPredicate={(doc, query) =>
           doc.originalFileName.toLowerCase().includes(query) ||
           doc.title.toLowerCase().includes(query) ||
           doc.department.toLowerCase().includes(query) ||
+          (doc.folderPath ?? '').toLowerCase().includes(query) ||
           doc.fileHash.toLowerCase().includes(query)
         }
         filterLabel="Trạng thái"
         filterOptions={[
-          { label: 'Verified', value: 'verified' },
-          { label: 'Quarantined', value: 'quarantined' },
-          { label: 'Pending Scan', value: 'pending_scan' },
+          { label: 'Đã xác minh', value: 'verified' },
+          { label: 'Đã cách ly', value: 'quarantined' },
+          { label: 'Cần rà soát', value: 'pending_scan' },
         ]}
         filterPredicate={(doc, filterValue) =>
           getVaultStatus(doc) === filterValue
         }
-        emptyTitle="Không tìm thấy tài liệu nào trong Vault"
-        emptyDescription="Tải lên tài liệu mới hoặc điều chỉnh bộ lọc trạng thái."
+        toolbarRight={
+          selectedFolder !== 'all' ? (
+            <button
+              type="button"
+              onClick={() => setSelectedFolder('all')}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 dark:border-blue-500/30 bg-blue-50 dark:bg-blue-500/15 px-3 py-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300 hover:bg-blue-100 cursor-pointer"
+            >
+              <FolderOpen className="h-3.5 w-3.5" />
+              {selectedFolder} ×
+            </button>
+          ) : undefined
+        }
+        emptyTitle={
+          selectedFolder !== 'all'
+            ? `Thư mục "${selectedFolder}" chưa có tài liệu`
+            : 'Không tìm thấy tài liệu nào trong Kho'
+        }
+        emptyDescription="Tải lên tài liệu mới hoặc bấm Tự động sắp xếp để phân loại tài liệu."
         emptyAction={
           <Button
             variant="primary"
@@ -1181,9 +1426,9 @@ export default function DocumentsPage() {
               resetUploadModal();
               setUploadModalOpen(true);
             }}
-            leftIcon={<Upload className="h-3.5 w-3.5" />}
+            leftIcon={<Upload className="h-4 w-4" />}
           >
-            Upload Document
+            Tải tài liệu lên
           </Button>
         }
       />
@@ -1461,49 +1706,64 @@ export default function DocumentsPage() {
               </p>
             )}
 
-            <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 p-4 text-xs sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 p-4 text-[13px] sm:grid-cols-2">
               <div>
-                <p className="text-slate-400">Phòng ban</p>
-                <p className="mt-0.5 font-semibold text-slate-800 dark:text-slate-100">
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Thư mục thông minh</p>
+                <p className="mt-1 inline-flex items-center gap-1.5 font-semibold text-blue-700 dark:text-blue-400">
+                  <FolderOpen className="h-4 w-4 shrink-0" />
+                  {selectedDoc.folderPath?.trim() || 'Tài liệu chung'}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Phòng ban</p>
+                <p className="mt-1 font-semibold text-slate-900 dark:text-slate-100">
                   {selectedDoc.department}
                 </p>
               </div>
               <div>
-                <p className="text-slate-400">Phân loại &amp; Phiên bản</p>
-                <p className="mt-0.5 font-semibold text-slate-800 dark:text-slate-100">
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Phân loại &amp; Phiên bản</p>
+                <p className="mt-1 font-semibold text-slate-900 dark:text-slate-100">
                   {DOCUMENT_CATEGORY_LABELS[selectedDoc.category]} • v
                   {selectedDoc.currentVersion}
                 </p>
               </div>
               <div>
-                <p className="text-slate-400">Định dạng &amp; Dung lượng</p>
-                <p className="mt-0.5 font-mono text-slate-800 dark:text-slate-100">
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Định dạng &amp; Dung lượng</p>
+                <p className="mt-1 font-mono text-slate-900 dark:text-slate-100">
                   {getFileExtension(selectedDoc)} ({formatBytes(selectedDoc.fileSize)})
                 </p>
               </div>
               <div>
-                <p className="text-slate-400">Ngày hết hạn</p>
-                <p className="mt-0.5 font-mono text-slate-800 dark:text-slate-100">
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Ngày hết hạn</p>
+                <p className="mt-1 font-mono text-slate-900 dark:text-slate-100">
                   {formatDateTime(selectedDoc.expiresAt)}
                 </p>
               </div>
+              {selectedDoc.organizedReason && (
+                <div>
+                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Lý do phân loại tự động</p>
+                  <p className="mt-1 text-slate-700 dark:text-slate-300">
+                    {selectedDoc.organizedReason}
+                  </p>
+                </div>
+              )}
               <div className="sm:col-span-2">
-                <p className="text-slate-400">SHA-256 hiện tại</p>
-                <p className="mt-0.5 break-all font-mono text-cyan-600 dark:text-cyan-400">
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">SHA-256 hiện tại</p>
+                <p className="mt-1 break-all font-mono text-blue-700 dark:text-blue-400">
                   {selectedDoc.fileHash}
                 </p>
               </div>
               {selectedDoc.backupHash && (
                 <div className="sm:col-span-2">
-                  <p className="text-slate-400">SHA-256 bản sao lưu gốc</p>
-                  <p className="mt-0.5 break-all font-mono text-emerald-600 dark:text-emerald-400">
+                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">SHA-256 bản sao lưu gốc</p>
+                  <p className="mt-1 break-all font-mono text-emerald-700 dark:text-emerald-400">
                     {selectedDoc.backupHash}
                   </p>
                 </div>
               )}
               <div className="sm:col-span-2">
-                <p className="text-slate-400">Đường dẫn lưu trữ</p>
-                <p className="mt-0.5 break-all font-mono text-slate-600 dark:text-slate-300">
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Đường dẫn lưu trữ</p>
+                <p className="mt-1 break-all font-mono text-slate-700 dark:text-slate-300">
                   {selectedDoc.filePath}
                 </p>
               </div>

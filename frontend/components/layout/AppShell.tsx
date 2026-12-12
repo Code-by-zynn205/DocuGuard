@@ -124,12 +124,12 @@ export function AppShell({ children }: AppShellProps) {
   if (!isAuthorizedForCurrentPath) {
     return (
       <ToastProvider>
-        <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#06080f] text-slate-300">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 to-indigo-600 text-white shadow-lg shadow-cyan-500/25">
-            <Shield className="h-5 w-5" />
+        <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#F2F0EB] dark:bg-[#1C1E22] text-[#3F3C36] dark:text-[#D4D1C9]">
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#36537E] dark:bg-[#4A6FA5] text-[#FAF9F5]">
+            <Shield className="h-6 w-6" />
           </div>
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-400">
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-cyan-400" />
+          <div className="flex items-center gap-2.5 text-sm font-medium text-[#57534E] dark:text-[#A8A49B]">
+            <Loader2 className="h-4 w-4 animate-spin text-[#36537E] dark:text-[#8FB3E6]" />
             <span>Đang xác thực quyền truy cập...</span>
           </div>
         </div>
@@ -139,13 +139,13 @@ export function AppShell({ children }: AppShellProps) {
 
   return (
     <ToastProvider>
-      <div className="flex min-h-screen bg-white dark:bg-[#09090b] text-slate-950 dark:text-zinc-100">
+      <div className="flex min-h-screen bg-[#F2F0EB] dark:bg-[#1C1E22] text-[#24231F] dark:text-[#E6E4DF]">
         <Sidebar
           mobileOpen={mobileSidebarOpen}
           onClose={() => setMobileSidebarOpen(false)}
         />
 
-        <div className="flex min-w-0 flex-1 flex-col lg:pl-60">
+        <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
           <Header onMenuClick={() => setMobileSidebarOpen(true)} />
           <main className="flex-1">{children}</main>
         </div>

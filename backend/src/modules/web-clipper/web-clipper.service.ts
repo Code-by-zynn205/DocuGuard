@@ -22,6 +22,7 @@ import { AuditAction, AuditEntityType } from '../../database/schemas/audit-log.s
 import { AuditService } from '../audit/audit.service.js';
 import { GoogleWorkspaceService } from '../google/google-workspace.service.js';
 import { N8nClient } from '../../integrations/n8n/n8n.client.js';
+import { classifyDocumentByRules } from '../documents/document-organizer.util.js';
 
 export interface ClipRequestDto {
   selectedText: string;
@@ -358,6 +359,15 @@ export class WebClipperService {
         .catch(() => null);
     }
 
+    const folderInfo = classifyDocumentByRules({
+      title: aiResult.title,
+      originalFileName: fileName,
+      description: aiResult.summary,
+      mimeType: 'text/markdown',
+      category: aiResult.category,
+      contentSnippet: dto.selectedText,
+    });
+
     const doc = await this.documentModel.create({
       title: aiResult.title,
       description: aiResult.summary,
@@ -370,6 +380,9 @@ export class WebClipperService {
       fileSize: buffer.length,
       category: aiResult.category,
       department: aiResult.department,
+      folderPath: folderInfo.folderPath,
+      autoOrganizedAt: clippedAt,
+      organizedReason: folderInfo.reason,
       issueDate: clippedAt,
       expiresAt: aiResult.expiresAt ? new Date(aiResult.expiresAt) : undefined,
       status: DocumentStatus.ACTIVE,

@@ -14,6 +14,7 @@ describe('DocumentsService - Unit Tests', () => {
     const mockN8nClient: any = {
       triggerHealthScan: vi.fn().mockResolvedValue(undefined),
       triggerIncidentWorkflow: vi.fn().mockResolvedValue(undefined),
+      triggerAutoOrganize: vi.fn().mockResolvedValue(undefined),
     };
 
     service = new DocumentsService(

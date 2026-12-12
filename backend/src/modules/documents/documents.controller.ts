@@ -55,6 +55,21 @@ export class DocumentsController {
     return this.pdfIntelligenceService.auditInvoicePdf(file, dto);
   }
 
+  @Post('organize-all')
+  @Roles('admin', 'reviewer')
+  async organizeAll(@Body('triggerSource') triggerSource?: string) {
+    return this.documentsService.organizeAllDocuments(triggerSource || 'manual');
+  }
+
+  @Post(':id/organize')
+  @Roles('admin', 'reviewer')
+  async organizeOne(
+    @Param('id') id: string,
+    @Body('triggerSource') triggerSource?: string,
+  ) {
+    return this.documentsService.organizeDocument(id, triggerSource || 'manual');
+  }
+
   @Post()
   @Roles('admin', 'reviewer')
   @UseInterceptors(FileInterceptor('file'))

@@ -18,19 +18,19 @@ export interface ButtonProps
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'bg-gradient-to-r from-cyan-500 to-indigo-600 text-white hover:from-cyan-400 hover:to-indigo-500 active:from-cyan-600 active:to-indigo-700 border border-cyan-400/30 shadow-md shadow-cyan-500/20 hover:shadow-lg hover:shadow-cyan-500/30 focus-visible:ring-cyan-500',
+    'bg-[#36537E] dark:bg-[#4A6FA5] text-[#FAF9F5] hover:bg-[#2A4266] dark:hover:bg-[#5A7FB5] active:bg-[#213554] border border-[#36537E] dark:border-[#4A6FA5] shadow-2xs focus-visible:ring-[#36537E]',
   secondary:
-    'bg-white dark:bg-slate-900/90 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700/80 shadow-xs focus-visible:ring-slate-400',
+    'bg-[#FAF9F5] dark:bg-[#2A2E36] text-[#24231F] dark:text-[#E6E4DF] hover:bg-[#EFECE5] dark:hover:bg-[#343943] border border-[#D4D0C5] dark:border-[#3D434F] focus-visible:ring-[#36537E]',
   danger:
-    'bg-gradient-to-r from-rose-600 to-red-600 text-white hover:from-rose-500 hover:to-red-500 active:from-rose-700 active:to-red-700 border border-rose-400/30 shadow-md shadow-rose-500/20 focus-visible:ring-rose-500',
+    'bg-[#A63A48] dark:bg-[#9E3D4A] text-[#FAF9F5] hover:bg-[#8E2F3B] dark:hover:bg-[#B24957] border border-[#A63A48] focus-visible:ring-[#A63A48]',
   ghost:
-    'bg-transparent text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-white border border-transparent focus-visible:ring-slate-400',
+    'bg-transparent text-[#44403C] dark:text-[#D6D3CB] hover:bg-[#EAE7E0] dark:hover:bg-[#2A2E36] hover:text-[#24231F] dark:hover:text-[#F4F3EF] border border-transparent focus-visible:ring-[#78716C]',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: 'h-8 px-3 text-xs gap-1.5 rounded-lg',
-  md: 'h-9 px-4 text-sm gap-2 rounded-lg',
-  lg: 'h-11 px-5 text-sm gap-2 rounded-xl',
+  sm: 'h-9 px-3.5 text-[13px] gap-1.5 rounded-lg',
+  md: 'h-10 px-4 text-sm gap-2 rounded-lg',
+  lg: 'h-11 px-5 text-[15px] gap-2 rounded-xl',
 };
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(

@@ -14,6 +14,7 @@ const workflows = [
   { file: 'invoice-ai-audit.json', expectedWebhook: 'invoice-audit' },
   { file: 'contract-expiry-sentinel.json', expectedWebhook: 'contract-expiry-sentinel' },
   { file: 'error-dead-letter-guard.json', expectedWebhook: 'error-dead-letter-guard' },
+  { file: 'document-auto-organize.json', expectedWebhook: 'document-auto-organize' },
 ];
 
 console.log('[INFO] Kiểm tra tính hợp lệ và toàn vẹn của các workflow n8n...\n');
