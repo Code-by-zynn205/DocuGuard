@@ -33,16 +33,18 @@ export interface HeaderProps {
   onMenuClick?: () => void;
 }
 
-const THEME_STORAGE_KEY = 'docuguard_theme';
+const THEME_STORAGE_KEY = 'docuguard_theme_v2';
 
 const SEGMENT_LABELS: Record<string, string> = {
-  dashboard: 'Dashboard',
+  dashboard: 'Tổng quan',
   documents: 'Kho tài liệu',
-  'health-scanner': 'Health Scanner',
-  incidents: 'Sự cố',
-  recovery: 'Khôi phục',
-  'audit-logs': 'Audit Logs',
-  automation: 'Tự động hóa',
+  'ai-chat': 'Trợ lý AI',
+  'health-scanner': 'Kiểm tra an toàn',
+  incidents: 'Cảnh báo & Sự cố',
+  recovery: 'Khôi phục dữ liệu',
+  'drive-clipper': 'Google Drive & Lưu web',
+  'audit-logs': 'Nhật ký hoạt động',
+  automation: 'Quy tắc tự động',
   settings: 'Cài đặt',
 };
 
@@ -74,15 +76,9 @@ export function Header({ onMenuClick }: HeaderProps) {
       setCurrentUser(getAuthUser());
 
       const savedTheme = window.localStorage.getItem(THEME_STORAGE_KEY);
-      const prefersDark = window.matchMedia(
-        '(prefers-color-scheme: dark)',
-      ).matches;
+      // Mặc định Light-First sáng sủa, dễ đọc (chỉ chuyển Dark khi người dùng chủ động bật)
       const resolvedTheme: 'light' | 'dark' =
-        savedTheme === 'dark' || savedTheme === 'light'
-          ? savedTheme
-          : prefersDark
-            ? 'dark'
-            : 'light';
+        savedTheme === 'dark' ? 'dark' : 'light';
 
       setTheme(resolvedTheme);
       document.documentElement.classList.toggle(
@@ -197,7 +193,7 @@ export function Header({ onMenuClick }: HeaderProps) {
 
   return (
     <>
-      <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-slate-200/75 dark:border-white/[0.06] bg-white/85 dark:bg-[#09090b]/85 px-4 sm:px-6 backdrop-blur-xl transition-colors">
+      <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-[#DCD8CE] dark:border-[#2C3039] bg-[#F7F6F2]/95 dark:bg-[#1C1E22]/95 px-5 sm:px-7 backdrop-blur-md transition-colors">
         {/* Left: Mobile Menu Button + Breadcrumb */}
         <div className="flex min-w-0 items-center gap-3">
           {onMenuClick && (
@@ -205,19 +201,19 @@ export function Header({ onMenuClick }: HeaderProps) {
               type="button"
               onClick={onMenuClick}
               aria-label="Mở menu điều hướng"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 lg:hidden cursor-pointer"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#D4D0C5] dark:border-[#343943] text-[#3F3C36] dark:text-[#D4D1C9] hover:bg-[#EAE7E0] dark:hover:bg-[#262A31] lg:hidden cursor-pointer"
             >
-              <Menu className="h-4 w-4" />
+              <Menu className="h-5 w-5" />
             </button>
           )}
 
           <nav
             aria-label="Breadcrumb"
-            className="flex min-w-0 items-center gap-1.5 text-sm"
+            className="flex min-w-0 items-center gap-1.5 text-[15px]"
           >
             <Link
               href={ROUTES.DASHBOARD}
-              className="hidden sm:inline font-medium text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
+              className="hidden sm:inline font-medium text-[#6B665E] hover:text-[#24231F] dark:text-[#969288] dark:hover:text-[#EAE8E3] transition-colors"
             >
               DocuGuard
             </Link>
@@ -227,17 +223,17 @@ export function Header({ onMenuClick }: HeaderProps) {
               return (
                 <React.Fragment key={crumb.href}>
                   <ChevronRight
-                    className="hidden sm:inline h-3.5 w-3.5 shrink-0 text-slate-400"
+                    className="hidden sm:inline h-4 w-4 shrink-0 text-[#9B968D]"
                     aria-hidden="true"
                   />
                   {isLast ? (
-                    <span className="truncate font-semibold text-slate-900 dark:text-white">
+                    <span className="truncate font-semibold text-[#24231F] dark:text-[#EAE8E3]">
                       {crumb.label}
                     </span>
                   ) : (
                     <Link
                       href={crumb.href}
-                      className="truncate font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-colors"
+                      className="truncate font-medium text-[#57534E] hover:text-[#24231F] dark:text-[#A8A49B] dark:hover:text-[#EAE8E3] transition-colors"
                     >
                       {crumb.label}
                     </Link>
@@ -249,19 +245,19 @@ export function Header({ onMenuClick }: HeaderProps) {
         </div>
 
         {/* Right: Command Palette Trigger + Live Pulse + Theme Toggle + Notifications + Avatar */}
-        <div className="flex items-center gap-2 sm:gap-2.5">
+        <div className="flex items-center gap-2.5 sm:gap-3">
           {/* Command Palette Trigger */}
           <button
             type="button"
             onClick={() => setCommandOpen(true)}
-            aria-label="Mở Command Palette (Ctrl+K)"
-            className="hidden md:flex h-8 w-56 lg:w-64 items-center justify-between rounded-lg bg-slate-100/80 dark:bg-white/[0.04] px-2.5 text-xs text-slate-500 dark:text-zinc-400 hover:bg-slate-200/70 dark:hover:bg-white/[0.07] transition-colors cursor-pointer"
+            aria-label="Mở Tìm kiếm nhanh (Ctrl+K)"
+            className="hidden md:flex h-9 w-60 lg:w-72 items-center justify-between rounded-lg border border-[#D4D0C5] dark:border-[#343943] bg-[#EFECE5] dark:bg-[#23262C] px-3 text-sm text-[#57534E] dark:text-[#A8A49B] hover:border-[#C2BDB1] hover:bg-[#E8E4DC] dark:hover:bg-[#2A2E36] transition-colors cursor-pointer"
           >
             <span className="flex items-center gap-2 truncate">
-              <Search className="h-3.5 w-3.5 shrink-0 text-slate-400 dark:text-zinc-500" />
-              <span className="truncate">Tìm nhanh...</span>
+              <Search className="h-4 w-4 shrink-0 text-[#78716C] dark:text-[#8E8A82]" />
+              <span className="truncate">Tìm nhanh tài liệu...</span>
             </span>
-            <kbd className="font-mono text-[10px] font-medium text-slate-400 dark:text-zinc-500">
+            <kbd className="rounded border border-[#D4D0C5] dark:border-[#3A404B] bg-[#FAF9F5] dark:bg-[#1C1E22] px-1.5 py-0.5 font-mono text-[11px] font-medium text-[#6B665E] dark:text-[#969288]">
               ⌘K
             </kbd>
           </button>
@@ -270,20 +266,17 @@ export function Header({ onMenuClick }: HeaderProps) {
             type="button"
             onClick={() => setCommandOpen(true)}
             aria-label="Tìm kiếm nhanh"
-            className="flex md:hidden h-8 w-8 items-center justify-center rounded-lg text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-white/[0.06] cursor-pointer"
+            className="flex md:hidden h-9 w-9 items-center justify-center rounded-lg text-[#57534E] dark:text-[#C5C2B9] hover:bg-[#EAE7E0] dark:hover:bg-[#262A31] cursor-pointer"
           >
             <Search className="h-4 w-4" />
           </button>
 
-          {/* Real-time Live Pulse Indicator (minimal inline, no heavy pill box) */}
+          {/* Real-time Live Pulse Indicator */}
           <div
             title={`Trạng thái hệ thống | Máy chủ: ${healthData?.checks?.server ?? 'đang kiểm tra'} | Dữ liệu: ${healthData?.checks?.database ?? 'đang kiểm tra'} | Tác vụ nền: ${healthData?.checks?.n8n ?? 'đang kiểm tra'}`}
-            className="hidden xl:inline-flex items-center gap-1.5 px-2 text-[11px] font-medium text-slate-500 dark:text-zinc-400"
+            className="hidden xl:inline-flex items-center gap-2 rounded-full bg-[#E6F2EC] dark:bg-[#1E332A] border border-[#C2DFD0] dark:border-[#2E4D40] px-3 py-1 text-xs font-medium text-[#21634A] dark:text-[#86CFAF]"
           >
             <span className="relative flex h-2 w-2">
-              <span
-                className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 ${systemDotClass}`}
-              />
               <span
                 className={`relative inline-flex h-2 w-2 rounded-full ${systemDotClass}`}
               />
@@ -297,20 +290,20 @@ export function Header({ onMenuClick }: HeaderProps) {
             onClick={toggleTheme}
             aria-label={
               theme === 'dark'
-                ? 'Chuyển sang giao diện Sáng'
-                : 'Chuyển sang giao diện Tối'
+                ? 'Chuyển sang giao diện Sáng dịu'
+                : 'Chuyển sang giao diện Tối dịu'
             }
             title={
               theme === 'dark'
-                ? 'Chuyển sang Light Mode'
-                : 'Chuyển sang Dark Mode'
+                ? 'Chuyển sang giao diện Sáng dịu'
+                : 'Chuyển sang giao diện Tối dịu'
             }
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-white/[0.06] hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+            className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#D4D0C5] dark:border-[#343943] bg-[#FAF9F5] dark:bg-[#23262C] text-[#57534E] dark:text-[#C5C2B9] hover:bg-[#EAE7E0] dark:hover:bg-[#2C3038] hover:text-[#24231F] dark:hover:text-[#EAE8E3] transition-colors cursor-pointer"
           >
             {theme === 'dark' ? (
-              <Sun className="h-4 w-4 text-amber-400" />
+              <Sun className="h-[18px] w-[18px] text-[#E2B474]" />
             ) : (
-              <Moon className="h-4 w-4 text-slate-700" />
+              <Moon className="h-[18px] w-[18px] text-[#44403C]" />
             )}
           </button>
 
@@ -324,56 +317,56 @@ export function Header({ onMenuClick }: HeaderProps) {
               }}
               aria-label="Thông báo bảo mật"
               aria-expanded={notificationsOpen}
-              className="relative flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-white/[0.06] hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+              className="relative flex h-9 w-9 items-center justify-center rounded-lg border border-[#D4D0C5] dark:border-[#343943] bg-[#FAF9F5] dark:bg-[#23262C] text-[#57534E] dark:text-[#C5C2B9] hover:bg-[#EAE7E0] dark:hover:bg-[#2C3038] hover:text-[#24231F] dark:hover:text-[#EAE8E3] transition-colors cursor-pointer"
             >
-              <Bell className="h-4 w-4" />
+              <Bell className="h-[18px] w-[18px]" />
               {openIncidents.length > 0 && (
-                <span className="absolute right-0.5 top-0.5 flex h-3.5 min-w-[14px] items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white">
+                <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#A63A48] px-1 text-[10px] font-bold text-[#FAF9F5]">
                   {openIncidents.length}
                 </span>
               )}
             </button>
 
             {notificationsOpen && (
-              <div className="absolute right-0 top-11 z-40 w-80 overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl">
-                <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 px-4 py-3">
+              <div className="absolute right-0 top-12 z-40 w-88 overflow-hidden rounded-xl border border-[#D4D0C5] dark:border-[#343943] bg-[#FAF9F5] dark:bg-[#23262C] shadow-lg">
+                <div className="flex items-center justify-between border-b border-[#E5E2D9] dark:border-[#2F343D] px-4 py-3">
                   <div className="flex items-center gap-2">
-                    <ShieldAlert className="h-4 w-4 text-rose-500" />
-                    <span className="text-xs font-semibold text-slate-900 dark:text-white">
+                    <ShieldAlert className="h-4 w-4 text-[#A63A48] dark:text-[#E2939D]" />
+                    <span className="text-sm font-semibold text-[#24231F] dark:text-[#EAE8E3]">
                       Cảnh báo bảo mật ({openIncidents.length})
                     </span>
                   </div>
                   <Link
                     href={ROUTES.INCIDENTS}
                     onClick={() => setNotificationsOpen(false)}
-                    className="text-[11px] font-medium text-cyan-600 dark:text-cyan-400 hover:underline"
+                    className="text-xs font-semibold text-[#36537E] dark:text-[#8FB3E6] hover:underline"
                   >
                     Xem tất cả
                   </Link>
                 </div>
 
-                <div className="max-h-72 divide-y divide-slate-100 dark:divide-slate-800 overflow-y-auto">
+                <div className="max-h-72 divide-y divide-[#EAE7E0] dark:divide-[#2F343D] overflow-y-auto">
                   {openIncidents.length > 0 ? (
                     openIncidents.slice(0, 5).map((inc) => (
                       <Link
                         key={inc._id}
                         href={ROUTES.INCIDENTS}
                         onClick={() => setNotificationsOpen(false)}
-                        className="block px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
+                        className="block px-4 py-3 hover:bg-[#F2F0EB] dark:hover:bg-[#2A2E36] transition-colors"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-[11px] font-semibold text-cyan-600 dark:text-cyan-400">
+                          <span className="font-mono text-xs font-semibold text-[#36537E] dark:text-[#8FB3E6]">
                             {inc.incidentCode}
                           </span>
                           <Badge severity={inc.severity} />
                         </div>
-                        <p className="mt-1 line-clamp-2 text-xs font-medium text-slate-800 dark:text-slate-200">
+                        <p className="mt-1.5 line-clamp-2 text-[13px] font-medium text-[#24231F] dark:text-[#E6E4DF]">
                           {inc.title}
                         </p>
                       </Link>
                     ))
                   ) : (
-                    <p className="px-4 py-6 text-center text-xs text-slate-500">
+                    <p className="px-4 py-6 text-center text-sm text-[#6B665E]">
                       Không có cảnh báo nào đang mở.
                     </p>
                   )}
@@ -392,35 +385,35 @@ export function Header({ onMenuClick }: HeaderProps) {
               }}
               aria-label="Tài khoản quản trị"
               aria-expanded={profileOpen}
-              className="flex items-center gap-2 rounded-lg py-1 pl-1 pr-2 hover:bg-slate-100 dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+              className="flex items-center gap-2.5 rounded-lg py-1 pl-1.5 pr-2.5 hover:bg-[#EAE7E0] dark:hover:bg-[#262A31] transition-colors cursor-pointer"
             >
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-500 to-indigo-600 text-xs font-bold text-white shadow-xs">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#36537E] dark:bg-[#4A6FA5] text-xs font-bold text-[#FAF9F5]">
                 {getUserInitials(currentUser?.fullName)}
               </div>
               <div className="hidden text-left sm:block leading-tight">
                 <div className="flex items-center gap-1.5">
-                  <p className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                  <p className="text-[13px] font-semibold text-[#24231F] dark:text-[#EAE8E3]">
                     {currentUser?.fullName ?? 'Đang tải...'}
                   </p>
                   {currentUser && (
                     <span
-                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${ROLE_COLORS[currentUser.role]}`}
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${ROLE_COLORS[currentUser.role]}`}
                     >
                       {ROLE_LABELS[currentUser.role]}
                     </span>
                   )}
                 </div>
-                <p className="text-[10px] text-slate-500 dark:text-slate-400">
-                  {currentUser?.title ?? 'SOC Session'}
+                <p className="text-xs text-[#6B665E] dark:text-[#969288]">
+                  {currentUser?.title ?? 'Quản trị hệ thống'}
                 </p>
               </div>
             </button>
 
             {profileOpen && (
-              <div className="absolute right-0 top-11 z-40 w-64 overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl">
-                <div className="border-b border-slate-100 dark:border-slate-800 px-4 py-3 space-y-1">
+              <div className="absolute right-0 top-12 z-40 w-68 overflow-hidden rounded-xl border border-[#D4D0C5] dark:border-[#343943] bg-[#FAF9F5] dark:bg-[#23262C] shadow-lg">
+                <div className="border-b border-[#E5E2D9] dark:border-[#2F343D] px-4 py-3.5 space-y-1">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                    <p className="text-sm font-semibold text-[#24231F] dark:text-[#EAE8E3] truncate">
                       {currentUser?.fullName ?? 'Chưa đăng nhập'}
                     </p>
                     {currentUser && (
@@ -431,23 +424,23 @@ export function Header({ onMenuClick }: HeaderProps) {
                       </span>
                     )}
                   </div>
-                  <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
+                  <p className="text-xs font-mono text-[#6B665E] dark:text-[#969288] truncate">
                     {currentUser?.email ?? 'guest@docuguard.io'}
                   </p>
-                  <p className="flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400">
-                    <UserCheck className="h-3 w-3" />
+                  <p className="flex items-center gap-1.5 text-xs text-[#21634A] dark:text-[#86CFAF]">
+                    <UserCheck className="h-3.5 w-3.5" />
                     {currentUser?.department ?? 'Phiên làm việc đã xác thực'}
                   </p>
                 </div>
 
-                <div className="p-1.5 space-y-1">
+                <div className="p-2 space-y-1">
                   {currentUser?.role === 'admin' && (
                     <Link
                       href={ROUTES.SETTINGS}
                       onClick={() => setProfileOpen(false)}
-                      className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                      className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-[#3F3C36] dark:text-[#D4D1C9] hover:bg-[#EFECE5] dark:hover:bg-[#2A2E36]"
                     >
-                      <Settings className="h-3.5 w-3.5 text-slate-400" />
+                      <Settings className="h-4 w-4 text-[#6B665E]" />
                       Cấu hình &amp; Phân quyền
                     </Link>
                   )}
@@ -464,9 +457,9 @@ export function Header({ onMenuClick }: HeaderProps) {
                       router.replace(ROUTES.LOGIN);
                       router.refresh();
                     }}
-                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-[#9E3542] dark:text-[#E2939D] hover:bg-[#F7E7E9] dark:hover:bg-[#362125] cursor-pointer"
                   >
-                    <LogOut className="h-3.5 w-3.5" />
+                    <LogOut className="h-4 w-4" />
                     Đăng xuất
                   </button>
                 </div>

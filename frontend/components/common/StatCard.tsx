@@ -25,35 +25,34 @@ const TONE_STYLES: Record<
   { dot: string; icon: string; value: string }
 > = {
   default: {
-    dot: 'bg-slate-400',
-    icon: 'text-slate-400 dark:text-zinc-500',
-    value: 'text-slate-950 dark:text-zinc-50',
+    dot: 'bg-[#8A857C]',
+    icon: 'text-[#78716C] dark:text-[#A8A49B]',
+    value: 'text-[#24231F] dark:text-[#E6E4DF]',
   },
   cyan: {
-    dot: 'bg-cyan-500',
-    icon: 'text-cyan-600 dark:text-cyan-400',
-    value: 'text-slate-950 dark:text-zinc-50',
+    dot: 'bg-[#36537E] dark:bg-[#7BA0D4]',
+    icon: 'text-[#36537E] dark:text-[#8FB3E6]',
+    value: 'text-[#24231F] dark:text-[#E6E4DF]',
   },
   emerald: {
-    dot: 'bg-emerald-500',
-    icon: 'text-emerald-600 dark:text-emerald-400',
-    value: 'text-emerald-600 dark:text-emerald-400',
+    dot: 'bg-[#2E7D5E] dark:bg-[#6BC4A0]',
+    icon: 'text-[#246B50] dark:text-[#6BC4A0]',
+    value: 'text-[#21634A] dark:text-[#86CFAF]',
   },
   amber: {
-    dot: 'bg-amber-500',
-    icon: 'text-amber-600 dark:text-amber-400',
-    value: 'text-amber-600 dark:text-amber-400',
+    dot: 'bg-[#B87323] dark:bg-[#D9A762]',
+    icon: 'text-[#9A5B13] dark:text-[#E2B474]',
+    value: 'text-[#8F5312] dark:text-[#E2B474]',
   },
   rose: {
-    dot: 'bg-rose-500',
-    icon: 'text-rose-600 dark:text-rose-400',
-    value: 'text-rose-600 dark:text-rose-400',
+    dot: 'bg-[#B84A58] dark:bg-[#D8828D]',
+    icon: 'text-[#A63A48] dark:text-[#E2939D]',
+    value: 'text-[#9E3542] dark:text-[#E2939D]',
   },
 };
 
 /**
- * Editorial Metric Block (Vercel / Stripe / Linear style)
- * Không bọc hộp nặng nề — dùng đường kẻ mảnh và khoảng thở typography rõ ràng.
+ * Soft Matte StatCard — dịu mắt, padding đều, số liệu lớn rõ ràng.
  */
 export function StatCard({
   title,
@@ -70,7 +69,7 @@ export function StatCard({
   return (
     <div
       className={[
-        'group flex flex-col justify-between py-4 px-1 sm:px-5 first:sm:pl-1 last:sm:pr-1 transition-colors',
+        'group flex flex-col justify-between p-5 transition-colors',
         className,
       ]
         .filter(Boolean)
@@ -80,35 +79,35 @@ export function StatCard({
         <div className="flex items-center gap-2 min-w-0">
           <span
             aria-hidden="true"
-            className={`h-1.5 w-1.5 shrink-0 rounded-full ${styles.dot}`}
+            className={`h-2 w-2 shrink-0 rounded-full ${styles.dot}`}
           />
-          <p className="text-xs font-medium text-slate-500 dark:text-zinc-400 truncate">
+          <p className="text-sm font-medium text-[#57534E] dark:text-[#A8A49B] truncate">
             {title}
           </p>
         </div>
         {icon && (
-          <span className={`shrink-0 opacity-75 ${styles.icon}`}>{icon}</span>
+          <span className={`shrink-0 opacity-85 ${styles.icon}`}>{icon}</span>
         )}
       </div>
 
       {loading ? (
-        <div className="mt-2.5 h-8 w-24 animate-pulse rounded bg-slate-200 dark:bg-zinc-800" />
+        <div className="mt-3 h-9 w-24 animate-pulse rounded bg-[#E6E3DA] dark:bg-[#323741]" />
       ) : (
-        <div className="mt-2 flex items-baseline gap-2.5">
+        <div className="mt-2.5 flex flex-wrap items-baseline gap-2.5">
           <span
-            className={`text-2xl sm:text-[28px] font-semibold tracking-tight tabular-nums leading-none ${styles.value}`}
+            className={`text-3xl font-bold tracking-tight tabular-nums leading-none ${styles.value}`}
           >
             {value}
           </span>
           {trend && (
             <span
               className={[
-                'inline-flex items-center gap-0.5 text-xs font-medium',
+                'inline-flex items-center gap-0.5 text-[13px] font-medium',
                 trend.direction === 'up'
-                  ? 'text-emerald-600 dark:text-emerald-400'
+                  ? 'text-[#21634A] dark:text-[#86CFAF]'
                   : trend.direction === 'down'
-                    ? 'text-rose-600 dark:text-rose-400'
-                    : 'text-slate-500 dark:text-zinc-400',
+                    ? 'text-[#9E3542] dark:text-[#E2939D]'
+                    : 'text-[#57534E] dark:text-[#A8A49B]',
               ].join(' ')}
             >
               {trend.direction === 'up' && (
@@ -127,7 +126,7 @@ export function StatCard({
       )}
 
       {(subtitle || trend?.label) && (
-        <p className="mt-2 text-[11px] text-slate-400 dark:text-zinc-500 truncate">
+        <p className="mt-2.5 text-[13px] text-[#6B665E] dark:text-[#969288] truncate">
           {subtitle ?? trend?.label}
         </p>
       )}

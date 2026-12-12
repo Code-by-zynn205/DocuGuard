@@ -147,6 +147,9 @@ export interface Document {
   fileHash: string; // SHA-256 fingerprint
   category: DocumentCategory;
   department: string;
+  folderPath?: string;
+  autoOrganizedAt?: string;
+  organizedReason?: string;
   issueDate?: string;
   expiresAt?: string;
   status: DocumentStatus;

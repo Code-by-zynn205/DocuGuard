@@ -157,6 +157,21 @@ const DEFAULT_WORKFLOWS: AutomationWorkflowRecord[] = [
     successCount: 0,
     failureCount: 0,
   },
+  {
+    _id: 'wf-document-auto-organize',
+    name: 'DocuGuard — Tự Động Phân Loại & Sắp Xếp Thư Mục Tài Liệu',
+    workflowKey: 'document-auto-organize',
+    workflowType: WorkflowType.WORKFLOW_MONITOR,
+    description:
+      'Tự động phân loại và sắp xếp cả tài liệu cũ lẫn tài liệu mới tải lên / đồng bộ vào các thư mục thông minh.',
+    isActive: true,
+    webhookPath: '/webhook/document-auto-organize',
+    scheduleCron: '0 */6 * * *',
+    n8nWorkflowId: 'documentAutoOrganize',
+    lastStatus: 'idle',
+    successCount: 0,
+    failureCount: 0,
+  },
 ];
 
 @Injectable()
@@ -626,6 +641,19 @@ export class AutomationService implements OnModuleInit {
         this.assertWebhookDelivered(delivered, wf.webhookPath);
         details = {
           deadLetterCheck: true,
+          webhookDelivered: true,
+        };
+      } else if (wf.workflowKey === 'document-auto-organize') {
+        const delivered = await this.n8nClient.triggerAutoOrganize({
+          mode: targetDocumentId ? 'single' : 'all',
+          documentId: targetDocumentId,
+          triggerSource,
+          workflowId: id,
+        });
+        this.assertWebhookDelivered(delivered, wf.webhookPath);
+        details = {
+          mode: targetDocumentId ? 'single' : 'all',
+          documentId: targetDocumentId ?? null,
           webhookDelivered: true,
         };
       } else {

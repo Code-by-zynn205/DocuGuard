@@ -146,15 +146,22 @@ export function DataTable<T>({
   };
 
   return (
-    <div className={['w-full', className].filter(Boolean).join(' ')}>
-      {/* Frameless Minimal Toolbar */}
+    <div
+      className={[
+        'w-full overflow-hidden rounded-xl border border-[#DFDCD3] dark:border-[#323741] bg-[#FAF9F5] dark:bg-[#23262C]',
+        className,
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    >
+      {/* Warm Matte Toolbar */}
       {(searchable || (filterOptions && filterOptions.length > 0) || toolbarRight) && (
-        <div className="flex flex-col gap-3 pb-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 border-b border-[#E5E2D9] dark:border-[#323741] bg-[#FAF9F5] dark:bg-[#23262C] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-1 flex-wrap items-center gap-3">
             {searchable && (
-              <div className="relative min-w-[220px] flex-1 max-w-xs">
+              <div className="relative min-w-[240px] flex-1 max-w-sm">
                 <Search
-                  className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400 dark:text-zinc-500"
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#78716C] dark:text-[#8E8A82]"
                   aria-hidden="true"
                 />
                 <input
@@ -163,36 +170,36 @@ export function DataTable<T>({
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={searchPlaceholder}
                   aria-label={searchPlaceholder}
-                  className="h-8 w-full rounded-lg border border-slate-200/90 dark:border-white/[0.08] bg-slate-50/70 dark:bg-white/[0.03] pl-8 pr-7 text-xs text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:border-cyan-500/70 focus:bg-white dark:focus:bg-white/[0.05] focus:outline-none transition-colors"
+                  className="h-10 w-full rounded-lg border border-[#D4D0C5] dark:border-[#3A404B] bg-[#F2F0EB] dark:bg-[#1C1E22] pl-10 pr-8 text-sm text-[#24231F] dark:text-[#E6E4DF] placeholder:text-[#78716C] dark:placeholder:text-[#8E8A82] focus:border-[#36537E] dark:focus:border-[#688CC0] focus:bg-[#FAF9F5] dark:focus:bg-[#23262C] focus:outline-none transition-all"
                 />
                 {searchQuery && (
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
                     aria-label="Xóa từ khóa tìm kiếm"
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 cursor-pointer"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#78716C] hover:text-[#24231F] dark:hover:text-[#EAE8E3] cursor-pointer"
                   >
-                    <X className="h-3.5 w-3.5" />
+                    <X className="h-4 w-4" />
                   </button>
                 )}
               </div>
             )}
 
-            {/* Clean Segmented Filter Pills (Linear / Vercel style) */}
+            {/* Clean Segmented Filter Pills */}
             {filterOptions && filterOptions.length > 0 && (
               <div
                 role="group"
                 aria-label={`Lọc theo ${filterLabel}`}
-                className="inline-flex flex-wrap items-center gap-1 rounded-lg bg-slate-100/80 dark:bg-white/[0.04] p-0.5"
+                className="inline-flex flex-wrap items-center gap-1 rounded-lg bg-[#EAE7E0] dark:bg-[#1A1C20] p-1"
               >
                 <button
                   type="button"
                   onClick={() => setSelectedFilter('all')}
                   className={[
-                    'rounded-md px-2.5 py-1 text-xs font-medium transition-all cursor-pointer',
+                    'rounded-md px-3 py-1.5 text-[13px] font-medium transition-all cursor-pointer',
                     selectedFilter === 'all'
-                      ? 'bg-white dark:bg-zinc-800 text-slate-950 dark:text-white shadow-2xs'
-                      : 'text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200',
+                      ? 'bg-[#FAF9F5] dark:bg-[#2D313A] text-[#24231F] dark:text-[#EAE8E3] shadow-2xs'
+                      : 'text-[#57534E] dark:text-[#9E9A90] hover:text-[#24231F] dark:hover:text-[#EAE8E3]',
                   ].join(' ')}
                 >
                   Tất cả
@@ -203,10 +210,10 @@ export function DataTable<T>({
                     type="button"
                     onClick={() => setSelectedFilter(opt.value)}
                     className={[
-                      'rounded-md px-2.5 py-1 text-xs font-medium transition-all cursor-pointer',
+                      'rounded-md px-3 py-1.5 text-[13px] font-medium transition-all cursor-pointer',
                       selectedFilter === opt.value
-                        ? 'bg-white dark:bg-zinc-800 text-slate-950 dark:text-white shadow-2xs'
-                        : 'text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200',
+                        ? 'bg-[#FAF9F5] dark:bg-[#2D313A] text-[#24231F] dark:text-[#EAE8E3] shadow-2xs'
+                        : 'text-[#57534E] dark:text-[#9E9A90] hover:text-[#24231F] dark:hover:text-[#EAE8E3]',
                     ].join(' ')}
                   >
                     {opt.label}
@@ -219,33 +226,33 @@ export function DataTable<T>({
               <button
                 type="button"
                 onClick={resetFilters}
-                className="inline-flex items-center gap-1 text-xs font-medium text-slate-400 hover:text-slate-700 dark:hover:text-zinc-200 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 text-[13px] font-medium text-[#36537E] hover:underline dark:text-[#8FB3E6] transition-colors cursor-pointer"
               >
-                <X className="h-3 w-3" />
+                <X className="h-3.5 w-3.5" />
                 Đặt lại
               </button>
             )}
           </div>
 
           <div className="flex items-center justify-between gap-3 sm:justify-end">
-            <span className="font-mono text-[11px] text-slate-400 dark:text-zinc-500 tabular-nums">
-              {loading ? 'Đang tải...' : `${filteredData.length} / ${data.length}`}
+            <span className="font-mono text-xs font-medium text-[#6B665E] dark:text-[#969288] tabular-nums">
+              {loading ? 'Đang tải...' : `${filteredData.length} / ${data.length} mục`}
             </span>
             {toolbarRight}
           </div>
         </div>
       )}
 
-      {/* Clean Horizontal-Hairline Table */}
-      <div className="overflow-x-auto border-y border-slate-200/80 dark:border-white/[0.07]">
+      {/* Warm Matte High-Readability Table */}
+      <div className="overflow-x-auto">
         <table className="w-full border-collapse text-sm">
           <thead>
-            <tr className="border-b border-slate-200/80 dark:border-white/[0.07]">
+            <tr className="border-b border-[#DFDCD3] dark:border-[#323741] bg-[#EFECE5] dark:bg-[#2A2E36]">
               {columns.map((col) => (
                 <th
                   key={col.key}
                   style={col.width ? { width: col.width } : undefined}
-                  className={`px-3 py-2.5 text-[11px] font-medium uppercase tracking-wider text-slate-400 dark:text-zinc-500 whitespace-nowrap first:pl-1 last:pr-1 ${ALIGN_CLASS[col.align ?? 'left']}`}
+                  className={`px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#B5B1A7] whitespace-nowrap ${ALIGN_CLASS[col.align ?? 'left']}`}
                 >
                   {col.header}
                 </th>
@@ -253,13 +260,13 @@ export function DataTable<T>({
             </tr>
           </thead>
 
-          <tbody className="divide-y divide-slate-100 dark:divide-white/[0.05]">
+          <tbody className="divide-y divide-[#EAE7E0] dark:divide-[#2E333C]">
             {loading ? (
               Array.from({ length: 5 }).map((_, rowIdx) => (
                 <tr key={`skeleton-${rowIdx}`}>
                   {columns.map((col) => (
-                    <td key={col.key} className="px-3 py-3.5 first:pl-1 last:pr-1">
-                      <div className="h-4 w-full max-w-[160px] animate-pulse rounded bg-slate-200/80 dark:bg-zinc-800/80" />
+                    <td key={col.key} className="px-4 py-4">
+                      <div className="h-4 w-full max-w-[180px] animate-pulse rounded bg-[#E6E3DA] dark:bg-[#323741]" />
                     </td>
                   ))}
                 </tr>
@@ -268,13 +275,13 @@ export function DataTable<T>({
               <tr>
                 <td colSpan={columns.length} className="px-6 py-16 text-center">
                   <div className="mx-auto flex max-w-sm flex-col items-center">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 dark:bg-white/[0.05] text-slate-400 dark:text-zinc-500">
-                      {emptyIcon ?? <Inbox className="h-5 w-5" />}
+                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#EAE7E0] dark:bg-[#2A2E36] text-[#78716C]">
+                      {emptyIcon ?? <Inbox className="h-6 w-6" />}
                     </div>
-                    <h3 className="mt-3 text-sm font-medium text-slate-900 dark:text-zinc-100">
+                    <h3 className="mt-3.5 text-base font-semibold text-[#24231F] dark:text-[#EAE8E3]">
                       {emptyTitle}
                     </h3>
-                    <p className="mt-1 text-xs text-slate-500 dark:text-zinc-500">
+                    <p className="mt-1.5 text-sm text-[#57534E] dark:text-[#A8A49B]">
                       {emptyDescription}
                     </p>
                     <div className="mt-4 flex items-center gap-2">
@@ -300,8 +307,8 @@ export function DataTable<T>({
                   className={[
                     'transition-colors',
                     onRowClick
-                      ? 'cursor-pointer hover:bg-slate-50/90 dark:hover:bg-white/[0.03]'
-                      : 'hover:bg-slate-50/70 dark:hover:bg-white/[0.025]',
+                      ? 'cursor-pointer hover:bg-[#EFECE5] dark:hover:bg-[#2A2E36]'
+                      : 'hover:bg-[#F3F1EC] dark:hover:bg-[#282C33]',
                   ].join(' ')}
                 >
                   {columns.map((col) => {
@@ -312,7 +319,7 @@ export function DataTable<T>({
                     return (
                       <td
                         key={col.key}
-                        className={`px-3 py-3 text-slate-700 dark:text-zinc-200 first:pl-1 last:pr-1 ${ALIGN_CLASS[col.align ?? 'left']}`}
+                        className={`px-4 py-3.5 text-sm text-[#24231F] dark:text-[#E6E4DF] ${ALIGN_CLASS[col.align ?? 'left']}`}
                       >
                         {col.render
                           ? col.render(row, rowIdx)
