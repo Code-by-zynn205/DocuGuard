@@ -55,6 +55,7 @@ interface DocuGuardSettings {
   require2FA: boolean;
   requireCisoApproval: boolean;
   autoCreateIncidentOnTamper: boolean;
+  autoRecoverOnTamper: boolean;
   sessionTimeoutMinutes: number;
   n8nHealthScanWebhook: string;
   n8nIncidentWebhook: string;
@@ -72,9 +73,10 @@ const DEFAULT_SETTINGS: DocuGuardSettings = {
   require2FA: true,
   requireCisoApproval: true,
   autoCreateIncidentOnTamper: true,
+  autoRecoverOnTamper: false,
   sessionTimeoutMinutes: 60,
   n8nHealthScanWebhook: 'http://localhost:5678/webhook/document-health-scan',
-  n8nIncidentWebhook: 'http://localhost:5678/webhook/incident-remediation',
+  n8nIncidentWebhook: 'http://localhost:5678/webhook/incident-resolution',
   apiKeys: [],
 };
 
@@ -601,6 +603,11 @@ export default function SettingsPage() {
                   key: 'autoCreateIncidentOnTamper' as const,
                   title: 'Tự động tạo Incident khi sai lệch SHA-256',
                   desc: 'Tự động tạo cảnh báo khẩn cấp và gửi email thông báo ngay khi phát hiện tệp bị chỉnh sửa trái phép.',
+                },
+                {
+                  key: 'autoRecoverOnTamper' as const,
+                  title: 'Tự động khôi phục tức thì (Auto-Heal) khi lệch SHA-256',
+                  desc: 'Khi TẮT (mặc định): sự cố giữ trạng thái ĐANG MỞ để chủ sở hữu chủ động chọn Khôi phục 1-Click hoặc Chấp nhận bản sửa. Khi BẬT: hệ thống tự ghi đè bản gốc ngay lập tức.',
                 },
               ].map((toggle) => {
                 const checked = settings[toggle.key];

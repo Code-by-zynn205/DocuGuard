@@ -32,6 +32,46 @@ export enum DocumentCategory {
   OTHER = 'other',
 }
 
+export enum DocumentVisibility {
+  PRIVATE = 'private',
+  SHARED_ORG = 'shared_org',
+}
+
+export enum SharePermission {
+  VIEW = 'view',
+  EDIT = 'edit',
+}
+
+@Schema({ _id: false })
+export class DocumentShareEntry {
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: User.name })
+  userId?: Types.ObjectId;
+
+  @Prop({ required: true, trim: true, lowercase: true })
+  email!: string;
+
+  @Prop({ trim: true })
+  fullName?: string;
+
+  @Prop({
+    type: String,
+    enum: Object.values(SharePermission),
+    default: SharePermission.VIEW,
+  })
+  permission!: SharePermission;
+
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: User.name })
+  sharedBy?: Types.ObjectId;
+
+  @Prop({ trim: true, lowercase: true })
+  sharedByEmail?: string;
+
+  @Prop({ type: Date, default: Date.now })
+  sharedAt!: Date;
+}
+
+export const DocumentShareEntrySchema = SchemaFactory.createForClass(DocumentShareEntry);
+
 @Schema({ _id: false })
 export class HealthDeduction {
   @Prop({ required: true })
@@ -202,6 +242,17 @@ export class Document {
   @Prop({ trim: true, lowercase: true, index: true })
   ownerEmail?: string;
 
+  @Prop({
+    type: String,
+    enum: Object.values(DocumentVisibility),
+    default: DocumentVisibility.PRIVATE,
+    index: true,
+  })
+  visibility!: DocumentVisibility;
+
+  @Prop({ type: [DocumentShareEntrySchema], default: [] })
+  sharedWith!: DocumentShareEntry[];
+
   @Prop({ trim: true, index: true })
   driveFileId?: string;
 
@@ -219,6 +270,9 @@ DocumentSchema.index({ fileHash: 1, status: 1 });
 DocumentSchema.index({ healthStatus: 1, healthScore: 1 });
 DocumentSchema.index({ expiresAt: 1, status: 1 });
 DocumentSchema.index({ department: 1, category: 1 });
+DocumentSchema.index({ 'sharedWith.email': 1, status: 1 });
+DocumentSchema.index({ 'sharedWith.userId': 1, status: 1 });
+DocumentSchema.index({ visibility: 1, status: 1 });
 DocumentSchema.index({
   title: 'text',
   description: 'text',

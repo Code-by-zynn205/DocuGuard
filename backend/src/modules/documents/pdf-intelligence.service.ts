@@ -567,6 +567,7 @@ export class PdfIntelligenceService {
     await this.versionModel.create({
       documentId: doc._id,
       versionNumber: 1,
+      originalFileName: params.standardizedFileName,
       filePath,
       fileHash: sha256,
       fileSize: buffer.length,
@@ -910,7 +911,7 @@ export class PdfIntelligenceService {
       '- issue_date: string (YYYY-MM-DD)',
       '- total_amount: number (Tổng tiền thanh toán dạng số VNĐ)',
       '- tax_code: string | null (Mã số thuế nếu có)',
-      '- is_suspicious: boolean (true nếu thông tin mờ, thiếu cơ sở, nghi giả mạo hoặc sai mã số thuế)',
+      '- is_suspicious: boolean (true CHỈ khi văn bản thiếu thông tin cốt lõi, tổng tiền <= 0, hoặc có dấu hiệu rõ ràng như giả mạo/sai mã số thuế/mờ/hủy; trả false nếu hóa đơn đầy đủ nhà cung cấp, ngày, MST và tổng tiền hợp lệ)',
       '- suspicion_reason: string (Lý do cụ thể hoặc kết luận hợp lệ bằng tiếng Việt)',
       `Tên tệp: ${context.originalFileName}`,
       `Nội dung PDF:\n${context.extractedText.slice(0, 3500)}`,

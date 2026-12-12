@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/Button';
 import { useApi } from '@/hooks/useApi';
 import { useToast } from '@/hooks/useToast';
 import { apiClient, normalizeApiError } from '@/lib/api';
+import { emitDataSync } from '@/lib/auth';
 import type { HealthScanResult } from '@/types';
 
 type ChecklistSeverity = 'pass' | 'warning' | 'critical';
@@ -258,6 +259,7 @@ export default function HealthScannerPage() {
       setProgressPct(85);
       setActiveStepIndex(2);
       await refetch();
+      emitDataSync('health-scan-completed');
 
       setProgressPct(100);
       setActiveStepIndex(3);

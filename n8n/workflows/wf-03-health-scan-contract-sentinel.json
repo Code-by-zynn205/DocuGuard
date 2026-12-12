@@ -1,0 +1,840 @@
+{
+  "id": "DocuGuardWF0003",
+  "name": "WF-03: Vault Health Scanner & Contract Expiry Sentinel",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 1. Kích hoạt Quét sức khỏe & Hạn hợp đồng\n- Schedule 02:00 (Health Scan) & 08:00 (Expiry)\n- Webhooks document-health-scan & contract-expiry-sentinel",
+        "width": 640,
+        "height": 560,
+        "color": 5
+      },
+      "id": "st3-1",
+      "name": "Stage 1: Dual Triggers (Health & Expiry)",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        40,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Thu thập & Đánh giá Rủi ro Kho\n- Kiểm tra lệch SHA-256 & đếm hạn hiệu lực\n- Switch 4 tầng rủi ro",
+        "width": 740,
+        "height": 480,
+        "color": 4
+      },
+      "id": "st3-2",
+      "name": "Stage 2: Vault Inspection & Risk Triage",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        720,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. AI Soạn thư Gia hạn (Groq) & Gửi Digest\n- AI Agent + Groq soạn email nhắc gia hạn tiếng Việt\n- Gửi Gmail báo cáo cho chủ sở hữu",
+        "width": 880,
+        "height": 760,
+        "color": 6
+      },
+      "id": "st3-3",
+      "name": "Stage 3: AI Renewal Drafter (Groq) & Digest",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1500,
+        -140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 4. Ghi nhật ký & Phản hồi\n- Lưu automation_logs\n- Trả JSON báo cáo chuẩn về DocuGuard",
+        "width": 680,
+        "height": 400,
+        "color": 7
+      },
+      "id": "st3-4",
+      "name": "Stage 4: Audit Log & Response",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2420,
+        -20
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "document-health-scan",
+        "responseMode": "responseNode",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "wf3-wh-health",
+      "name": "Webhook: Health Scan",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        100,
+        40
+      ],
+      "webhookId": "document-health-scan"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 2 * * *"
+            }
+          ]
+        }
+      },
+      "id": "wf3-sch-health",
+      "name": "Schedule: 02:00 Daily Scan",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        100,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "contract-expiry-sentinel",
+        "responseMode": "responseNode",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "wf3-wh-expiry",
+      "name": "Webhook: Contract Expiry Sentinel",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        100,
+        320
+      ],
+      "webhookId": "contract-expiry-sentinel"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * *"
+            }
+          ]
+        }
+      },
+      "id": "wf3-sch-expiry",
+      "name": "Schedule: 08:00 Expiry Check",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        100,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "wf3-tag-health-f0",
+              "name": "runMode",
+              "value": "health_scan",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "wf3-tag-health",
+      "name": "Set Mode: Health Scan",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        360,
+        110
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "wf3-tag-expiry-f0",
+              "name": "runMode",
+              "value": "expiry_sentinel",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "wf3-tag-expiry",
+      "name": "Set Mode: Expiry Sentinel",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        360,
+        390
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "wf3-mode-switch-r0",
+                    "leftValue": "={{ $json.runMode }}",
+                    "rightValue": "health_scan",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "health_scan"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "id": "wf3-mode-switch",
+      "name": "Mode Switch (Health vs Expiry)",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        580,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://docuguard-server:3001/api/health-scanner/summary",
+        "options": {
+          "timeout": 12000
+        }
+      },
+      "id": "wf3-fetch-health",
+      "name": "Fetch Vault Health Summary",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        800,
+        120
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://docuguard-server:3001/api/documents",
+        "options": {
+          "timeout": 12000
+        }
+      },
+      "id": "wf3-fetch-docs",
+      "name": "Fetch Active Documents for Expiry",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        800,
+        320
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// An toàn với cả 2 nhánh Switch v3.2 (sửa triệt để BUG-02!)\nlet src = {};\nlet runMode = 'health_scan';\ntry {\n  const exp = $('Set Mode: Expiry Sentinel').first()?.json;\n  if (exp && exp.runMode === 'expiry_sentinel') {\n    src = exp.body || exp;\n    runMode = 'expiry_sentinel';\n  }\n} catch {}\nif (runMode !== 'expiry_sentinel') {\n  try {\n    const hl = $('Set Mode: Health Scan').first()?.json;\n    if (hl) { src = hl.body || hl; runMode = 'health_scan'; }\n  } catch {}\n}\n\nconst raw = $input.first().json || {};\nconst data = raw.data !== undefined ? raw.data : raw;\n\nif (runMode === 'health_scan' && !Array.isArray(data)) {\n  const totalScanned = Number(src.totalScanned || data.totalScanned || 0);\n  const tamperedCount = Number(src.tamperedCount || data.tamperedCount || 0);\n  const criticalCount = Number(data.criticalCount || 0);\n  const warningCount = Number(data.warningCount || 0);\n  const averageScore = Number(src.averageScore || data.averageScore || 100);\n  const triage = (tamperedCount > 0 || criticalCount > 0) ? 'critical' : warningCount > 0 ? 'warning' : 'healthy';\n  return [{ json: { runMode: 'health_scan', triage, totalScanned, tamperedCount, criticalCount, warningCount, averageScore, expiringCount: 0, expiringSummary: '', ownerEmail: src.ownerEmail || '' } }];\n}\n\nconst docs = Array.isArray(data) ? data : [];\nconst now = Date.now();\nconst expired = [];\nconst expiring7d = [];\nconst expiring30d = [];\nfor (const d of docs) {\n  if (!d.expiresAt) continue;\n  const days = Math.ceil((new Date(d.expiresAt).getTime() - now) / 86400000);\n  if (days <= 0) expired.push({ title: d.title, days });\n  else if (days <= 7) expiring7d.push({ title: d.title, days });\n  else if (days <= 30) expiring30d.push({ title: d.title, days });\n}\nconst triage = (expired.length > 0 || expiring7d.length > 0) ? 'expired_urgent' : expiring30d.length > 0 ? 'warning' : 'healthy';\nconst expiringSummary = [...expired, ...expiring7d].map((x) => x.title + ' (' + (x.days <= 0 ? 'quá hạn ' + Math.abs(x.days) + ' ngày' : 'còn ' + x.days + ' ngày') + ')').slice(0, 6).join('; ');\nreturn [{\n  json: {\n    runMode: 'expiry_sentinel',\n    triage,\n    totalScanned: docs.length,\n    tamperedCount: 0,\n    criticalCount: expired.length,\n    warningCount: expiring7d.length + expiring30d.length,\n    averageScore: 100,\n    expiringCount: expired.length + expiring7d.length + expiring30d.length,\n    expiringSummary,\n    ownerEmail: src.ownerEmail || '',\n  }\n}];"
+      },
+      "id": "wf3-analyze",
+      "name": "Analyze Vault Anomalies & Expiry Tiers",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1080,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "wf3-triage-switch-r0",
+                    "leftValue": "={{ $json.triage }}",
+                    "rightValue": "critical",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "critical"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "wf3-triage-switch-r1",
+                    "leftValue": "={{ $json.triage }}",
+                    "rightValue": "expired_urgent",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "expired_urgent"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "wf3-triage-switch-r2",
+                    "leftValue": "={{ $json.triage }}",
+                    "rightValue": "warning",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "warning"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "id": "wf3-triage-switch",
+      "name": "4-Tier Risk Triage Switch",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1340,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "wf3-prep-crit-f0",
+              "name": "emailSubject",
+              "value": "={{ \"[DocuGuard] Báo cáo Khẩn: \" + $json.tamperedCount + \" tệp lệch SHA-256 / \" + $json.criticalCount + \" nguy hiểm\" }}",
+              "type": "string"
+            },
+            {
+              "id": "wf3-prep-crit-f1",
+              "name": "emailBody",
+              "value": "={{ \"<h3>Báo cáo Quét Toàn vẹn DocuGuard</h3><p>Tổng quét: \" + $json.totalScanned + \" tệp | Điểm TB: \" + $json.averageScore + \"/100 | Lệch SHA-256: \" + $json.tamperedCount + \"</p>\" }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "wf3-prep-crit",
+      "name": "Set: Security Alert Digest",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1600,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://docuguard-server:3001/api/google/gmail/send",
+        "options": {
+          "timeout": 8000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"toEmail\": {{ JSON.stringify($json.ownerEmail || \"\") }}, \"subject\": {{ JSON.stringify($json.emailSubject) }}, \"htmlBody\": {{ JSON.stringify($json.emailBody) }} }"
+      },
+      "id": "wf3-send-crit-mail",
+      "name": "Send Security Digest Gmail",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1880,
+        -60
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ \"Danh sách tài liệu/hợp đồng sắp hoặc đã hết hạn cần gia hạn: \" + ($json.expiringSummary || \"1 tài liệu sắp hết hạn\") + \". Tổng số: \" + $json.expiringCount + \".\" }}",
+        "options": {
+          "systemMessage": "Bạn là trợ lý pháp chế DocuGuard. Soạn nội dung nhắc gia hạn hợp đồng chuyên nghiệp bằng tiếng Việt (ngắn gọn 3-4 dòng) liệt kê tên tài liệu cần gia hạn và đề xuất hành động kiểm tra trên DocuGuard. Không dùng markdown."
+        }
+      },
+      "id": "wf3-ai-renewal",
+      "name": "AI Contract Renewal Drafter (Groq)",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.1,
+      "position": [
+        1600,
+        140
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "model": "qwen/qwen3.8-27b",
+        "options": {
+          "temperature": 0.1
+        }
+      },
+      "id": "wf3-groq",
+      "name": "Groq Chat Model (Renewal AI)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        1600,
+        320
+      ],
+      "credentials": {
+        "groqApi": {
+          "id": "DocuGuardGroq001",
+          "name": "DocuGuard Groq API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://docuguard-server:3001/api/google/gmail/send",
+        "options": {
+          "timeout": 8000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"toEmail\": {{ JSON.stringify($('Analyze Vault Anomalies & Expiry Tiers').first().json.ownerEmail || \"\") }},\n  \"subject\": {{ JSON.stringify(\"[DocuGuard AI] Nhắc gia hạn \" + $('Analyze Vault Anomalies & Expiry Tiers').first().json.expiringCount + \" tài liệu sắp/đã hết hạn\") }},\n  \"htmlBody\": {{ JSON.stringify(\"<h3>Nhắc Gia Hạn Tài Liệu (Soạn bởi AI DocuGuard)</h3><p>\" + String($json.output || $('Analyze Vault Anomalies & Expiry Tiers').first().json.expiringSummary || \"Vui lòng kiểm tra các tài liệu sắp hết hạn.\").replace(/\\n/g, \"<br/>\") + \"</p>\") }}\n}"
+      },
+      "id": "wf3-send-renewal-mail",
+      "name": "Send AI Renewal Reminder Gmail",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1900,
+        140
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "wf3-prep-warn-f0",
+              "name": "advisory",
+              "value": "={{ \"Có \" + $json.warningCount + \" tài liệu cần rà soát hoặc sắp hết hạn trong 30 ngày.\" }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "wf3-prep-warn",
+      "name": "Set: Warning Advisory",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1600,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "wf3-all-clear-f0",
+              "name": "advisory",
+              "value": "Toàn bộ kho tài liệu đạt chuẩn an toàn SHA-256.",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "wf3-all-clear",
+      "name": "Set: Vault All Healthy",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1600,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const base = $('Analyze Vault Anomalies & Expiry Tiers').first().json;\nlet aiDraft = '';\ntry { aiDraft = String($('AI Contract Renewal Drafter (Groq)').first()?.json?.output || '').slice(0, 300); } catch {}\nreturn [{\n  json: {\n    status: 'completed',\n    workflow: 'WF-03: Vault Health Scanner & Contract Expiry Sentinel',\n    ...base,\n    ...(aiDraft ? { aiRenewalDraft: aiDraft } : {}),\n    timestamp: new Date().toISOString(),\n  }\n}];"
+      },
+      "id": "wf3-compile",
+      "name": "Compile Final Health Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2480,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://docuguard-server:3001/api/automation/log-execution",
+        "options": {
+          "timeout": 12000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"workflowKey\": {{ JSON.stringify($json.runMode === \"expiry_sentinel\" ? \"contract-expiry-sentinel\" : \"document-health-scan\") }},\n  \"status\": \"success\",\n  \"triggerSource\": \"webhook\",\n  \"scannedDocumentsCount\": {{ Number($json.totalScanned || 0) }},\n  \"payload\": {{ JSON.stringify($json) }}\n}"
+      },
+      "id": "wf3-log",
+      "name": "Record Execution in Automation Logs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2700,
+        200
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($('Compile Final Health Report').first().json) }}",
+        "options": {}
+      },
+      "id": "wf3-respond",
+      "name": "Respond to Scan Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2920,
+        200
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook: Health Scan": {
+      "main": [
+        [
+          {
+            "node": "Set Mode: Health Scan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule: 02:00 Daily Scan": {
+      "main": [
+        [
+          {
+            "node": "Set Mode: Health Scan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook: Contract Expiry Sentinel": {
+      "main": [
+        [
+          {
+            "node": "Set Mode: Expiry Sentinel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule: 08:00 Expiry Check": {
+      "main": [
+        [
+          {
+            "node": "Set Mode: Expiry Sentinel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Mode: Health Scan": {
+      "main": [
+        [
+          {
+            "node": "Mode Switch (Health vs Expiry)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Mode: Expiry Sentinel": {
+      "main": [
+        [
+          {
+            "node": "Mode Switch (Health vs Expiry)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mode Switch (Health vs Expiry)": {
+      "main": [
+        [
+          {
+            "node": "Fetch Vault Health Summary",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fetch Active Documents for Expiry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Vault Health Summary": {
+      "main": [
+        [
+          {
+            "node": "Analyze Vault Anomalies & Expiry Tiers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Active Documents for Expiry": {
+      "main": [
+        [
+          {
+            "node": "Analyze Vault Anomalies & Expiry Tiers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze Vault Anomalies & Expiry Tiers": {
+      "main": [
+        [
+          {
+            "node": "4-Tier Risk Triage Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4-Tier Risk Triage Switch": {
+      "main": [
+        [
+          {
+            "node": "Set: Security Alert Digest",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "AI Contract Renewal Drafter (Groq)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Set: Warning Advisory",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Set: Vault All Healthy",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set: Security Alert Digest": {
+      "main": [
+        [
+          {
+            "node": "Send Security Digest Gmail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Security Digest Gmail": {
+      "main": [
+        [
+          {
+            "node": "Compile Final Health Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model (Renewal AI)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Contract Renewal Drafter (Groq)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Contract Renewal Drafter (Groq)": {
+      "main": [
+        [
+          {
+            "node": "Send AI Renewal Reminder Gmail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send AI Renewal Reminder Gmail": {
+      "main": [
+        [
+          {
+            "node": "Compile Final Health Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set: Warning Advisory": {
+      "main": [
+        [
+          {
+            "node": "Compile Final Health Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set: Vault All Healthy": {
+      "main": [
+        [
+          {
+            "node": "Compile Final Health Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compile Final Health Report": {
+      "main": [
+        [
+          {
+            "node": "Record Execution in Automation Logs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Execution in Automation Logs": {
+      "main": [
+        [
+          {
+            "node": "Respond to Scan Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "DocuGuardWF0006"
+  }
+}

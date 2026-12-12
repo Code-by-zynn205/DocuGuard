@@ -1,0 +1,1070 @@
+{
+  "id": "DocuGuardWF0002",
+  "name": "WF-02: SHA-256 Tamper Escalation & Multi-Channel Alert",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 1. Tiếp nhận & Chuẩn hóa Tức thì (< 5ms)\n- Webhook incident-resolution\n- Set (Edit Fields) chạy in-process không chạm JS Task Runner",
+        "width": 620,
+        "height": 380,
+        "color": 5
+      },
+      "id": "st2-1",
+      "name": "Stage 1: Trigger & Zero-Code Fast Normalization",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        40,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Đường phản hồi nhanh (< 1s SLA)\n- Bỏ qua bước enrich khi đã có incidentId\n- Ghi N8N_ALERT_DISPATCHED + Automation Log + Respond ngay\n- Giữ Sự cố OPEN (trừ khi bật Auto-Heal)",
+        "width": 1520,
+        "height": 440,
+        "color": 7
+      },
+      "id": "st2-2",
+      "name": "Stage 2: Fast Incident Timeline (< 1s) & Auto-Heal Gate",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        700,
+        -140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Làm giàu Ngữ cảnh Song song (Async)\n- Tra tài liệu, Audit Trail & Recovery Points không chặn SLA",
+        "width": 760,
+        "height": 560,
+        "color": 4
+      },
+      "id": "st2-3",
+      "name": "Stage 3: Parallel Context Enrichment",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        700,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 4. Phân tích AI SOC (Qwen 3.8) & Gửi Gmail\n- AI Agent đánh giá rủi ro bảo mật bằng tiếng Việt\n- Gửi Email khẩn & bổ sung nhận định AI vào Timeline",
+        "width": 1140,
+        "height": 560,
+        "color": 3
+      },
+      "id": "st2-4",
+      "name": "Stage 4: Async AI SOC Analyst (Groq) + Gmail",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1500,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "incident-resolution",
+        "responseMode": "responseNode",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "wf2-webhook",
+      "name": "Webhook: Incident Resolution",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        100,
+        100
+      ],
+      "webhookId": "incident-resolution"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "wf2-validate-f0",
+              "name": "incidentId",
+              "value": "={{ String(($json.body || $json).incidentId || \"\") }}",
+              "type": "string"
+            },
+            {
+              "id": "wf2-validate-f1",
+              "name": "incidentCode",
+              "value": "={{ String(($json.body || $json).incidentCode || \"\") }}",
+              "type": "string"
+            },
+            {
+              "id": "wf2-validate-f2",
+              "name": "recoveryId",
+              "value": "={{ String(($json.body || $json).recoveryId || \"\") }}",
+              "type": "string"
+            },
+            {
+              "id": "wf2-validate-f3",
+              "name": "recoveryCode",
+              "value": "={{ String(($json.body || $json).recoveryCode || \"\") }}",
+              "type": "string"
+            },
+            {
+              "id": "wf2-validate-f4",
+              "name": "documentId",
+              "value": "={{ String(($json.body || $json).documentId || \"\") }}",
+              "type": "string"
+            },
+            {
+              "id": "wf2-validate-f5",
+              "name": "title",
+              "value": "={{ ($json.body || $json).title || \"Cảnh báo lệch mã SHA-256\" }}",
+              "type": "string"
+            },
+            {
+              "id": "wf2-validate-f6",
+              "name": "originalFileName",
+              "value": "={{ String(($json.body || $json).originalFileName || \"\") }}",
+              "type": "string"
+            },
+            {
+              "id": "wf2-validate-f7",
+              "name": "expectedHash",
+              "value": "={{ String(($json.body || $json).expectedHash || \"\") }}",
+              "type": "string"
+            },
+            {
+              "id": "wf2-validate-f8",
+              "name": "actualHash",
+              "value": "={{ String(($json.body || $json).actualHash || \"\") }}",
+              "type": "string"
+            },
+            {
+              "id": "wf2-validate-f9",
+              "name": "isTampered",
+              "value": "={{ Boolean(($json.body || $json).actualHash && ($json.body || $json).expectedHash && ($json.body || $json).actualHash !== ($json.body || $json).expectedHash) }}",
+              "type": "boolean"
+            },
+            {
+              "id": "wf2-validate-f10",
+              "name": "severity",
+              "value": "={{ String(($json.body || $json).severity || ((($json.body || $json).actualHash && ($json.body || $json).expectedHash && ($json.body || $json).actualHash !== ($json.body || $json).expectedHash) ? \"critical\" : \"high\")).toLowerCase() }}",
+              "type": "string"
+            },
+            {
+              "id": "wf2-validate-f11",
+              "name": "autoRecover",
+              "value": "={{ ($json.body || $json).autoRecover === true && Boolean(($json.body || $json).documentId) }}",
+              "type": "boolean"
+            },
+            {
+              "id": "wf2-validate-f12",
+              "name": "actorEmail",
+              "value": "={{ String(($json.body || $json).actorEmail || \"\") }}",
+              "type": "string"
+            },
+            {
+              "id": "wf2-validate-f13",
+              "name": "ownerEmail",
+              "value": "={{ String(($json.body || $json).ownerEmail || \"\") }}",
+              "type": "string"
+            },
+            {
+              "id": "wf2-validate-f14",
+              "name": "description",
+              "value": "={{ ($json.body || $json).description || \"Phát hiện thay đổi nội dung làm lệch mã toàn vẹn SHA-256.\" }}",
+              "type": "string"
+            },
+            {
+              "id": "wf2-validate-f15",
+              "name": "slaMinutes",
+              "value": "={{ String(($json.body || $json).severity || \"critical\").toLowerCase() === \"critical\" ? 15 : 60 }}",
+              "type": "number"
+            },
+            {
+              "id": "wf2-validate-f16",
+              "name": "hasIncidentId",
+              "value": "={{ Boolean(($json.body || $json).incidentId) }}",
+              "type": "boolean"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "wf2-validate",
+      "name": "Normalize Tamper & Risk Payload",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        340,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "wf2-has-inc-cond",
+              "leftValue": "={{ $json.hasIncidentId }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "wf2-has-inc",
+      "name": "Incident Already Created?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        760,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://docuguard-server:3001/api/incidents",
+        "options": {
+          "timeout": 5000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"documentId\": {{ JSON.stringify($json.documentId) }},\n  \"title\": {{ JSON.stringify($json.title) }},\n  \"description\": {{ JSON.stringify($json.description) }},\n  \"severity\": {{ JSON.stringify($json.severity) }},\n  \"type\": {{ JSON.stringify($json.isTampered ? \"integrity_violation\" : \"low_health_score\") }}\n}"
+      },
+      "id": "wf2-create-inc",
+      "name": "Create Missing Incident",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        210
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "wf2-resolve-id-f0",
+              "name": "incidentId",
+              "value": "={{ $(\"Normalize Tamper & Risk Payload\").first().json.incidentId || String($json.data?._id || $json._id || \"\") }}",
+              "type": "string"
+            },
+            {
+              "id": "wf2-resolve-id-f1",
+              "name": "incidentCode",
+              "value": "={{ $(\"Normalize Tamper & Risk Payload\").first().json.incidentCode || String($json.data?.incidentCode || $json.incidentCode || \"\") }}",
+              "type": "string"
+            },
+            {
+              "id": "wf2-resolve-id-f2",
+              "name": "documentId",
+              "value": "={{ $(\"Normalize Tamper & Risk Payload\").first().json.documentId }}",
+              "type": "string"
+            },
+            {
+              "id": "wf2-resolve-id-f3",
+              "name": "title",
+              "value": "={{ $(\"Normalize Tamper & Risk Payload\").first().json.title }}",
+              "type": "string"
+            },
+            {
+              "id": "wf2-resolve-id-f4",
+              "name": "description",
+              "value": "={{ $(\"Normalize Tamper & Risk Payload\").first().json.description }}",
+              "type": "string"
+            },
+            {
+              "id": "wf2-resolve-id-f5",
+              "name": "severity",
+              "value": "={{ $(\"Normalize Tamper & Risk Payload\").first().json.severity }}",
+              "type": "string"
+            },
+            {
+              "id": "wf2-resolve-id-f6",
+              "name": "slaMinutes",
+              "value": "={{ $(\"Normalize Tamper & Risk Payload\").first().json.slaMinutes }}",
+              "type": "number"
+            },
+            {
+              "id": "wf2-resolve-id-f7",
+              "name": "autoRecover",
+              "value": "={{ $(\"Normalize Tamper & Risk Payload\").first().json.autoRecover }}",
+              "type": "boolean"
+            },
+            {
+              "id": "wf2-resolve-id-f8",
+              "name": "actorEmail",
+              "value": "={{ $(\"Normalize Tamper & Risk Payload\").first().json.actorEmail }}",
+              "type": "string"
+            },
+            {
+              "id": "wf2-resolve-id-f9",
+              "name": "ownerEmail",
+              "value": "={{ $(\"Normalize Tamper & Risk Payload\").first().json.ownerEmail }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "wf2-resolve-id",
+      "name": "Resolve Final Incident ID",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1140,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "wf2-sev-switch-r0",
+                    "leftValue": "={{ $json.severity }}",
+                    "rightValue": "critical",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "critical"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "wf2-sev-switch-r1",
+                    "leftValue": "={{ $json.severity }}",
+                    "rightValue": "high",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "high"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "id": "wf2-sev-switch",
+      "name": "Severity Escalation Switch",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1340,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://docuguard-server:3001/api/incidents/{{ $json.incidentId }}/n8n-event",
+        "options": {
+          "timeout": 5000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"action\": \"N8N_ALERT_DISPATCHED\",\n  \"gmailSent\": true,\n  \"workflowName\": \"WF-02: SHA-256 Tamper Escalation & Multi-Channel Alert\",\n  \"note\": {{ JSON.stringify(\"Hệ thống giám sát n8n đã xác minh sai lệch SHA-256 (SLA \" + $json.slaMinutes + \" phút), chuẩn bị sẵn điểm khôi phục bản gốc và kích hoạt phân tích AI + gửi Gmail cảnh báo.\") }}\n}"
+      },
+      "id": "wf2-timeline-crit",
+      "name": "Append N8N Alert to Incident Timeline",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1560,
+        -40
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://docuguard-server:3001/api/incidents/{{ $json.incidentId }}/n8n-event",
+        "options": {
+          "timeout": 5000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"action\": \"N8N_HIGH_ALERT\",\n  \"gmailSent\": true,\n  \"note\": \"Hệ thống giám sát n8n đã phân loại mức độ CAO (SLA 60 phút) và kích hoạt gửi cảnh báo Email.\"\n}"
+      },
+      "id": "wf2-timeline-high",
+      "name": "Append High Alert Timeline",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1560,
+        100
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://docuguard-server:3001/api/incidents/{{ $json.incidentId }}/n8n-event",
+        "options": {
+          "timeout": 5000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"action\": \"N8N_ADVISORY_LOGGED\",\n  \"gmailSent\": false,\n  \"note\": \"Đã ghi nhận cảnh báo mức thông tin từ hệ thống giám sát tự động.\"\n}"
+      },
+      "id": "wf2-timeline-low",
+      "name": "Append Advisory Notice Timeline",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1560,
+        220
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "wf2-autoheal-gate-cond",
+              "leftValue": "={{ $(\"Resolve Final Incident ID\").first().json.autoRecover }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "wf2-autoheal-gate",
+      "name": "Auto-Heal Enabled in Settings?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1780,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://docuguard-server:3001/api/documents/{{ $('Resolve Final Incident ID').first().json.documentId }}/recover",
+        "options": {
+          "timeout": 8000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"reason\": \"Auto-Heal theo cấu hình hệ thống: Tự động khôi phục từ bản sao lưu sạch SHA-256\" }"
+      },
+      "id": "wf2-auto-recover",
+      "name": "Execute Auto Safe Recovery",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1980,
+        -110
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "wf2-await-user-f0",
+              "name": "incidentOutcome",
+              "value": "open_awaiting_decision",
+              "type": "string"
+            },
+            {
+              "id": "wf2-await-user-f1",
+              "name": "autoRecovered",
+              "value": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "wf2-await-user",
+      "name": "Set: Keep Incident OPEN",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1980,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://docuguard-server:3001/api/automation/log-execution",
+        "options": {
+          "timeout": 5000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"workflowKey\": \"incident-resolution\",\n  \"workflowName\": \"DocuGuard — Điều Phối Xử Lý Sự Cố Tự Động\",\n  \"status\": \"success\",\n  \"triggerSource\": \"webhook\",\n  \"incidentsCreatedCount\": 1,\n  \"notificationsSentCount\": 1,\n  \"payload\": {\n    \"incidentId\": {{ JSON.stringify($('Resolve Final Incident ID').first().json.incidentId) }},\n    \"incidentCode\": {{ JSON.stringify($('Resolve Final Incident ID').first().json.incidentCode) }},\n    \"severity\": {{ JSON.stringify($('Resolve Final Incident ID').first().json.severity) }},\n    \"autoRecover\": {{ Boolean($('Resolve Final Incident ID').first().json.autoRecover) }}\n  }\n}"
+      },
+      "id": "wf2-log",
+      "name": "Record Execution in Automation Logs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2200,
+        60
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"status\": \"completed\",\n  \"incidentId\": {{ JSON.stringify($('Resolve Final Incident ID').first().json.incidentId) }},\n  \"incidentCode\": {{ JSON.stringify($('Resolve Final Incident ID').first().json.incidentCode) }},\n  \"severity\": {{ JSON.stringify($('Resolve Final Incident ID').first().json.severity) }},\n  \"autoRecoverExecuted\": {{ Boolean($('Resolve Final Incident ID').first().json.autoRecover) }},\n  \"timestamp\": {{ JSON.stringify($now.toISO()) }}\n}",
+        "options": {}
+      },
+      "id": "wf2-respond",
+      "name": "Respond to Incident Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2420,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=http://docuguard-server:3001/api/documents/{{ $('Resolve Final Incident ID').first().json.documentId }}",
+        "options": {
+          "timeout": 4000
+        }
+      },
+      "id": "wf2-fetch-doc",
+      "name": "Enrich: Document & Owner",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        440
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=http://docuguard-server:3001/api/audit-logs/entity/document/{{ $('Resolve Final Incident ID').first().json.documentId }}",
+        "options": {
+          "timeout": 4000
+        }
+      },
+      "id": "wf2-fetch-audit",
+      "name": "Enrich: Recent Audit Trail",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        600
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://docuguard-server:3001/api/recovery?status=pending_approval",
+        "options": {
+          "timeout": 4000
+        }
+      },
+      "id": "wf2-fetch-rec",
+      "name": "Enrich: Pending Recovery Points",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        760
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "append"
+      },
+      "id": "wf2-merge-1",
+      "name": "Merge Doc + Audit",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        1020,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "append"
+      },
+      "id": "wf2-merge-2",
+      "name": "Merge All Context",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        1240,
+        620
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "wf2-enrich-owner-f0",
+              "name": "ownerEmail",
+              "value": "={{ $(\"Resolve Final Incident ID\").first().json.ownerEmail || $(\"Enrich: Document & Owner\").first().json.data?.ownerEmail || $(\"Enrich: Document & Owner\").first().json.ownerEmail || \"\" }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "wf2-enrich-owner",
+      "name": "Resolve Enriched Owner Email",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1460,
+        620
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ \"Sự cố: \" + $('Resolve Final Incident ID').first().json.title + \"\\nMức độ: \" + $('Resolve Final Incident ID').first().json.severity + \"\\nNgười thao tác: \" + ($('Resolve Final Incident ID').first().json.actorEmail || \"không rõ\") + \"\\nChi tiết: \" + $('Resolve Final Incident ID').first().json.description }}",
+        "options": {
+          "systemMessage": "Bạn là chuyên gia SOC phân tích sự cố toàn vẹn tài liệu SHA-256. Viết nhận định ngắn gọn bằng tiếng Việt (tối đa 2 câu) nêu rõ rủi ro và khuyến nghị hành động (Khôi phục 1-Click hoặc Niêm phong v+1). Không dùng markdown."
+        }
+      },
+      "id": "wf2-ai-analyst",
+      "name": "AI Security Incident Analyst (Groq)",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.1,
+      "position": [
+        1720,
+        540
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "model": "qwen/qwen3.8-27b",
+        "options": {
+          "temperature": 0.1
+        }
+      },
+      "id": "wf2-groq",
+      "name": "Groq Chat Model (SOC Analyst)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        1720,
+        740
+      ],
+      "credentials": {
+        "groqApi": {
+          "id": "DocuGuardGroq001",
+          "name": "DocuGuard Groq API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://docuguard-server:3001/api/google/gmail/send",
+        "options": {
+          "timeout": 8000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"toEmail\": {{ JSON.stringify($('Resolve Enriched Owner Email').first().json.ownerEmail || $('Resolve Final Incident ID').first().json.ownerEmail || \"\") }},\n  \"subject\": {{ JSON.stringify(\"[\" + $('Resolve Final Incident ID').first().json.severity.toUpperCase() + \"] DocuGuard Cảnh báo: \" + $('Resolve Final Incident ID').first().json.title) }},\n  \"htmlBody\": {{ JSON.stringify(\"<div style='font-family:Arial,sans-serif;max-width:600px;margin:auto;padding:20px;border:1px solid #E5C2C7;border-radius:12px;background:#FAF9F5;color:#24231F;'><h2 style='margin-top:0;color:#9E3542;'>Cảnh báo Toàn vẹn Tài liệu (\" + ($('Resolve Final Incident ID').first().json.incidentCode || \"CRITICAL\") + \")</h2><p><b>Tài liệu:</b> \" + $('Resolve Final Incident ID').first().json.title + \"</p><p><b>Chi tiết:</b> \" + $('Resolve Final Incident ID').first().json.description + \"</p><p><b>Nhận định AI SOC:</b> \" + String($json.output || \"Phát hiện thay đổi nội dung làm lệch SHA-256, khuyến nghị kiểm tra và khôi phục bản gốc 1-Click hoặc niêm phong lại.\").slice(0, 400) + \"</p></div>\") }}\n}"
+      },
+      "id": "wf2-gmail",
+      "name": "Send Urgent Alert Gmail",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2020,
+        540
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://docuguard-server:3001/api/incidents/{{ $('Resolve Final Incident ID').first().json.incidentId }}/n8n-event",
+        "options": {
+          "timeout": 5000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"action\": \"N8N_AI_ANALYSIS\",\n  \"gmailSent\": {{ Boolean($json.sent || $json.data?.sent) }},\n  \"note\": {{ JSON.stringify(\"Nhận định AI SOC (Groq): \" + String($('AI Security Incident Analyst (Groq)').first().json.output || \"Đã hoàn tất gửi email cảnh báo cho chủ sở hữu.\").slice(0, 320)) }}\n}"
+      },
+      "id": "wf2-timeline-ai",
+      "name": "Append AI SOC Insight to Timeline",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2300,
+        540
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Webhook: Incident Resolution": {
+      "main": [
+        [
+          {
+            "node": "Normalize Tamper & Risk Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Tamper & Risk Payload": {
+      "main": [
+        [
+          {
+            "node": "Incident Already Created?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Incident Already Created?": {
+      "main": [
+        [
+          {
+            "node": "Resolve Final Incident ID",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create Missing Incident",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Missing Incident": {
+      "main": [
+        [
+          {
+            "node": "Resolve Final Incident ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resolve Final Incident ID": {
+      "main": [
+        [
+          {
+            "node": "Severity Escalation Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Severity Escalation Switch": {
+      "main": [
+        [
+          {
+            "node": "Append N8N Alert to Incident Timeline",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Append High Alert Timeline",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Append Advisory Notice Timeline",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append N8N Alert to Incident Timeline": {
+      "main": [
+        [
+          {
+            "node": "Auto-Heal Enabled in Settings?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append High Alert Timeline": {
+      "main": [
+        [
+          {
+            "node": "Record Execution in Automation Logs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append Advisory Notice Timeline": {
+      "main": [
+        [
+          {
+            "node": "Record Execution in Automation Logs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Auto-Heal Enabled in Settings?": {
+      "main": [
+        [
+          {
+            "node": "Execute Auto Safe Recovery",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Set: Keep Incident OPEN",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute Auto Safe Recovery": {
+      "main": [
+        [
+          {
+            "node": "Record Execution in Automation Logs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set: Keep Incident OPEN": {
+      "main": [
+        [
+          {
+            "node": "Record Execution in Automation Logs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Execution in Automation Logs": {
+      "main": [
+        [
+          {
+            "node": "Respond to Incident Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond to Incident Webhook": {
+      "main": [
+        [
+          {
+            "node": "Enrich: Document & Owner",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Enrich: Recent Audit Trail",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Enrich: Pending Recovery Points",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enrich: Document & Owner": {
+      "main": [
+        [
+          {
+            "node": "Merge Doc + Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enrich: Recent Audit Trail": {
+      "main": [
+        [
+          {
+            "node": "Merge Doc + Audit",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge Doc + Audit": {
+      "main": [
+        [
+          {
+            "node": "Merge All Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enrich: Pending Recovery Points": {
+      "main": [
+        [
+          {
+            "node": "Merge All Context",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge All Context": {
+      "main": [
+        [
+          {
+            "node": "Resolve Enriched Owner Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resolve Enriched Owner Email": {
+      "main": [
+        [
+          {
+            "node": "AI Security Incident Analyst (Groq)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model (SOC Analyst)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Security Incident Analyst (Groq)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Security Incident Analyst (Groq)": {
+      "main": [
+        [
+          {
+            "node": "Send Urgent Alert Gmail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Urgent Alert Gmail": {
+      "main": [
+        [
+          {
+            "node": "Append AI SOC Insight to Timeline",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "DocuGuardWF0006"
+  }
+}

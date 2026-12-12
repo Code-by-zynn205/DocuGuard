@@ -16,13 +16,16 @@ import {
   Folder,
   FolderKanban,
   FolderOpen,
+  Globe,
   HardDrive,
   Loader2,
   Lock,
   MessagesSquare,
   MoreHorizontal,
   Pencil,
+  RotateCcw,
   Save,
+  Share2,
   ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
@@ -31,23 +34,26 @@ import {
   Trash2,
   Upload,
   UploadCloud,
+  Users,
 } from 'lucide-react';
 import { StatCard } from '@/components/common/StatCard';
 import { DataTable, type DataTableColumn } from '@/components/common/DataTable';
 import { Modal } from '@/components/common/Modal';
 import { CsvTableEditor } from '@/components/documents/CsvTableEditor';
+import { ShareDocumentModal } from '@/components/documents/ShareDocumentModal';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import {
   DOCUMENT_CATEGORY_LABELS,
   ROLE_COLORS,
   ROLE_LABELS,
+  ROUTES,
   type StatusColorKey,
 } from '@/constants';
 import { useApi } from '@/hooks/useApi';
 import { useToast } from '@/hooks/useToast';
 import { apiClient, getApiBaseUrl, getAuthToken, normalizeApiError } from '@/lib/api';
-import { AUTH_CHANGE_EVENT, getAuthUser } from '@/lib/auth';
+import { AUTH_CHANGE_EVENT, DOCUGUARD_SYNC_EVENT, emitDataSync, getAuthUser } from '@/lib/auth';
 import { canChatWithDocument, chatDocumentHref, citationMatchesDocument, isChatDocumentReady, isDocumentId } from '@/lib/chat-documents';
 import type { Document, DocumentCategory, UserRole } from '@/types';
 import type { ChatCitation } from '@/types/ai-chat';
@@ -159,6 +165,39 @@ function getFolderTheme(folderName: string): FolderTheme {
   return FOLDER_THEMES[folderName] ?? FOLDER_THEMES['Tài liệu chung'];
 }
 
+const STANDARD_SMART_FOLDERS = [
+  'Tài chính & Hóa đơn',
+  'Hợp đồng & Pháp lý',
+  'Nhân sự & Hồ sơ',
+  'Dự án & Kỹ thuật',
+  'Học tập & Nghiên cứu',
+  'Tài liệu chung',
+] as const;
+
+function getAiConfidencePercent(doc?: Document | null): number | null {
+  const raw = doc?.metadata?.aiConfidence;
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return null;
+  if (raw > 0 && raw <= 1) return Math.round(raw * 100);
+  return Math.max(0, Math.min(100, Math.round(raw)));
+}
+
+function isNeedsClassificationReview(doc?: Document | null): boolean {
+  return doc?.metadata?.needsClassificationReview === true;
+}
+
+function getClassificationSourceLabel(doc?: Document | null): string {
+  const raw =
+    typeof doc?.metadata?.classifiedBy === 'string'
+      ? doc.metadata.classifiedBy.toLowerCase()
+      : typeof doc?.metadata?.classifierMode === 'string'
+        ? doc.metadata.classifierMode.toLowerCase()
+        : '';
+  if (raw.includes('groq')) {
+    return 'AI Groq';
+  }
+  return 'Quy tắc tự động';
+}
+
 const VAULT_STATUS_META: Record<
   VaultStatus,
   { label: string; badgeStatus: StatusColorKey }
@@ -260,24 +299,71 @@ async function computeFileSha256(file: File): Promise<string> {
 export default function DocumentsPage() {
   const router = useRouter();
   const toast = useToast();
+
+  // Phạm vi hiển thị kho tài liệu (Mặc định: Tài liệu của tôi | Được chia sẻ với tôi | Admin: Quản trị toàn kho)
+  const [vaultScope, setVaultScope] = useState<'mine' | 'shared' | 'all'>('mine');
+  const [userRole, setUserRole] = useState<UserRole>('viewer');
+  const isAdmin = userRole === 'admin';
+
   const {
     data: fetchedDocuments,
     loading,
     isMock,
     refetch,
-  } = useApi<Document[]>('/documents');
-
-  // Quyền RBAC hiện tại (Xem / Sửa / Xóa)
-  const [userRole, setUserRole] = useState<UserRole>('viewer');
-  const canEdit = userRole === 'admin' || userRole === 'reviewer';
-  const canDelete = userRole === 'admin';
+  } = useApi<Document[]>('/documents', {
+    params: { scope: vaultScope },
+  });
 
   useEffect(() => {
     const syncRole = () => setUserRole(getAuthUser()?.role ?? 'viewer');
     syncRole();
     window.addEventListener(AUTH_CHANGE_EVENT, syncRole);
-    return () => window.removeEventListener(AUTH_CHANGE_EVENT, syncRole);
+    const handleSync = () => void refetch();
+    window.addEventListener(DOCUGUARD_SYNC_EVENT, handleSync);
+    return () => {
+      window.removeEventListener(AUTH_CHANGE_EVENT, syncRole);
+      window.removeEventListener(DOCUGUARD_SYNC_EVENT, handleSync);
+    };
+  }, [refetch]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const paramScope = new URLSearchParams(window.location.search).get('scope');
+    if (paramScope === 'shared' || paramScope === 'mine') {
+      setVaultScope(paramScope);
+    }
   }, []);
+
+  // Quyền thao tác theo TỪNG tài liệu (mọi tài khoản đều có toàn quyền trên tài liệu của chính mình!)
+  const canEditDoc = (doc?: Document | null) => {
+    if (!doc) return false;
+    return (
+      doc.accessLevel === 'owner' ||
+      doc.accessLevel === 'edit' ||
+      doc.accessLevel === 'admin' ||
+      Boolean(doc.isOwner)
+    );
+  };
+  const canManageDoc = (doc?: Document | null) => {
+    if (!doc) return false;
+    return (
+      doc.accessLevel === 'owner' ||
+      doc.accessLevel === 'admin' ||
+      Boolean(doc.isOwner) ||
+      isAdmin
+    );
+  };
+
+  // Modal Chia sẻ & Thanh Cảnh báo Toàn vẹn Hành động (khi vừa sửa file lệch SHA-256)
+  const [shareDoc, setShareDoc] = useState<Document | null>(null);
+  const [activeTamperAlert, setActiveTamperAlert] = useState<{
+    documentId: string;
+    title: string;
+    incidentId?: string;
+    incidentCode?: string;
+    recoveryCode?: string;
+  } | null>(null);
+  const [alertActionLoading, setAlertActionLoading] = useState<'recover' | 'reseal' | null>(null);
 
   // Quản lý bổ sung/cập nhật cục bộ (upload mới, cách ly & đã xóa) trên nền dữ liệu từ API
   const [addedDocuments, setAddedDocuments] = useState<Document[]>([]);
@@ -320,6 +406,8 @@ export default function DocumentsPage() {
   const [deleting, setDeleting] = useState(false);
   const [copiedHashId, setCopiedHashId] = useState<string | null>(null);
   const [selectedDoc, setSelectedDoc] = useState<Document | null>(null);
+  const [overrideFolderPath, setOverrideFolderPath] = useState<string>('Tài liệu chung');
+  const [savingFolder, setSavingFolder] = useState(false);
   const [aiActionLoading, setAiActionLoading] = useState<'classify' | 'invoice' | null>(null);
 
   // State cho File Content Viewer Modal
@@ -420,7 +508,7 @@ export default function DocumentsPage() {
   };
 
   const handleOrganizeAll = async () => {
-    if (!canEdit || organizingAll) return;
+    if (organizingAll) return;
     setOrganizingAll(true);
     try {
       const res = await apiClient.post<{
@@ -646,7 +734,10 @@ export default function DocumentsPage() {
   };
 
   const handleOpenEdit = async (doc: Document) => {
-    if (!canEdit) return;
+    if (!canEditDoc(doc)) {
+      toast.warning('Chỉ xem', 'Bạn chỉ có quyền xem tài liệu được chia sẻ này.');
+      return;
+    }
     setEditDoc(doc);
     setEditTitle(doc.title);
     setEditDepartment(doc.department || '');
@@ -682,9 +773,69 @@ export default function DocumentsPage() {
     }
   };
 
+  const handleQuickRecover = async (documentId: string, title: string) => {
+    setAlertActionLoading('recover');
+    try {
+      const res = await apiClient.post<{ recoveryCode?: string; message?: string }>(
+        `/documents/${documentId}/recover`,
+        { reason: `Khôi phục bản gốc 1-Click từ Kho tài liệu cho "${title}"` },
+      );
+      setQuarantinedIds((prev) => {
+        const next = { ...prev };
+        delete next[documentId];
+        return next;
+      });
+      setActiveTamperAlert((prev) => (prev?.documentId === documentId ? null : prev));
+      await refetch();
+      emitDataSync('document-recovered');
+      toast.success(
+        'Khôi phục bản gốc thành công',
+        `"${title}" đã trở về nguyên vẹn SHA-256 (${res.data?.recoveryCode ?? 'Safe Recovery'}) và tự động đóng sự cố.`,
+      );
+      setBanner({
+        type: 'success',
+        text: `Đã khôi phục bản gốc sạch cho "${title}" — Sự cố liên quan đã tự động đóng và chuông cảnh báo đã cập nhật.`,
+      });
+    } catch (err) {
+      toast.error('Khôi phục thất bại', normalizeApiError(err));
+    } finally {
+      setAlertActionLoading(null);
+    }
+  };
+
+  const handleQuickReseal = async (documentId: string, title: string) => {
+    setAlertActionLoading('reseal');
+    try {
+      const res = await apiClient.post<{ version?: number; message?: string }>(
+        `/documents/${documentId}/reseal`,
+        { reason: `Chấp nhận thay đổi và niêm phong lại SHA-256 cho "${title}"` },
+      );
+      setQuarantinedIds((prev) => {
+        const next = { ...prev };
+        delete next[documentId];
+        return next;
+      });
+      setActiveTamperAlert((prev) => (prev?.documentId === documentId ? null : prev));
+      await refetch();
+      emitDataSync('document-resealed');
+      toast.success(
+        `Đã niêm phong bản gốc v${res.data?.version ?? ''}`,
+        `Đã chấp nhận nội dung mới của "${title}" và tự động đóng sự cố cảnh báo.`,
+      );
+      setBanner({
+        type: 'success',
+        text: `Đã chấp nhận thay đổi & niêm phong SHA-256 v${res.data?.version ?? ''} cho "${title}".`,
+      });
+    } catch (err) {
+      toast.error('Niêm phong thất bại', normalizeApiError(err));
+    } finally {
+      setAlertActionLoading(null);
+    }
+  };
+
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editDoc || !canEdit) return;
+    if (!editDoc || !canEditDoc(editDoc)) return;
     setEditSaving(true);
     try {
       const payload: Record<string, unknown> = {
@@ -692,7 +843,7 @@ export default function DocumentsPage() {
         department: editDepartment.trim(),
         category: editCategory,
         description: editDescription.trim(),
-        isConfidential: editConfidential,
+        ...(canManageDoc(editDoc) ? { isConfidential: editConfidential } : {}),
       };
       const contentModified = editContent !== editOriginalContent;
       if (
@@ -705,23 +856,32 @@ export default function DocumentsPage() {
       }
 
       const res = await apiClient.patch<
-        Document & { alertTriggered?: boolean; incidentCode?: string }
+        Document & {
+          alertTriggered?: boolean;
+          incidentId?: string;
+          incidentCode?: string;
+          recoveryCode?: string;
+        }
       >(`/documents/${editDoc._id}`, payload, {
         mockFallback: false,
         timeoutMs: 30_000,
       });
       await refetch();
+      emitDataSync(res.data?.alertTriggered ? 'document-tampered' : 'document-updated');
 
       if (res.data?.alertTriggered) {
         const inc = res.data.incidentCode ?? 'INC-NEW';
+        setActiveTamperAlert({
+          documentId: editDoc._id,
+          title: editTitle.trim() || editDoc.title,
+          incidentId: res.data.incidentId,
+          incidentCode: inc,
+          recoveryCode: res.data.recoveryCode,
+        });
         toast.warning(
           `Cảnh báo sai lệch SHA-256 (${inc})`,
-          `Đã phát hiện thay đổi nội dung "${editTitle}", tự động tạo sự cố bảo mật & gửi cảnh báo Gmail.`,
+          `Sự cố đã mở ở Chuông cảnh báo & Trung tâm Sự cố, đồng thời chuẩn bị sẵn điểm khôi phục bản gốc.`,
         );
-        setBanner({
-          type: 'warning',
-          text: `🚨 Cảnh báo toàn vẹn SHA-256: Nội dung "${editTitle}" đã thay đổi so với bản gốc → Đã lập sự cố ${inc}, cập nhật chuông thông báo & gửi Gmail cảnh báo.`,
-        });
       } else {
         toast.success(
           'Đã cập nhật tài liệu',
@@ -749,7 +909,7 @@ export default function DocumentsPage() {
   };
 
   const handleConfirmDelete = async () => {
-    if (!deleteTargetDoc || !canDelete) return;
+    if (!deleteTargetDoc || !canManageDoc(deleteTargetDoc)) return;
     setDeleting(true);
     try {
       await apiClient.delete(`/documents/${deleteTargetDoc._id}`, {
@@ -759,12 +919,13 @@ export default function DocumentsPage() {
       toast.success('Đã xóa tài liệu', `"${deleteTargetDoc.title}" đã được gỡ khỏi kho hoạt động.`);
       setBanner({
         type: 'warning',
-        text: `Đã xóa tài liệu "${deleteTargetDoc.title}" khỏi Document Vault.`,
+        text: `Đã xóa tài liệu "${deleteTargetDoc.title}" khỏi Kho tài liệu.`,
       });
       if (selectedDoc?._id === deleteTargetDoc._id) setSelectedDoc(null);
       if (previewDoc?._id === deleteTargetDoc._id) closePreviewModal();
       setDeleteTargetDoc(null);
       await refetch();
+      emitDataSync('document-deleted');
     } catch (err) {
       const msg = normalizeApiError(err);
       toast.error('Xóa tài liệu thất bại', msg);
@@ -781,18 +942,67 @@ export default function DocumentsPage() {
         integrityStatus: 'tampered',
         healthScore: 25,
       });
-    } catch {
-      // Bỏ qua lỗi mạng khi chạy standalone mock vì đã cập nhật trạng thái cách ly cục bộ
+      await refetch();
+      emitDataSync('document-quarantined');
+    } catch (err) {
+      toast.error('Không thể cách ly', normalizeApiError(err));
+      return;
     }
 
     toast.warning(
       'Đã cách ly tài liệu',
-      `"${doc.title}" đã được chuyển vào vùng kiểm dịch (Quarantined).`,
+      `"${doc.title}" đã được chuyển vào vùng kiểm dịch và lập sự cố bảo mật.`,
     );
     setBanner({
       type: 'warning',
       text: `Đã cách ly tài liệu "${doc.title}" vào vùng kiểm dịch (Quarantined).`,
     });
+  };
+
+  const handleOpenDetail = (doc: Document) => {
+    setSelectedDoc(doc);
+    setOverrideFolderPath(doc.folderPath?.trim() || 'Tài liệu chung');
+  };
+
+  const handleUpdateFolder = async (doc: Document) => {
+    const targetFolder = overrideFolderPath.trim();
+    if (!targetFolder || savingFolder || !canEditDoc(doc)) return;
+    setSavingFolder(true);
+    try {
+      const currentFolder = doc.folderPath?.trim() || 'Tài liệu chung';
+      const approveReview = Boolean(
+        isNeedsClassificationReview(doc) && targetFolder === currentFolder,
+      );
+      const res = await apiClient.patch<Document>(
+        `/documents/${doc._id}/folder`,
+        { folderPath: targetFolder, approveReview },
+        { mockFallback: false },
+      );
+      const updatedDoc = res.data;
+      setSelectedDoc(updatedDoc);
+      setOverrideFolderPath(updatedDoc.folderPath?.trim() || targetFolder);
+      setAddedDocuments((prev) =>
+        prev.map((item) => (item._id === doc._id ? updatedDoc : item)),
+      );
+      await refetch();
+      emitDataSync('folder-updated');
+      toast.success(
+        approveReview ? 'Đã duyệt phân loại thư mục' : 'Đã cập nhật thư mục tài liệu',
+        `"${doc.title}" → ${updatedDoc.folderPath || targetFolder}`,
+      );
+      setBanner({
+        type: 'success',
+        text: approveReview
+          ? `Đã xác nhận phân loại AI cho "${doc.title}" tại thư mục "${updatedDoc.folderPath || targetFolder}".`
+          : `Đã chuyển "${doc.title}" sang thư mục "${updatedDoc.folderPath || targetFolder}".`,
+      });
+    } catch (err) {
+      const msg = normalizeApiError(err);
+      toast.error('Không thể cập nhật thư mục', msg);
+      setBanner({ type: 'error', text: msg });
+    } finally {
+      setSavingFolder(false);
+    }
   };
 
   const handleRunPdfIntelligence = async (
@@ -962,14 +1172,16 @@ export default function DocumentsPage() {
       const res = await apiClient.upload<Document>('/documents', formData, {
         mockFallback: false,
       });
+      setVaultScope('mine');
       setAddedDocuments((prev) => [res.data, ...prev]);
+      emitDataSync('document-uploaded');
       toast.success(
-        'Upload & xác thực SHA-256 thành công',
+        'Tải lên & xác thực SHA-256 thành công',
         newDocument.originalFileName,
       );
       setBanner({
         type: 'success',
-        text: `Đã tải lên và xác thực SHA-256 cho "${newDocument.originalFileName}".`,
+        text: `Đã tải lên "${newDocument.originalFileName}" vào mục Tài liệu của tôi (Riêng tư) và tự động phân loại thư mục.`,
       });
       setUploadModalOpen(false);
       resetUploadModal();
@@ -991,53 +1203,65 @@ export default function DocumentsPage() {
       render: (doc) => {
         const folderName = doc.folderPath?.trim() || 'Tài liệu chung';
         const folderTheme = getFolderTheme(folderName);
+        const needsReview = isNeedsClassificationReview(doc);
+        const aiConfidence = getAiConfidencePercent(doc);
         return (
           <button
             type="button"
             onClick={() => void handleOpenPreview(doc)}
             title="Bấm để xem nội dung tệp"
-            className="group flex items-center gap-3.5 min-w-[260px] text-left cursor-pointer"
+            className="group flex items-center gap-3 min-w-[200px] max-w-[360px] text-left cursor-pointer"
           >
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E6EEF6] dark:bg-[#222D3D] text-[#36537E] dark:text-[#8FB3E6] group-hover:bg-[#D8E5F2] dark:group-hover:bg-[#2B394F] transition-colors">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E6EEF6] dark:bg-[#222D3D] text-[#36537E] dark:text-[#8FB3E6] group-hover:bg-[#D8E5F2] dark:group-hover:bg-[#2B394F] transition-colors">
               {doc.isConfidential ? (
-                <FileLock2 className="h-5 w-5" />
+                <FileLock2 className="h-4.5 w-4.5" />
               ) : isCsvDocument(doc) ? (
-                <Table2 className="h-5 w-5" />
+                <Table2 className="h-4.5 w-4.5" />
               ) : (
-                <FileText className="h-5 w-5" />
+                <FileText className="h-4.5 w-4.5" />
               )}
             </div>
             <div className="min-w-0 space-y-1">
-              <div className="flex items-center gap-2">
-                <p className="truncate text-[15px] font-semibold text-[#24231F] dark:text-[#EAE8E3] group-hover:text-[#36537E] dark:group-hover:text-[#8FB3E6] group-hover:underline underline-offset-4 transition-colors max-w-[320px]">
+              <div className="flex items-center gap-1.5">
+                <p className="truncate text-[14.5px] font-semibold text-[#24231F] dark:text-[#EAE8E3] group-hover:text-[#36537E] dark:group-hover:text-[#8FB3E6] group-hover:underline underline-offset-4 transition-colors max-w-[220px] xl:max-w-[270px]">
                   {doc.title}
                 </p>
-                {Boolean(
-                  doc.metadata?.driveFileId ||
-                    doc.metadata?.source === 'google_drive' ||
-                    doc.tags?.includes('google-drive'),
-                ) ? (
+                {doc.isOwner === false ? (
                   <span
-                    title="Tài liệu Google Drive cá nhân — chỉ riêng bạn nhìn thấy"
-                    className="inline-flex shrink-0 items-center rounded-md bg-[#E5F0F5] dark:bg-[#1F2F38] border border-[#C1DCE8] dark:border-[#304A57] px-1.5 py-0.5 text-[11px] font-semibold text-[#2B5D75] dark:text-[#8BC2DC]"
+                    title={`Được chia sẻ bởi ${doc.ownerEmail || 'chủ sở hữu'}`}
+                    className={[
+                      'inline-flex shrink-0 items-center rounded-md border px-1.5 py-0.5 text-[10.5px] font-semibold',
+                      doc.accessLevel === 'edit'
+                        ? 'bg-[#E6F2EC] dark:bg-[#1E332A] border-[#C2DFD0] dark:border-[#2E4D40] text-[#21634A] dark:text-[#86CFAF]'
+                        : 'bg-[#E6EEF6] dark:bg-[#222D3D] border-[#C6D6E8] dark:border-[#33445C] text-[#2E4A73] dark:text-[#96B8E5]',
+                    ].join(' ')}
                   >
-                    <Lock className="mr-0.5 h-3 w-3" />
-                    Drive cá nhân
+                    <Users className="mr-0.5 h-3 w-3" />
+                    {doc.accessLevel === 'edit' ? 'Được chia sẻ · Sửa' : 'Được chia sẻ · Xem'}
                   </span>
-                ) : doc.isConfidential ? (
+                ) : doc.visibility === 'shared_org' ? (
                   <span
-                    title="Tài liệu tối mật — ẩn với thành viên khác"
-                    className="inline-flex shrink-0 items-center rounded-md bg-[#F7EFE0] dark:bg-[#332A1D] border border-[#E6D4B2] dark:border-[#4F402A] px-1.5 py-0.5 text-[11px] font-semibold text-[#8F5312] dark:text-[#E2B474]"
+                    title="Đang chia sẻ toàn tổ chức (mọi tài khoản được chỉ xem)"
+                    className="inline-flex shrink-0 items-center rounded-md bg-[#E6F2EC] dark:bg-[#1E332A] border border-[#C2DFD0] dark:border-[#2E4D40] px-1.5 py-0.5 text-[10.5px] font-semibold text-[#21634A] dark:text-[#86CFAF]"
                   >
-                    <Lock className="mr-0.5 h-3 w-3" />
-                    Tối mật
+                    <Globe className="mr-0.5 h-3 w-3" />
+                    Toàn tổ chức
+                  </span>
+                ) : (doc.sharedWith?.length ?? 0) > 0 ? (
+                  <span
+                    title={`Đã chia sẻ với ${doc.sharedWith?.length} người`}
+                    className="inline-flex shrink-0 items-center rounded-md bg-[#E6EEF6] dark:bg-[#222D3D] border border-[#C6D6E8] dark:border-[#33445C] px-1.5 py-0.5 text-[10.5px] font-semibold text-[#2E4A73] dark:text-[#96B8E5]"
+                  >
+                    <Users className="mr-0.5 h-3 w-3" />
+                    Chia sẻ ({doc.sharedWith?.length})
                   </span>
                 ) : (
                   <span
-                    title="Tài liệu Kho chung doanh nghiệp"
-                    className="inline-flex shrink-0 items-center rounded-md bg-[#EAE7E0] dark:bg-[#2A2D33] border border-[#D8D4CA] dark:border-[#3D424D] px-1.5 py-0.5 text-[11px] font-medium text-[#57534E] dark:text-[#A8A49B]"
+                    title="Tài liệu riêng tư — chỉ bạn nhìn thấy cho tới khi bạn bấm Chia sẻ"
+                    className="inline-flex shrink-0 items-center rounded-md bg-[#EAE7E0] dark:bg-[#2A2D33] border border-[#D8D4CA] dark:border-[#3D424D] px-1.5 py-0.5 text-[10.5px] font-medium text-[#57534E] dark:text-[#A8A49B]"
                   >
-                    Kho chung
+                    <Lock className="mr-0.5 h-2.5 w-2.5" />
+                    Riêng tư
                   </span>
                 )}
               </div>
@@ -1048,6 +1272,16 @@ export default function DocumentsPage() {
                   <FolderOpen className="h-3 w-3 shrink-0" />
                   {folderName}
                 </span>
+                {needsReview && (
+                  <span
+                    title="Độ tin cậy phân loại tự động thấp — cần bạn xem và xác nhận thư mục"
+                    className="inline-flex items-center gap-1 rounded-md border border-[#E6D4B2] dark:border-[#4F402A] bg-[#F7EFE0] dark:bg-[#332A1D] px-2 py-0.5 text-[11px] font-semibold text-[#8F5312] dark:text-[#E2B474]"
+                  >
+                    <Sparkles className="h-3 w-3 shrink-0" />
+                    Chờ duyệt thư mục
+                    {aiConfidence !== null ? ` · ${aiConfidence}%` : ''}
+                  </span>
+                )}
                 <span className="font-mono font-medium">
                   {getFileExtension(doc)} • {formatBytes(doc.fileSize)}
                 </span>
@@ -1102,11 +1336,14 @@ export default function DocumentsPage() {
       render: (doc, rowIndex) => {
         const isQuarantined = getVaultStatus(doc) === 'quarantined';
         const isMenuOpen = openMenuDocId === doc._id;
+        const rowCanEdit = canEditDoc(doc);
+        const rowCanManage = canManageDoc(doc);
+        const needsReview = isNeedsClassificationReview(doc);
         const openUpward =
           statusFilteredDocs.length > 2 &&
           rowIndex >= statusFilteredDocs.length - 2;
         return (
-          <div className="relative flex items-center justify-end gap-1.5 whitespace-nowrap">
+          <div className="relative flex items-center justify-end gap-1 whitespace-nowrap">
             <Button
               variant="primary"
               size="sm"
@@ -1116,7 +1353,7 @@ export default function DocumentsPage() {
             >
               Xem
             </Button>
-            {canEdit && (
+            {rowCanEdit && (
               <Button
                 variant="secondary"
                 size="sm"
@@ -1127,6 +1364,16 @@ export default function DocumentsPage() {
                 Sửa
               </Button>
             )}
+            {rowCanManage && (
+              <button
+                type="button"
+                onClick={() => setShareDoc(doc)}
+                title="Chia sẻ tài liệu cho người khác"
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#D4D0C5] dark:border-[#3D434F] bg-[#FAF9F5] dark:bg-[#2A2E36] text-[#36537E] dark:text-[#8FB3E6] hover:bg-[#E6EEF6] dark:hover:bg-[#242E3E] transition-colors cursor-pointer"
+              >
+                <Share2 className="h-3.5 w-3.5" />
+              </button>
+            )}
             <div className="relative">
               <button
                 type="button"
@@ -1136,7 +1383,7 @@ export default function DocumentsPage() {
                 }}
                 aria-label={`Thêm thao tác cho ${doc.title}`}
                 aria-expanded={isMenuOpen}
-                className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#D4D0C5] dark:border-[#3D434F] bg-[#FAF9F5] dark:bg-[#2A2E36] text-[#57534E] dark:text-[#C5C2B9] hover:bg-[#EFECE5] dark:hover:bg-[#343943] transition-colors cursor-pointer"
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#D4D0C5] dark:border-[#3D434F] bg-[#FAF9F5] dark:bg-[#2A2E36] text-[#57534E] dark:text-[#C5C2B9] hover:bg-[#EFECE5] dark:hover:bg-[#343943] transition-colors cursor-pointer"
               >
                 <MoreHorizontal className="h-4 w-4" />
               </button>
@@ -1145,15 +1392,80 @@ export default function DocumentsPage() {
                 <div
                   onClick={(e) => e.stopPropagation()}
                   className={[
-                    'absolute right-0 z-30 w-52 overflow-hidden rounded-xl border border-[#D4D0C5] dark:border-[#3A404B] bg-[#FAF9F5] dark:bg-[#23262C] p-1.5 shadow-xl text-left',
-                    openUpward ? 'bottom-10' : 'top-10',
+                    'absolute right-0 z-30 w-56 overflow-hidden rounded-xl border border-[#D4D0C5] dark:border-[#3A404B] bg-[#FAF9F5] dark:bg-[#23262C] p-1.5 shadow-xl text-left',
+                    openUpward ? 'bottom-9' : 'top-9',
                   ].join(' ')}
                 >
+                  {needsReview && rowCanEdit && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpenMenuDocId(null);
+                        handleOpenDetail(doc);
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-semibold text-[#8F5312] dark:text-[#E2B474] hover:bg-[#F7EFE0] dark:hover:bg-[#332A1D] cursor-pointer"
+                    >
+                      <Sparkles className="h-4 w-4" />
+                      Duyệt thư mục
+                    </button>
+                  )}
+                  {!needsReview && rowCanEdit && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpenMenuDocId(null);
+                        handleOpenDetail(doc);
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-[#36537E] dark:text-[#8FB3E6] hover:bg-[#E6EEF6] dark:hover:bg-[#242E3E] cursor-pointer"
+                    >
+                      <FolderOpen className="h-4 w-4" />
+                      Đổi / Duyệt thư mục
+                    </button>
+                  )}
+                  {rowCanManage && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpenMenuDocId(null);
+                        setShareDoc(doc);
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-semibold text-[#36537E] dark:text-[#8FB3E6] hover:bg-[#E6EEF6] dark:hover:bg-[#242E3E] cursor-pointer"
+                    >
+                      <Share2 className="h-4 w-4" />
+                      Chia sẻ &amp; Phân quyền
+                    </button>
+                  )}
+                  {isQuarantined && rowCanManage && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpenMenuDocId(null);
+                        void handleQuickRecover(doc._id, doc.title);
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-semibold text-[#21634A] dark:text-[#86CFAF] hover:bg-[#E6F2EC] dark:hover:bg-[#1E332A] cursor-pointer"
+                    >
+                      <RotateCcw className="h-4 w-4" />
+                      Khôi phục bản gốc 1-Click
+                    </button>
+                  )}
+                  {isQuarantined && rowCanManage && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpenMenuDocId(null);
+                        void handleQuickReseal(doc._id, doc.title);
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-[#36537E] dark:text-[#8FB3E6] hover:bg-[#E6EEF6] dark:hover:bg-[#242E3E] cursor-pointer"
+                    >
+                      <ShieldCheck className="h-4 w-4" />
+                      Chấp nhận &amp; Niêm phong v+1
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {
                       setOpenMenuDocId(null);
-                      setSelectedDoc(doc);
+                      handleOpenDetail(doc);
                     }}
                     className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-[#24231F] dark:text-[#E6E4DF] hover:bg-[#EFECE5] dark:hover:bg-[#2F343D] cursor-pointer"
                   >
@@ -1182,7 +1494,7 @@ export default function DocumentsPage() {
                     <Download className="h-4 w-4 text-[#6B665E]" />
                     Tải xuống tệp
                   </button>
-                  {canEdit && (
+                  {rowCanManage && (
                     <button
                       type="button"
                       disabled={isQuarantined}
@@ -1196,10 +1508,10 @@ export default function DocumentsPage() {
                       {isQuarantined ? 'Đã cách ly' : 'Cách ly kiểm dịch'}
                     </button>
                   )}
-                  {canDelete && (
+                  {rowCanManage && (
                     <div className="my-1 border-t border-[#E5E2D9] dark:border-[#323741]" />
                   )}
-                  {canDelete && (
+                  {rowCanManage && (
                     <button
                       type="button"
                       onClick={() => {
@@ -1231,46 +1543,203 @@ export default function DocumentsPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl sm:text-[28px] font-bold tracking-tight text-slate-900 dark:text-white">
+            <h1 className="text-2xl sm:text-[28px] font-bold tracking-tight text-[#24231F] dark:text-[#EAE8E3]">
               Kho tài liệu
             </h1>
             <span
               className={`rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wide ${ROLE_COLORS[userRole]}`}
             >
-              {ROLE_LABELS[userRole]}:{' '}
-              {canDelete ? 'Xem • Sửa • Xóa' : canEdit ? 'Xem • Sửa' : 'Chỉ xem'}
+              {ROLE_LABELS[userRole]}
             </span>
           </div>
-          <p className="mt-1.5 text-[15px] text-slate-600 dark:text-slate-300">
-            Tự động phân loại thư mục gọn gàng cho cả tài liệu cũ &amp; mới thêm — bấm trực tiếp vào tên tệp để xem nội dung.
+          <p className="mt-1.5 text-[14.5px] text-[#57534E] dark:text-[#A8A49B]">
+            Tài liệu mặc định riêng tư — chỉ người được bạn chia sẻ mới có thể xem hoặc chỉnh sửa.
           </p>
         </div>
 
-        {canEdit && (
-          <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Button
+            variant="secondary"
+            size="md"
+            loading={organizingAll}
+            onClick={() => void handleOrganizeAll()}
+            leftIcon={<FolderKanban className="h-4 w-4 text-[#36537E] dark:text-[#8FB3E6]" />}
+          >
+            {organizingAll ? 'Đang sắp xếp...' : 'Tự động sắp xếp'}
+          </Button>
+          <Button
+            variant="primary"
+            size="md"
+            onClick={() => {
+              resetUploadModal();
+              setUploadModalOpen(true);
+            }}
+            leftIcon={<Upload className="h-4 w-4" />}
+          >
+            Tải tài liệu lên
+          </Button>
+        </div>
+      </div>
+
+      {/* Scope Tabs: Tài liệu của tôi | Được chia sẻ với tôi | (Admin) Quản trị toàn kho */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#DCD8CE] dark:border-[#2F343D] pb-3">
+        <div
+          role="tablist"
+          aria-label="Phạm vi kho tài liệu"
+          className="inline-flex flex-wrap items-center gap-1 rounded-xl bg-[#EAE7E0] dark:bg-[#1A1C20] p-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={vaultScope === 'mine'}
+            onClick={() => {
+              setVaultScope('mine');
+              setAddedDocuments([]);
+              setSelectedFolder('all');
+              setStatusFilter('all');
+            }}
+            className={[
+              'inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold transition-all cursor-pointer',
+              vaultScope === 'mine'
+                ? 'bg-[#FAF9F5] dark:bg-[#2A2E36] text-[#24231F] dark:text-[#EAE8E3] shadow-2xs'
+                : 'text-[#57534E] dark:text-[#9E9A90] hover:text-[#24231F] dark:hover:text-[#EAE8E3]',
+            ].join(' ')}
+          >
+            <Lock className="h-3.5 w-3.5 text-[#36537E] dark:text-[#8FB3E6]" />
+            Tài liệu của tôi
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={vaultScope === 'shared'}
+            onClick={() => {
+              setVaultScope('shared');
+              setAddedDocuments([]);
+              setSelectedFolder('all');
+              setStatusFilter('all');
+            }}
+            className={[
+              'inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold transition-all cursor-pointer',
+              vaultScope === 'shared'
+                ? 'bg-[#FAF9F5] dark:bg-[#2A2E36] text-[#24231F] dark:text-[#EAE8E3] shadow-2xs'
+                : 'text-[#57534E] dark:text-[#9E9A90] hover:text-[#24231F] dark:hover:text-[#EAE8E3]',
+            ].join(' ')}
+          >
+            <Users className="h-3.5 w-3.5 text-[#21634A] dark:text-[#86CFAF]" />
+            Được chia sẻ với tôi
+          </button>
+
+          {isAdmin && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={vaultScope === 'all'}
+              onClick={() => {
+                setVaultScope('all');
+                setAddedDocuments([]);
+                setSelectedFolder('all');
+                setStatusFilter('all');
+              }}
+              className={[
+                'inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold transition-all cursor-pointer',
+                vaultScope === 'all'
+                  ? 'bg-[#FAF9F5] dark:bg-[#2A2E36] text-[#24231F] dark:text-[#EAE8E3] shadow-2xs'
+                  : 'text-[#57534E] dark:text-[#9E9A90] hover:text-[#24231F] dark:hover:text-[#EAE8E3]',
+              ].join(' ')}
+            >
+              <Globe className="h-3.5 w-3.5 text-[#8F5312] dark:text-[#E2B474]" />
+              Quản trị toàn kho
+            </button>
+          )}
+        </div>
+
+        <span className="text-xs text-[#6B665E] dark:text-[#969288]">
+          {vaultScope === 'mine'
+            ? 'Chỉ hiển thị các tệp do bạn sở hữu'
+            : vaultScope === 'shared'
+              ? 'Các tệp tài khoản khác đã chủ động chia sẻ cho bạn'
+              : 'Toàn bộ tài liệu đang lưu trữ trên hệ thống (chế độ Admin)'}
+        </span>
+      </div>
+
+      {/* Connected SHA-256 Tamper Alert Action Bar (shows immediately after editing content!) */}
+      {activeTamperAlert && (
+        <div
+          role="alert"
+          className="flex flex-col gap-3 rounded-2xl border border-[#E5C2C7] dark:border-[#523238] bg-[#F7E7E9] dark:bg-[#362125] p-4 text-[#8E2F3B] dark:text-[#F0B4BC] lg:flex-row lg:items-center lg:justify-between"
+        >
+          <div className="flex items-start gap-3">
+            <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#A63A48] text-[#FAF9F5]">
+              <ShieldAlert className="h-5 w-5" />
+            </div>
+            <div className="space-y-0.5">
+              <p className="text-sm font-bold text-[#7A232E] dark:text-[#F5C6CC]">
+                Phát hiện thay đổi lệch SHA-256 ({activeTamperAlert.incidentCode}) — Sự cố đang MỞ
+              </p>
+              <p className="text-xs leading-relaxed">
+                Nội dung <strong>&ldquo;{activeTamperAlert.title}&rdquo;</strong> khác với bản niêm phong gốc. Hệ thống giám sát đã cập nhật <strong>Chuông cảnh báo</strong>, gửi email và chuẩn bị sẵn điểm khôi phục{' '}
+                <code className="rounded bg-black/5 px-1.5 py-0.5 font-mono font-semibold">
+                  {activeTamperAlert.recoveryCode ?? 'Safe Recovery'}
+                </code>
+                . Chọn hướng xử lý ngay bên dưới:
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <Button
               variant="secondary"
-              size="md"
-              loading={organizingAll}
-              onClick={() => void handleOrganizeAll()}
-              leftIcon={<FolderKanban className="h-4 w-4 text-blue-600 dark:text-blue-400" />}
+              size="sm"
+              onClick={() =>
+                router.push(
+                  activeTamperAlert.incidentId
+                    ? `${ROUTES.INCIDENTS}?incidentId=${activeTamperAlert.incidentId}`
+                    : ROUTES.INCIDENTS,
+                )
+              }
+              leftIcon={<ExternalLink className="h-3.5 w-3.5" />}
             >
-              {organizingAll ? 'Đang sắp xếp...' : 'Tự động sắp xếp'}
+              Xem sự cố
             </Button>
             <Button
               variant="primary"
-              size="md"
-              onClick={() => {
-                resetUploadModal();
-                setUploadModalOpen(true);
-              }}
-              leftIcon={<Upload className="h-4 w-4" />}
+              size="sm"
+              loading={alertActionLoading === 'recover'}
+              onClick={() =>
+                void handleQuickRecover(
+                  activeTamperAlert.documentId,
+                  activeTamperAlert.title,
+                )
+              }
+              leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
             >
-              Tải tài liệu lên
+              Khôi phục bản gốc 1-Click
             </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              loading={alertActionLoading === 'reseal'}
+              onClick={() =>
+                void handleQuickReseal(
+                  activeTamperAlert.documentId,
+                  activeTamperAlert.title,
+                )
+              }
+              leftIcon={<ShieldCheck className="h-3.5 w-3.5" />}
+            >
+              Chấp nhận &amp; Niêm phong mới
+            </Button>
+            <button
+              type="button"
+              onClick={() => setActiveTamperAlert(null)}
+              className="px-2 py-1 text-xs font-semibold opacity-75 hover:opacity-100 cursor-pointer"
+            >
+              Ẩn
+            </button>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Status Banner */}
       {banner && (
@@ -1569,7 +2038,7 @@ export default function DocumentsPage() {
               >
                 Xem toàn bộ Kho tài liệu
               </Button>
-            ) : canEdit ? (
+            ) : vaultScope === 'mine' ? (
               <Button
                 variant="primary"
                 size="sm"
@@ -1784,7 +2253,21 @@ export default function DocumentsPage() {
                 <Button variant="secondary" size="sm" onClick={() => router.push(chatDocumentHref(selectedDoc._id))}
                   leftIcon={<MessagesSquare className="size-4" />}>Hỏi AI theo tài liệu</Button>
               )}
-              {canEdit && (
+              {canManageDoc(selectedDoc) && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    const target = selectedDoc;
+                    setSelectedDoc(null);
+                    setShareDoc(target);
+                  }}
+                  leftIcon={<Share2 className="h-4 w-4" />}
+                >
+                  Chia sẻ
+                </Button>
+              )}
+              {canEditDoc(selectedDoc) && (
                 <Button
                   variant="secondary"
                   loading={aiActionLoading === 'classify'}
@@ -1795,7 +2278,7 @@ export default function DocumentsPage() {
                   Chuẩn hóa tên PDF AI
                 </Button>
               )}
-              {canEdit && (
+              {canEditDoc(selectedDoc) && (
                 <Button
                   variant="primary"
                   loading={aiActionLoading === 'invoice'}
@@ -1813,7 +2296,7 @@ export default function DocumentsPage() {
               >
                 Tải xuống
               </Button>
-              {canEdit && (
+              {canManageDoc(selectedDoc) && (
                 <Button
                   variant="danger"
                   disabled={getVaultStatus(selectedDoc) === 'quarantined'}
@@ -1854,52 +2337,157 @@ export default function DocumentsPage() {
             </div>
 
             {selectedDoc.description && (
-              <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+              <p className="text-xs leading-relaxed text-[#57534E] dark:text-[#A8A49B]">
                 {selectedDoc.description}
               </p>
             )}
 
-            <div className="grid grid-cols-1 gap-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 p-4 text-[13px] sm:grid-cols-2">
+            {/* Phân loại AI & Duyệt / Đổi thư mục */}
+            {(() => {
+              const currentFolder = selectedDoc.folderPath?.trim() || 'Tài liệu chung';
+              const aiConfidence = getAiConfidencePercent(selectedDoc);
+              const needsReview = isNeedsClassificationReview(selectedDoc);
+              const sourceLabel = getClassificationSourceLabel(selectedDoc);
+              const folderChoices = (STANDARD_SMART_FOLDERS as readonly string[]).includes(currentFolder)
+                ? [...STANDARD_SMART_FOLDERS]
+                : [currentFolder, ...STANDARD_SMART_FOLDERS];
+
+              return (
+                <div
+                  className={[
+                    'rounded-xl border p-4 space-y-3 text-[13px]',
+                    needsReview
+                      ? 'border-[#E6D4B2] dark:border-[#4F402A] bg-[#F7EFE0]/75 dark:bg-[#332A1D]/70'
+                      : 'border-[#DFDCD3] dark:border-[#323741] bg-[#FAF9F5] dark:bg-[#23262C]',
+                  ].join(' ')}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Sparkles
+                        className={
+                          needsReview
+                            ? 'h-4 w-4 text-[#8F5312] dark:text-[#E2B474]'
+                            : 'h-4 w-4 text-[#36537E] dark:text-[#8FB3E6]'
+                        }
+                      />
+                      <h3 className="text-sm font-bold text-[#24231F] dark:text-[#EAE8E3]">
+                        Phân loại AI
+                      </h3>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {needsReview && (
+                        <span className="inline-flex items-center gap-1 rounded-md border border-[#E6D4B2] dark:border-[#4F402A] bg-[#FAF9F5] dark:bg-[#2A2319] px-2 py-0.5 text-[11px] font-semibold text-[#8F5312] dark:text-[#E2B474]">
+                          Chờ duyệt thư mục
+                        </span>
+                      )}
+                      {aiConfidence !== null && (
+                        <span className="inline-flex items-center rounded-md border border-[#C6D6E8] dark:border-[#33445C] bg-[#E6EEF6] dark:bg-[#222D3D] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#2E4A73] dark:text-[#96B8E5]">
+                          Độ tin cậy {aiConfidence}%
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div>
+                      <p className="text-[11.5px] font-medium text-[#6B665E] dark:text-[#969288]">
+                        Thư mục hiện tại
+                      </p>
+                      <p className="mt-0.5 inline-flex items-center gap-1.5 font-semibold text-[#36537E] dark:text-[#8FB3E6]">
+                        <FolderOpen className="h-3.5 w-3.5 shrink-0" />
+                        {currentFolder}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[11.5px] font-medium text-[#6B665E] dark:text-[#969288]">
+                        Độ tin cậy AI
+                      </p>
+                      <p className="mt-0.5 font-mono font-semibold text-[#24231F] dark:text-[#EAE8E3]">
+                        {aiConfidence !== null ? `${aiConfidence}%` : 'Chưa chấm điểm'}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[11.5px] font-medium text-[#6B665E] dark:text-[#969288]">
+                        Nguồn phân loại
+                      </p>
+                      <p className="mt-0.5 font-semibold text-[#24231F] dark:text-[#EAE8E3]">
+                        {sourceLabel}
+                      </p>
+                    </div>
+                    <div className="sm:col-span-3">
+                      <p className="text-[11.5px] font-medium text-[#6B665E] dark:text-[#969288]">
+                        Lý do
+                      </p>
+                      <p className="mt-0.5 text-[#3F3C36] dark:text-[#D4D1C9]">
+                        {selectedDoc.organizedReason || 'Phân loại tự động theo nội dung tài liệu'}
+                      </p>
+                    </div>
+                  </div>
+
+                  {canEditDoc(selectedDoc) && (
+                    <div className="border-t border-[#E5E2D9] dark:border-[#323741] pt-3 space-y-1.5">
+                      <label
+                        htmlFor="vault-folder-override-select"
+                        className="block text-xs font-semibold text-[#24231F] dark:text-[#EAE8E3]"
+                      >
+                        Đổi / Duyệt thư mục
+                      </label>
+                      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                        <select
+                          id="vault-folder-override-select"
+                          value={overrideFolderPath}
+                          onChange={(e) => setOverrideFolderPath(e.target.value)}
+                          disabled={savingFolder}
+                          className="h-9 flex-1 rounded-lg border border-[#D4D0C5] dark:border-[#3A404B] bg-[#FAF9F5] dark:bg-[#1C1E22] px-3 text-sm text-[#24231F] dark:text-[#EAE8E3] focus:border-[#36537E] focus:outline-none"
+                        >
+                          {folderChoices.map((folderName) => (
+                            <option key={folderName} value={folderName}>
+                              {folderName}
+                            </option>
+                          ))}
+                        </select>
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          loading={savingFolder}
+                          onClick={() => void handleUpdateFolder(selectedDoc)}
+                          leftIcon={<Check className="h-3.5 w-3.5" />}
+                        >
+                          Xác nhận thư mục
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+
+            <div className="grid grid-cols-1 gap-3.5 rounded-xl border border-[#DFDCD3] dark:border-[#323741] bg-[#F2F0EB] dark:bg-[#1C1E22] p-4 text-[13px] sm:grid-cols-2">
               <div>
-                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Thư mục thông minh</p>
-                <p className="mt-1 inline-flex items-center gap-1.5 font-semibold text-blue-700 dark:text-blue-400">
-                  <FolderOpen className="h-4 w-4 shrink-0" />
-                  {selectedDoc.folderPath?.trim() || 'Tài liệu chung'}
-                </p>
-              </div>
-              <div>
-                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Phòng ban</p>
-                <p className="mt-1 font-semibold text-slate-900 dark:text-slate-100">
+                <p className="text-xs font-medium text-[#6B665E] dark:text-[#969288]">Phòng ban</p>
+                <p className="mt-1 font-semibold text-[#24231F] dark:text-[#EAE8E3]">
                   {selectedDoc.department}
                 </p>
               </div>
               <div>
-                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Phân loại &amp; Phiên bản</p>
-                <p className="mt-1 font-semibold text-slate-900 dark:text-slate-100">
+                <p className="text-xs font-medium text-[#6B665E] dark:text-[#969288]">Phân loại &amp; Phiên bản</p>
+                <p className="mt-1 font-semibold text-[#24231F] dark:text-[#EAE8E3]">
                   {DOCUMENT_CATEGORY_LABELS[selectedDoc.category]} • v
                   {selectedDoc.currentVersion}
                 </p>
               </div>
               <div>
-                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Định dạng &amp; Dung lượng</p>
-                <p className="mt-1 font-mono text-slate-900 dark:text-slate-100">
+                <p className="text-xs font-medium text-[#6B665E] dark:text-[#969288]">Định dạng &amp; Dung lượng</p>
+                <p className="mt-1 font-mono text-[#24231F] dark:text-[#EAE8E3]">
                   {getFileExtension(selectedDoc)} ({formatBytes(selectedDoc.fileSize)})
                 </p>
               </div>
               <div>
-                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Ngày hết hạn</p>
-                <p className="mt-1 font-mono text-slate-900 dark:text-slate-100">
+                <p className="text-xs font-medium text-[#6B665E] dark:text-[#969288]">Ngày hết hạn</p>
+                <p className="mt-1 font-mono text-[#24231F] dark:text-[#EAE8E3]">
                   {formatDateTime(selectedDoc.expiresAt)}
                 </p>
               </div>
-              {selectedDoc.organizedReason && (
-                <div>
-                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Lý do phân loại tự động</p>
-                  <p className="mt-1 text-slate-700 dark:text-slate-300">
-                    {selectedDoc.organizedReason}
-                  </p>
-                </div>
-              )}
               <div className="sm:col-span-2">
                 <p className="text-xs font-medium text-slate-500 dark:text-slate-400">SHA-256 hiện tại</p>
                 <p className="mt-1 break-all font-mono text-blue-700 dark:text-blue-400">
@@ -2063,7 +2651,7 @@ export default function DocumentsPage() {
                   Mở tab mới
                 </Button>
               )}
-              {canEdit && (
+              {canEditDoc(previewDoc) && (
                 <Button
                   variant="secondary"
                   size="sm"
@@ -2077,7 +2665,21 @@ export default function DocumentsPage() {
                   Sửa
                 </Button>
               )}
-              {canDelete && (
+              {canManageDoc(previewDoc) && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    const target = previewDoc;
+                    closePreviewModal();
+                    setShareDoc(target);
+                  }}
+                  leftIcon={<Share2 className="h-3.5 w-3.5" />}
+                >
+                  Chia sẻ
+                </Button>
+              )}
+              {canManageDoc(previewDoc) && (
                 <Button
                   variant="danger"
                   size="sm"
@@ -2348,7 +2950,7 @@ export default function DocumentsPage() {
             {/* Clean Footer Bar */}
             <div className="flex flex-col gap-3 border-t border-[#E5E2D9] dark:border-[#323741] pt-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                {editIsTextFile && canDelete && (
+                {editIsTextFile && canManageDoc(editDoc) && (
                   <label className="inline-flex items-center gap-2 text-xs text-[#57534E] dark:text-[#A8A49B] cursor-pointer">
                     <input
                       type="checkbox"
@@ -2381,12 +2983,12 @@ export default function DocumentsPage() {
         )}
       </Modal>
 
-      {/* Delete Confirmation Modal (Chỉ Admin) */}
+      {/* Delete Confirmation Modal */}
       <Modal
         isOpen={Boolean(deleteTargetDoc)}
         onClose={() => setDeleteTargetDoc(null)}
         title="Xác nhận xóa tài liệu"
-        description="Thao tác này chỉ dành cho Admin và sẽ được ghi nhận vào Audit Logs."
+        description="Thao tác này sẽ chuyển tài liệu khỏi kho hoạt động và ghi nhận vào Nhật ký hoạt động."
         size="sm"
         footer={
           deleteTargetDoc && (
@@ -2418,6 +3020,16 @@ export default function DocumentsPage() {
           </div>
         )}
       </Modal>
+
+      {/* Share & Permissions Modal (Google Drive Style) */}
+      <ShareDocumentModal
+        document={shareDoc}
+        onClose={() => setShareDoc(null)}
+        onUpdated={() => {
+          void refetch();
+          emitDataSync('document-shared');
+        }}
+      />
     </div>
   );
 }

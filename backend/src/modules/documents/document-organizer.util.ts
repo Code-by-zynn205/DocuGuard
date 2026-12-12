@@ -201,7 +201,7 @@ export async function classifyDocumentSmart(
         },
         signal: controller.signal,
         body: JSON.stringify({
-          model: appConfig.groqModel || 'llama-3.3-70b-versatile',
+          model: appConfig.groqModel || 'qwen/qwen3.8-27b',
           temperature: 0.1,
           max_tokens: 180,
           response_format: { type: 'json_object' },

@@ -19,6 +19,9 @@ export class ChatCitation {
   })
   documentId!: Types.ObjectId;
 
+  @Prop({ type: String })
+  documentTitle?: string;
+
   @Prop({ required: true })
   versionNumber!: number;
 

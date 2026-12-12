@@ -10,11 +10,14 @@ export class WebClipperController {
 
   @Post('clip')
   async clip(@Body() dto: ClipRequestDto, @CurrentUser() user: AuthenticatedUser) {
-    return this.webClipperService.clipAndSave(dto, user?.id);
+    return this.webClipperService.clipAndSave(dto, user);
   }
 
   @Get('clips')
-  async getClips(@Query('email') email?: string) {
-    return this.webClipperService.getClippedHistory(email);
+  async getClips(
+    @Query('email') email?: string,
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
+    return this.webClipperService.getClippedHistory(email, user);
   }
 }

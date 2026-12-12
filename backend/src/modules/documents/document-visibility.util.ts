@@ -6,19 +6,32 @@ export interface DocumentViewer {
   role?: string;
 }
 
+export interface DocumentShareLike {
+  userId?: unknown;
+  email?: string;
+  fullName?: string;
+  permission?: 'view' | 'edit' | string;
+  sharedBy?: unknown;
+  sharedByEmail?: string;
+  sharedAt?: Date | string;
+}
+
 export interface VisibilityCheckableDocument {
   uploadedBy?: unknown;
   ownerEmail?: string;
+  visibility?: 'private' | 'shared_org' | string;
+  sharedWith?: DocumentShareLike[];
   driveFileId?: string;
   isConfidential?: boolean;
   tags?: string[];
   metadata?: Record<string, unknown>;
 }
 
+export type DocumentScope = 'accessible' | 'mine' | 'shared' | 'org_all';
+export type DocumentAccessLevel = 'owner' | 'edit' | 'view' | 'admin' | 'none';
+
 /**
  * Xác định một tài liệu có phải là tệp đồng bộ từ Google Drive cá nhân hay không.
- * Lưu ý: Tài liệu kho chung lưu qua Web Clipper có thể có bản sao lưu `driveFileId` ở tầng gốc
- * cùng cờ `metadata.clippedFromBrowser = true`, không bị xem là Drive cá nhân.
  */
 export function isPersonalDriveDocument(doc: VisibilityCheckableDocument): boolean {
   const meta = doc.metadata;
@@ -37,12 +50,12 @@ export function isPersonalDriveDocument(doc: VisibilityCheckableDocument): boole
   return false;
 }
 
-function extractOwnerId(uploadedBy: unknown): string | null {
-  if (!uploadedBy) return null;
-  if (typeof uploadedBy === 'string') return uploadedBy;
-  if (uploadedBy instanceof Types.ObjectId) return uploadedBy.toString();
-  if (typeof uploadedBy === 'object') {
-    const record = uploadedBy as { _id?: unknown; id?: unknown; toString?: () => string };
+function extractObjectIdString(value: unknown): string | null {
+  if (!value) return null;
+  if (typeof value === 'string') return value;
+  if (value instanceof Types.ObjectId) return value.toString();
+  if (typeof value === 'object') {
+    const record = value as { _id?: unknown; id?: unknown; toString?: () => string };
     if (record._id) return String(record._id);
     if (record.id) return String(record.id);
     if (typeof record.toString === 'function') {
@@ -59,7 +72,7 @@ export function isDocumentOwner(
 ): boolean {
   if (!viewer) return false;
 
-  const ownerId = extractOwnerId(doc.uploadedBy);
+  const ownerId = extractObjectIdString(doc.uploadedBy);
   if (viewer.id && ownerId && ownerId === viewer.id) {
     return true;
   }
@@ -83,81 +96,177 @@ export function isDocumentOwner(
   return false;
 }
 
+export function getSharedPermission(
+  doc: VisibilityCheckableDocument,
+  viewer?: DocumentViewer,
+): 'view' | 'edit' | null {
+  if (!viewer || !Array.isArray(doc.sharedWith) || doc.sharedWith.length === 0) {
+    return null;
+  }
+
+  const normalizedViewerEmail = viewer.email?.trim().toLowerCase();
+  for (const entry of doc.sharedWith) {
+    const entryUserId = extractObjectIdString(entry.userId);
+    const entryEmail = entry.email?.trim().toLowerCase();
+    const matched =
+      (viewer.id && entryUserId && entryUserId === viewer.id) ||
+      (normalizedViewerEmail && entryEmail && entryEmail === normalizedViewerEmail);
+    if (matched) {
+      return entry.permission === 'edit' ? 'edit' : 'view';
+    }
+  }
+
+  return null;
+}
+
+export function getDocumentAccessLevel(
+  doc: VisibilityCheckableDocument,
+  viewer?: DocumentViewer,
+  options?: { allowAdminAudit?: boolean },
+): DocumentAccessLevel {
+  if (!viewer || viewer.id === 'n8n-service') {
+    return 'admin';
+  }
+
+  if (isDocumentOwner(doc, viewer)) {
+    return 'owner';
+  }
+
+  const sharedPerm = getSharedPermission(doc, viewer);
+  if (sharedPerm === 'edit') {
+    return 'edit';
+  }
+  if (sharedPerm === 'view') {
+    return 'view';
+  }
+
+  if (doc.visibility === 'shared_org') {
+    return 'view';
+  }
+
+  if (options?.allowAdminAudit && viewer.role === 'admin') {
+    return 'admin';
+  }
+
+  return 'none';
+}
+
 /**
- * Kiểm tra quyền truy cập tài liệu theo mô hình Kho chung doanh nghiệp + Bảo mật riêng tư:
- * - Tài liệu Google Drive cá nhân: CHỈ chủ sở hữu nhìn thấy / tải / chỉnh sửa.
- * - Tài liệu tối mật (isConfidential = true): CHỈ chủ sở hữu hoặc Admin doanh nghiệp thấy.
- * - Tài liệu kho chung doanh nghiệp: mọi tài khoản đăng nhập hợp lệ đều xem được.
+ * Mô hình Riêng tư mặc định + Chia sẻ có chủ đích (Private-by-Default + Explicit Sharing):
+ * - Tài liệu mặc định là 'private': CHỈ chủ sở hữu nhìn thấy.
+ * - Người khác CHỈ nhìn thấy khi được chủ sở hữu thêm vào `sharedWith` hoặc chủ động bật `visibility = 'shared_org'`.
+ * - Admin hệ thống có thể kiểm toán khi truy cập rõ ràng ở chế độ quản trị (allowAdminAudit).
  */
 export function canUserAccessDocument(
+  doc: VisibilityCheckableDocument,
+  viewer?: DocumentViewer,
+  options?: { allowAdminAudit?: boolean },
+): boolean {
+  return getDocumentAccessLevel(doc, viewer, options) !== 'none';
+}
+
+export function canUserEditDocument(
   doc: VisibilityCheckableDocument,
   viewer?: DocumentViewer,
 ): boolean {
   if (!viewer || viewer.id === 'n8n-service') {
     return true;
   }
-
-  if (isPersonalDriveDocument(doc)) {
-    return isDocumentOwner(doc, viewer);
+  if (isDocumentOwner(doc, viewer)) {
+    return true;
   }
-
-  if (doc.isConfidential) {
-    return viewer.role === 'admin' || isDocumentOwner(doc, viewer);
+  if (getSharedPermission(doc, viewer) === 'edit') {
+    return true;
   }
+  return false;
+}
 
-  return true;
+export function canUserManageDocument(
+  doc: VisibilityCheckableDocument,
+  viewer?: DocumentViewer,
+): boolean {
+  if (!viewer || viewer.id === 'n8n-service') {
+    return true;
+  }
+  if (isDocumentOwner(doc, viewer)) {
+    return true;
+  }
+  if (viewer.role === 'admin') {
+    return true;
+  }
+  return false;
+}
+
+function buildOwnerClauses(viewer: DocumentViewer): Record<string, unknown>[] {
+  const clauses: Record<string, unknown>[] = [];
+  if (viewer.id && Types.ObjectId.isValid(viewer.id)) {
+    clauses.push({ uploadedBy: new Types.ObjectId(viewer.id) });
+  }
+  if (viewer.email) {
+    const normalizedEmail = viewer.email.trim().toLowerCase();
+    clauses.push({ ownerEmail: normalizedEmail });
+    clauses.push({ 'metadata.driveOwnerEmail': normalizedEmail });
+  }
+  return clauses;
+}
+
+function buildExplicitShareClauses(viewer: DocumentViewer): Record<string, unknown>[] {
+  const clauses: Record<string, unknown>[] = [];
+  if (viewer.id && Types.ObjectId.isValid(viewer.id)) {
+    clauses.push({ 'sharedWith.userId': new Types.ObjectId(viewer.id) });
+  }
+  if (viewer.email) {
+    const normalizedEmail = viewer.email.trim().toLowerCase();
+    clauses.push({ 'sharedWith.email': normalizedEmail });
+  }
+  clauses.push({ visibility: 'shared_org' });
+  return clauses;
 }
 
 /**
- * Tạo bộ lọc MongoDB khớp 100% với canUserAccessDocument() để áp dụng trực tiếp
- * trên find(), countDocuments(), và aggregate().
+ * Tạo bộ lọc MongoDB khớp 100% với mô hình Private-by-Default + Explicit Sharing:
+ * - scope = 'mine': CHỈ tài liệu của chính người dùng.
+ * - scope = 'shared': CHỈ tài liệu người khác chia sẻ cho mình (hoặc chia sẻ toàn tổ chức).
+ * - scope = 'org_all': toàn bộ tài liệu tổ chức (CHỈ dành cho Admin; user thường tự fallback về 'accessible').
+ * - scope = 'accessible' (mặc định): tài liệu của mình ∪ tài liệu được chia sẻ với mình.
  */
 export function buildVisibleDocumentsFilter(
   viewer?: DocumentViewer,
+  scope: DocumentScope = 'accessible',
 ): Record<string, unknown> {
   if (!viewer || viewer.id === 'n8n-service') {
     return {};
   }
 
-  const ownerClauses: Record<string, unknown>[] = [];
-  if (viewer.id && Types.ObjectId.isValid(viewer.id)) {
-    ownerClauses.push({ uploadedBy: new Types.ObjectId(viewer.id) });
-  }
-  if (viewer.email) {
-    const normalizedEmail = viewer.email.trim().toLowerCase();
-    ownerClauses.push({ ownerEmail: normalizedEmail });
-    ownerClauses.push({ 'metadata.driveOwnerEmail': normalizedEmail });
+  if (scope === 'org_all' && viewer.role === 'admin') {
+    return {};
   }
 
-  const isNotPersonalDrive = {
-    $and: [
-      {
-        $or: [
-          { 'metadata.driveFileId': { $exists: false } },
-          { 'metadata.driveFileId': null },
-          { 'metadata.driveFileId': '' },
-        ],
-      },
-      { 'metadata.source': { $ne: 'google_drive' } },
-      { tags: { $ne: 'google-drive' } },
-    ],
-  };
+  const ownerClauses = buildOwnerClauses(viewer);
+  const shareClauses = buildExplicitShareClauses(viewer);
 
-  const andConditions: Record<string, unknown>[] = [
-    // 1. Ẩn toàn bộ tài liệu Google Drive cá nhân của người dùng khác
-    ownerClauses.length > 0
-      ? { $or: [isNotPersonalDrive, ...ownerClauses] }
-      : isNotPersonalDrive,
-  ];
-
-  // 2. Ẩn tài liệu tối mật của người khác đối với tài khoản không phải Admin
-  if (viewer.role !== 'admin') {
-    andConditions.push(
-      ownerClauses.length > 0
-        ? { $or: [{ isConfidential: { $ne: true } }, ...ownerClauses] }
-        : { isConfidential: { $ne: true } },
-    );
+  if (scope === 'mine') {
+    if (ownerClauses.length === 0) {
+      return { _id: { $exists: false } };
+    }
+    return { $or: ownerClauses };
   }
 
-  return { $and: andConditions };
+  if (scope === 'shared') {
+    if (ownerClauses.length === 0) {
+      return { $or: shareClauses };
+    }
+    return {
+      $and: [
+        { $nor: ownerClauses },
+        { $or: shareClauses },
+      ],
+    };
+  }
+
+  // Mặc định ('accessible'): tài liệu của tôi ∪ tài liệu được chia sẻ với tôi
+  const accessibleClauses = [...ownerClauses, ...shareClauses];
+  return accessibleClauses.length > 0
+    ? { $or: accessibleClauses }
+    : { _id: { $exists: false } };
 }

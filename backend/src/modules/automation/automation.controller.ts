@@ -2,16 +2,12 @@ import {
   Body,
   Controller,
   Get,
-  Headers,
   Param,
   Patch,
   Post,
   Query,
-  UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
-import { appConfig } from '../../config/app.config.js';
-import { verifyWebhookSecret } from '../../common/security/security.middleware.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../auth/guards/roles.guard.js';
 import { Roles } from '../auth/decorators/roles.decorator.js';
@@ -43,9 +39,28 @@ export class AutomationController {
     return this.automationService.getExecutionHistory(parsedLimit);
   }
 
+  @Post('log-execution')
+  @UseGuards(JwtAuthGuard)
+  async recordExecutionFromN8n(
+    @Body()
+    body: {
+      workflowKey?: string;
+      workflowName?: string;
+      status?: string;
+      triggerSource?: string;
+      scannedDocumentsCount?: number;
+      incidentsCreatedCount?: number;
+      notificationsSentCount?: number;
+      durationMs?: number;
+      payload?: Record<string, unknown>;
+    },
+  ) {
+    return this.automationService.recordExecutionFromN8n(body);
+  }
+
   @Post('error-report')
+  @UseGuards(JwtAuthGuard)
   async recordErrorReport(
-    @Headers('x-docuguard-secret') providedSecret: string | undefined,
     @Body()
     body: {
       workflowId?: string;
@@ -56,12 +71,6 @@ export class AutomationController {
       failedAt?: string;
     },
   ) {
-    if (
-      appConfig.nodeEnv === 'production' &&
-      !verifyWebhookSecret(providedSecret, appConfig.n8nWebhookSecret)
-    ) {
-      throw new UnauthorizedException('X-DocuGuard-Secret không hợp lệ.');
-    }
     return this.automationService.recordErrorReport(body);
   }
 

@@ -5,8 +5,57 @@
  * Chỉ sử dụng dữ liệu thật từ Backend API — không fallback dữ liệu giả.
  */
 
-import { clearAuthSession, getAuthToken } from "@/lib/auth";
+import {
+  clearAuthSession,
+  getAuthToken,
+  getAuthUser,
+  getRefreshToken,
+  setAuthSession,
+} from "@/lib/auth";
 export { clearAuthToken, getAuthToken, setAuthToken } from "@/lib/auth";
+
+let activeRefreshPromise: Promise<string | null> | null = null;
+
+async function tryRefreshAccessToken(): Promise<string | null> {
+  if (typeof window === "undefined") return null;
+  const refreshToken = getRefreshToken();
+  if (!refreshToken) return null;
+
+  if (activeRefreshPromise) {
+    return activeRefreshPromise;
+  }
+
+  activeRefreshPromise = (async () => {
+    try {
+      const res = await fetch(`${getApiBaseUrl()}/api/auth/refresh`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refreshToken }),
+      });
+      if (!res.ok) return null;
+      const json = (await res.json()) as {
+        data?: { accessToken?: string; refreshToken?: string };
+        accessToken?: string;
+        refreshToken?: string;
+      };
+      const payload = json.data ?? json;
+      const nextAccess = payload.accessToken;
+      if (!nextAccess) return null;
+
+      const currentUser = getAuthUser();
+      if (currentUser) {
+        setAuthSession(nextAccess, currentUser, payload.refreshToken ?? refreshToken);
+      }
+      return nextAccess;
+    } catch {
+      return null;
+    } finally {
+      activeRefreshPromise = null;
+    }
+  })();
+
+  return activeRefreshPromise;
+}
 
 const RAW_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 const DEFAULT_BASE_URL = RAW_BASE_URL.replace(/\/+$/, "");
@@ -198,8 +247,18 @@ async function request<T>(
       if (
         response.status === 401 &&
         typeof window !== "undefined" &&
-        !path.startsWith("/auth/login")
+        !path.startsWith("/auth/login") &&
+        !path.startsWith("/auth/refresh") &&
+        !(options as { _retried?: boolean })._retried
       ) {
+        const refreshedToken = await tryRefreshAccessToken();
+        if (refreshedToken) {
+          return request<T>(path, {
+            ...options,
+            token: refreshedToken,
+            ...({ _retried: true } as Record<string, unknown>),
+          });
+        }
         clearAuthSession();
       }
       throw await parseErrorResponse(response, path);

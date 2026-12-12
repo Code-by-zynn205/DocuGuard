@@ -73,7 +73,7 @@ export const appConfig = {
 
   // ─── Groq AI (Phân loại Smart Web Clipper & Incident Triage) ────
   groqApiKey: process.env.GROQ_API_KEY ?? '',
-  groqModel: process.env.GROQ_MODEL ?? 'llama-3.3-70b-versatile',
+  groqModel: process.env.GROQ_MODEL ?? 'qwen/qwen3.8-27b',
 
   // ─── RBAC Admin Allowlist (Chỉ duy nhất email trong danh sách này được cấp quyền Admin) ──
   adminEmails: (process.env.ADMIN_EMAILS ?? 'vyltn.23ite@vku.udn.vn')

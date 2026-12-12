@@ -244,8 +244,11 @@ export class AuthService {
       throw new UnauthorizedException('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
     }
 
-    // So khớp hash
-    const isRefreshTokenValid = await bcrypt.compare(dto.refreshToken, user.refreshTokenHash);
+    // So khớp hash (SHA-256 pre-hash 64 ký tự hex tránh giới hạn cắt 72 byte của bcrypt)
+    const isRefreshTokenValid = await bcrypt.compare(
+      this.preHashRefreshToken(dto.refreshToken),
+      user.refreshTokenHash,
+    );
     if (!isRefreshTokenValid) {
       // Token rotation attack detected — xóa luôn refresh token
       await this.userModel.findByIdAndUpdate(payload.sub, { refreshTokenHash: null });
@@ -420,6 +423,35 @@ export class AuthService {
       lastLoginAt: u.lastLoginAt,
       createdAt: (u as unknown as { createdAt: Date }).createdAt,
     }));
+  }
+
+  // ──────────────────────────────────────────────────────────────
+  // 9b. lookupShareableUsers — Tìm nhanh tài khoản để chia sẻ tài liệu
+  // ──────────────────────────────────────────────────────────────
+  async lookupShareableUsers(query?: string, excludeUserId?: string) {
+    const filter: Record<string, unknown> = { isActive: { $ne: false } };
+    if (query && query.trim()) {
+      const escaped = query.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regex = new RegExp(escaped, 'i');
+      filter.$or = [{ email: regex }, { fullName: regex }, { department: regex }];
+    }
+
+    const users = await this.userModel
+      .find(filter)
+      .select('email fullName department role')
+      .sort({ fullName: 1 })
+      .limit(20)
+      .lean()
+      .exec();
+
+    return users
+      .filter((u) => !excludeUserId || String(u._id) !== excludeUserId)
+      .map((u) => ({
+        id: String(u._id),
+        email: u.email,
+        fullName: u.fullName,
+        department: u.department || 'DocuGuard Workspace',
+      }));
   }
 
   // ──────────────────────────────────────────────────────────────
@@ -657,7 +689,11 @@ export class AuthService {
       ),
       this.jwtService.signAsync(
         { ...basePayload, type: 'refresh' as const },
-        { secret: appConfig.jwtRefreshSecret, expiresIn: refreshExpiresIn },
+        {
+          secret: appConfig.jwtRefreshSecret,
+          expiresIn: refreshExpiresIn,
+          jwtid: crypto.randomUUID(),
+        },
       ),
     ]);
 
@@ -665,10 +701,21 @@ export class AuthService {
   }
 
   /**
+   * Pre-hash refresh token bằng SHA-256 (đúng 64 ký tự hex < giới hạn 72 byte của bcrypt)
+   * để đảm bảo phần iat/exp/jti/signature ở cuối JWT không bị bcrypt cắt bỏ.
+   */
+  private preHashRefreshToken(token: string): string {
+    return crypto.createHash('sha256').update(token).digest('hex');
+  }
+
+  /**
    * Hash refresh token và lưu vào DB (không lưu plain text).
    */
   private async saveRefreshTokenHash(userId: string, refreshToken: string): Promise<void> {
-    const hash = await bcrypt.hash(refreshToken, this.REFRESH_TOKEN_SALT_ROUNDS);
+    const hash = await bcrypt.hash(
+      this.preHashRefreshToken(refreshToken),
+      this.REFRESH_TOKEN_SALT_ROUNDS,
+    );
     await this.userModel.findByIdAndUpdate(userId, { refreshTokenHash: hash });
   }
 

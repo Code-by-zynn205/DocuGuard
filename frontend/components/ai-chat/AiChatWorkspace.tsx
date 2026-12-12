@@ -1,17 +1,17 @@
 'use client';
 
 import { useState } from 'react';
-import { FileText, History, MessageCircle, MessagesSquare } from 'lucide-react';
+import { Database, FileText, History, MessageCircle, MessagesSquare, RefreshCw } from 'lucide-react';
 import { Modal } from '@/components/common/Modal';
 import { Button } from '@/components/ui/Button';
 import { useAiChat } from '@/hooks/useAiChat';
 import { useApi } from '@/hooks/useApi';
 import { useToast } from '@/hooks/useToast';
-import { normalizeApiError } from '@/lib/api';
+import { apiClient, normalizeApiError } from '@/lib/api';
 import { getAuthUser } from '@/lib/auth';
 import { canChatWithDocument, isChatDocumentReady } from '@/lib/chat-documents';
 import type { Document } from '@/types';
-import type { ChatSession } from '@/types/ai-chat';
+import type { ChatSession, RagStatus } from '@/types/ai-chat';
 import { ChatComposer } from './ChatComposer';
 import { ChatSessionList } from './ChatSessionList';
 import { ChatTranscript } from './ChatTranscript';
@@ -22,7 +22,13 @@ export function AiChatWorkspace({ initialDocumentId }: { initialDocumentId?: str
   const [showHistory, setShowHistory] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<ChatSession>();
   const [deleting, setDeleting] = useState(false);
+  const [reindexing, setReindexing] = useState(false);
   const { data, isMock, loading: documentsLoading, error: documentsError, refetch } = useApi<Document[]>('/documents');
+  const {
+    data: ragStatus,
+    loading: ragStatusLoading,
+    refetch: refetchRagStatus,
+  } = useApi<RagStatus>('/ai-chat/rag/status', { mockFallback: false });
   const userId = getAuthUser()?._id;
   const accessibleDocuments = (isMock ? [] : data ?? []).filter((document) => canChatWithDocument(document, userId));
   const eligibleDocuments = accessibleDocuments.filter(isChatDocumentReady);
@@ -31,8 +37,30 @@ export function AiChatWorkspace({ initialDocumentId }: { initialDocumentId?: str
   const isScoped = Boolean(chat.documentId);
   const invalidDocument = isDraft && isScoped &&
     (!currentDocument || !isChatDocumentReady(currentDocument));
-  const modeLabel = currentDocument?.title ?? (isScoped ? 'Tài liệu đã chọn' : 'Hỏi đáp tổng quát');
+  const modeLabel = currentDocument?.title ?? (isScoped ? 'Tài liệu đã chọn' : 'Tìm kiếm toàn kho tài liệu (RAG)');
   const blocked = invalidDocument || chat.historyLoading || Boolean(chat.historyIssue);
+
+  async function handleReindexRag() {
+    if (reindexing) return;
+    setReindexing(true);
+    try {
+      const res = await apiClient.post<
+        RagStatus & { processedCount?: number; failedCount?: number }
+      >('/ai-chat/rag/reindex', {}, { mockFallback: false, timeoutMs: 60_000 });
+      await refetchRagStatus();
+      const indexed = res.data?.indexedDocs ?? 0;
+      const total = res.data?.totalEligibleDocs ?? 0;
+      const chunks = res.data?.totalChunks ?? 0;
+      toast.success(
+        'Đã cập nhật chỉ mục tìm kiếm tài liệu',
+        `Đã lập chỉ mục ${indexed}/${total} tài liệu (${chunks} đoạn nội dung sẵn sàng hỏi đáp).`,
+      );
+    } catch (error) {
+      toast.error('Không thể cập nhật chỉ mục', normalizeApiError(error));
+    } finally {
+      setReindexing(false);
+    }
+  }
 
   const attempt = chat.attempt;
   const recovery = attempt && (attempt.stage === 'interrupted' || attempt.stage === 'stopped' || attempt.stage === 'failed')
@@ -65,10 +93,29 @@ export function AiChatWorkspace({ initialDocumentId }: { initialDocumentId?: str
           </span>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Chat AI</h1>
         </div>
-        <Button size="sm" variant="secondary" className="lg:hidden" aria-controls="chat-sessions"
-          aria-expanded={showHistory} onClick={() => setShowHistory((visible) => !visible)} leftIcon={<History className="size-4" />}>
-          {showHistory ? 'Quay lại chat' : 'Lịch sử'}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex flex-wrap items-center gap-2 rounded-xl border border-border-subtle bg-surface px-3 py-1.5 text-xs">
+            <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-300">
+              <Database className="size-3.5 text-cyber-accent" aria-hidden />
+              {ragStatusLoading && !ragStatus
+                ? 'RAG: Đang kiểm tra chỉ mục...'
+                : `RAG: ${ragStatus?.indexedDocs ?? 0}/${ragStatus?.totalEligibleDocs ?? eligibleDocuments.length} tài liệu · ${ragStatus?.totalChunks ?? 0} đoạn`}
+            </span>
+            <button
+              type="button"
+              disabled={reindexing}
+              onClick={() => void handleReindexRag()}
+              className="inline-flex items-center gap-1 rounded-md border border-border-subtle bg-surface-muted px-2 py-0.5 font-semibold text-cyber-accent transition-opacity hover:opacity-85 disabled:opacity-50 cursor-pointer"
+            >
+              <RefreshCw className={`size-3 ${reindexing ? 'animate-spin' : ''}`} aria-hidden />
+              {reindexing ? 'Đang cập nhật...' : 'Cập nhật chỉ mục'}
+            </button>
+          </div>
+          <Button size="sm" variant="secondary" className="lg:hidden" aria-controls="chat-sessions"
+            aria-expanded={showHistory} onClick={() => setShowHistory((visible) => !visible)} leftIcon={<History className="size-4" />}>
+            {showHistory ? 'Quay lại chat' : 'Lịch sử'}
+          </Button>
+        </div>
       </div>
       <div className="grid min-h-0 flex-1 overflow-hidden rounded-xl border border-border-subtle bg-surface lg:grid-cols-[minmax(16rem,18rem)_minmax(0,1fr)]">
         <aside id="chat-sessions" aria-label="Phiên hội thoại" className={`min-h-0 bg-surface-muted/35 lg:block lg:border-r lg:border-border-subtle ${showHistory ? 'block' : 'hidden'}`}>
@@ -86,7 +133,7 @@ export function AiChatWorkspace({ initialDocumentId }: { initialDocumentId?: str
                 <select id="chat-document" value={chat.documentId} disabled={chat.busy}
                   onChange={(event) => chat.setDocumentId(event.target.value)}
                   className="max-w-full rounded-lg border border-border-subtle bg-surface-muted px-2 py-1.5 text-sm focus:border-cyber-accent">
-                  <option value="">Hỏi đáp tổng quát</option>
+                  <option value="">Tìm kiếm toàn kho tài liệu (RAG)</option>
                   {invalidDocument && <option value={chat.documentId}>{currentDocument?.title ?? 'Tài liệu được chọn'}</option>}
                   {eligibleDocuments.map(({ _id, title }) => <option key={_id} value={_id}>{title}</option>)}
                 </select>
@@ -110,7 +157,7 @@ export function AiChatWorkspace({ initialDocumentId }: { initialDocumentId?: str
               </div>
             )}
           </header>
-          <ChatTranscript key={chat.session?.id ?? 'draft'} messages={chat.messages} attempt={attempt} document={currentDocument}
+          <ChatTranscript key={chat.session?.id ?? 'draft'} messages={chat.messages} attempt={attempt} document={currentDocument} documents={accessibleDocuments}
             loading={chat.historyLoading} issue={chat.historyIssue} hasMore={chat.messageCursor !== null}
             canGenerate={!chat.busy && !blocked}
             onLoadMore={() => { if (chat.session && chat.messageCursor) void chat.loadHistory(chat.session.id, chat.messageCursor); }}

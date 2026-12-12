@@ -1,11 +1,14 @@
 import {
   AUTH_COOKIE_NAME,
+  AUTH_REFRESH_TOKEN_STORAGE_KEY,
   AUTH_ROLE_COOKIE_NAME,
   AUTH_TOKEN_STORAGE_KEY,
   AUTH_USER_STORAGE_KEY,
 } from '@/constants';
+import type { UserRole } from '@/types';
 
 let inMemoryToken: string | null = null;
+let inMemoryRefreshToken: string | null = null;
 
 export function setAuthToken(token: string | null): void {
   inMemoryToken = token;
@@ -20,10 +23,23 @@ export function getAuthToken(): string | null {
   return inMemoryToken;
 }
 
+export function setRefreshToken(token: string | null): void {
+  inMemoryRefreshToken = token;
+  if (typeof window === 'undefined') return;
+  if (token) window.localStorage.setItem(AUTH_REFRESH_TOKEN_STORAGE_KEY, token);
+  else window.localStorage.removeItem(AUTH_REFRESH_TOKEN_STORAGE_KEY);
+}
+
+export function getRefreshToken(): string | null {
+  if (inMemoryRefreshToken || typeof window === 'undefined') return inMemoryRefreshToken;
+  inMemoryRefreshToken = window.localStorage.getItem(AUTH_REFRESH_TOKEN_STORAGE_KEY);
+  return inMemoryRefreshToken;
+}
+
 export function clearAuthToken(): void {
   setAuthToken(null);
+  setRefreshToken(null);
 }
-import type { UserRole } from '@/types';
 
 export interface AuthSessionUser {
   _id: string;
@@ -35,11 +51,25 @@ export interface AuthSessionUser {
 }
 
 export const AUTH_CHANGE_EVENT = 'docuguard:auth-change';
+export const DOCUGUARD_SYNC_EVENT = 'docuguard:data-sync';
+
+export function emitDataSync(reason = 'update'): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(DOCUGUARD_SYNC_EVENT, { detail: { reason, at: Date.now() } }));
+  }
+}
 
 const COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24; // 24 giờ
 
-export function setAuthSession(token: string, user: AuthSessionUser): void {
+export function setAuthSession(
+  token: string,
+  user: AuthSessionUser,
+  refreshToken?: string | null,
+): void {
   setAuthToken(token);
+  if (refreshToken !== undefined) {
+    setRefreshToken(refreshToken);
+  }
 
   if (typeof window !== 'undefined') {
     window.localStorage.setItem(AUTH_USER_STORAGE_KEY, JSON.stringify(user));

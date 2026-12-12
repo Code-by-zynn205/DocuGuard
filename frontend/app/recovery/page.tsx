@@ -21,6 +21,7 @@ import { Button } from '@/components/ui/Button';
 import { useApi } from '@/hooks/useApi';
 import { useToast } from '@/hooks/useToast';
 import { apiClient, normalizeApiError } from '@/lib/api';
+import { emitDataSync } from '@/lib/auth';
 import type { Document, RecoveryPoint } from '@/types';
 
 const RESTORE_PIPELINE_STEPS = [
@@ -180,6 +181,7 @@ export default function RecoveryPage() {
     setPipelineStage(4);
 
     await refetch();
+    emitDataSync('recovery-completed');
 
     const now = new Date().toISOString();
     const updatedSnapshot: RecoveryPoint = {

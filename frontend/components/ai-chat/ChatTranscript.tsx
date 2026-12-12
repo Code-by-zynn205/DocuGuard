@@ -13,6 +13,7 @@ interface Props {
   messages: ChatMessage[];
   attempt?: ChatAttempt;
   document?: Document;
+  documents?: Document[];
   loading: boolean;
   issue?: ChatIssue;
   hasMore: boolean;
@@ -36,7 +37,7 @@ const attemptLabels = {
   failed: 'Không thể hoàn tất câu trả lời',
 };
 
-const MessageRow = memo(function MessageRow({ message, document }: { message: ChatMessage; document?: Document }) {
+const MessageRow = memo(function MessageRow({ message, document, documents }: { message: ChatMessage; document?: Document; documents?: Document[] }) {
   const user = message.role === 'user';
   const Icon = user ? UserRound : Bot;
   return (
@@ -51,7 +52,7 @@ const MessageRow = memo(function MessageRow({ message, document }: { message: Ch
               <p className="mb-1 text-xs font-medium text-slate-600 dark:text-slate-400">{labels[message.status]}</p>
             )}
             {message.content && <ChatMessageContent messageId={message.id} content={message.content} citationIds={message.citations.map(({ chunkId }) => chunkId)} />}
-            <ChatCitations messageId={message.id} citations={message.citations} document={document} />
+            <ChatCitations messageId={message.id} citations={message.citations} document={document} documents={documents} />
           </>
         )}
       </div>
@@ -59,7 +60,7 @@ const MessageRow = memo(function MessageRow({ message, document }: { message: Ch
   );
 });
 
-export function ChatTranscript({ messages, attempt, document, loading, issue, hasMore, canGenerate, onLoadMore, onRetry, onRegenerate }: Props) {
+export function ChatTranscript({ messages, attempt, document, documents, loading, issue, hasMore, canGenerate, onLoadMore, onRetry, onRegenerate }: Props) {
   const scroll = useRef<HTMLDivElement>(null);
   const nearBottom = useRef(true);
   const preserved = useRef<{ height: number; top: number } | null>(null);
@@ -112,7 +113,7 @@ export function ChatTranscript({ messages, attempt, document, loading, issue, ha
           <div className="flex flex-col items-center gap-2 py-12 text-center sm:py-20">
             <span className="mb-1 rounded-xl bg-cyan-500/10 p-3 text-cyber-accent"><MessageCircle className="size-6" aria-hidden /></span>
             <h3 className="text-base font-semibold">Bạn muốn hỏi gì?</h3>
-            <p className="text-sm text-slate-500 dark:text-slate-400">{document ? 'Đặt câu hỏi về tài liệu đang chọn.' : 'Nhập câu hỏi để bắt đầu hội thoại.'}</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">{document ? 'Đặt câu hỏi về tài liệu đang chọn.' : 'Đặt câu hỏi để tìm kiếm trên toàn kho tài liệu (RAG) có trích dẫn nguồn.'}</p>
           </div>
         )}
         {visible.map((message) => {
@@ -120,7 +121,7 @@ export function ChatTranscript({ messages, attempt, document, loading, issue, ha
           const terminal = message.role === 'assistant' && (message.status === 'failed' || message.status === 'cancelled');
           return (
             <div key={message.id} className="space-y-2">
-              <MessageRow message={message} document={document} />
+              <MessageRow message={message} document={document} documents={documents} />
               {terminal && previousQuestion && (
                 <Button size="sm" variant="ghost" className="ml-10" disabled={!canGenerate}
                   onClick={() => onRegenerate(previousQuestion)}>Tạo lại câu trả lời</Button>

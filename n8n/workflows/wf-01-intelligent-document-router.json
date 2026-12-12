@@ -1,0 +1,1286 @@
+{
+  "id": "DocuGuardWF0001",
+  "name": "WF-01: Intelligent Document Auto-Organize & AI Routing",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 1. Tiếp nhận & Vòng lặp SplitInBatches\n- Webhook realtime khi tải lên / bấm Sắp xếp\n- Schedule 6h tự động phân loại file cũ\n- Lặp từng tệp qua SplitInBatches (chuẩn IDRAS)",
+        "width": 1020,
+        "height": 480,
+        "color": 5
+      },
+      "id": "st1-1",
+      "name": "Stage 1: Trigger & Batch Loop",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        40,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Trích xuất tệp & AI Agent (Groq Qwen 3.8)\n- Tải tệp binary -> Switch định dạng\n- Extract PDF / Extract Text native\n- AI Agent + Groq qwen/qwen3.8-27b chấm điểm Confidence",
+        "width": 980,
+        "height": 720,
+        "color": 4
+      },
+      "id": "st1-2",
+      "name": "Stage 2: Extract File & Groq AI Agent",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1100,
+        -140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Kiểm định Confidence & Định tuyến 6 thư mục\n- < 75%: Gắn cờ Chờ duyệt phân loại\n- >= 75%: Switch 6 nhánh Set (Edit Fields) chuẩn",
+        "width": 780,
+        "height": 920,
+        "color": 6
+      },
+      "id": "st1-3",
+      "name": "Stage 3: Confidence Gate & 6-Folder Routing",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2120,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 4. Lưu phân loại & Nhật ký thực thi\n- Cập nhật thư mục + aiConfidence trên DocuGuard\n- Ghi automation_logs & phản hồi Webhook",
+        "width": 760,
+        "height": 480,
+        "color": 7
+      },
+      "id": "st1-4",
+      "name": "Stage 4: Vault Update & Audit Log",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2940,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "document-auto-organize",
+        "responseMode": "responseNode",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "wf1-webhook",
+      "name": "Webhook: Auto-Organize",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        100,
+        60
+      ],
+      "webhookId": "document-auto-organize"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6
+            }
+          ]
+        }
+      },
+      "id": "wf1-schedule",
+      "name": "Schedule: Every 6 Hours",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        100,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json || {};\nconst body = raw.body ? raw.body : raw;\nconst mode = body.mode || (body.documentId ? 'single' : 'all');\nreturn [{\n  json: {\n    mode,\n    documentId: String(body.documentId || ''),\n    triggerSource: body.triggerSource || (raw.body ? 'webhook' : 'cron'),\n    ownerEmail: body.ownerEmail || '',\n    totalProcessed: Number(body.totalProcessed || 0),\n    updatedCount: Number(body.updatedCount || 0),\n    folderCounts: body.folderCounts || {},\n  }\n}];"
+      },
+      "id": "wf1-normalize",
+      "name": "Normalize Organize Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        320,
+        150
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "wf1-mode-switch-r0",
+                    "leftValue": "={{ $json.mode }}",
+                    "rightValue": "summary",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "summary"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "wf1-mode-switch-r1",
+                    "leftValue": "={{ $json.mode }}",
+                    "rightValue": "single",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "single"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "id": "wf1-mode-switch",
+      "name": "Mode Switch (Summary / Single / Batch)",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        540,
+        150
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=http://docuguard-server:3001/api/documents/{{ $json.documentId }}/classify-context",
+        "options": {
+          "timeout": 12000
+        }
+      },
+      "id": "wf1-fetch-single",
+      "name": "Fetch Single Document Context",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        150
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://docuguard-server:3001/api/documents",
+        "options": {
+          "timeout": 12000
+        }
+      },
+      "id": "wf1-fetch-all",
+      "name": "Fetch Active Documents Batch",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        320
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json || {};\nconst data = raw.data !== undefined ? raw.data : raw;\nconst req = $('Normalize Organize Request').first().json;\n\nif (Array.isArray(data)) {\n  const subset = data.slice(0, 5);\n  if (subset.length === 0) return [];\n  return subset.map((d) => {\n    const name = String(d.originalFileName || '').toLowerCase();\n    let fileKind = 'other';\n    if (name.endsWith('.pdf')) fileKind = 'pdf';\n    else if (/\\.(txt|md|csv|json|xml|log|html)$/.test(name) || String(d.mimeType || '').startsWith('text/')) fileKind = 'text';\n    return {\n      json: {\n        documentId: String(d._id || d.id || ''),\n        title: d.title || d.originalFileName || 'Tài liệu',\n        originalFileName: d.originalFileName || '',\n        description: d.description || '',\n        mimeType: d.mimeType || '',\n        fileKind,\n        contentSnippet: d.description || '',\n        ruleSuggestion: null,\n      },\n    };\n  });\n}\n\nconst name = String(data.originalFileName || '').toLowerCase();\nlet fileKind = data.fileKind || 'other';\nif (fileKind === 'spreadsheet') fileKind = 'text';\nif (name.endsWith('.pdf')) fileKind = 'pdf';\nelse if (/\\.(txt|md|csv|json|xml|log|html)$/.test(name) || String(data.mimeType || '').startsWith('text/')) fileKind = 'text';\n\nreturn [{\n  json: {\n    documentId: String(data.documentId || req.documentId || ''),\n    title: data.title || 'Tài liệu',\n    originalFileName: data.originalFileName || '',\n    description: data.description || '',\n    mimeType: data.mimeType || '',\n    fileKind,\n    contentSnippet: data.contentSnippet || '',\n    ruleSuggestion: data.ruleSuggestion || null,\n  },\n}];"
+      },
+      "id": "wf1-prepare-items",
+      "name": "Prepare Queue Items for Loop",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "wf1-loop",
+      "name": "Loop Over Documents",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1140,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=http://docuguard-server:3001/api/documents/{{ $json.documentId }}/content",
+        "options": {
+          "timeout": 8000,
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          }
+        }
+      },
+      "id": "wf1-download",
+      "name": "Download Document Binary",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1340,
+        240
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "wf1-filetype-r0",
+                    "leftValue": "={{ $(\"Loop Over Documents\").item.json.fileKind }}",
+                    "rightValue": "pdf",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "pdf"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "wf1-filetype-r1",
+                    "leftValue": "={{ $(\"Loop Over Documents\").item.json.fileKind }}",
+                    "rightValue": "text",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "text"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "id": "wf1-filetype",
+      "name": "File Type Switch (PDF / Text / Other)",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1520,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "data",
+        "options": {}
+      },
+      "id": "wf1-extract-pdf",
+      "name": "Extract PDF Content",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        1720,
+        40
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "text",
+        "binaryPropertyName": "data",
+        "options": {}
+      },
+      "id": "wf1-extract-text",
+      "name": "Extract Text / CSV Content",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        1720,
+        220
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "wf1-meta-only-f0",
+              "name": "extractedText",
+              "value": "={{ $(\"Loop Over Documents\").item.json.contentSnippet || $(\"Loop Over Documents\").item.json.description || \"\" }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "wf1-meta-only",
+      "name": "Use Metadata Fallback",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1720,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ \"Tiêu đề: \" + ($(\"Loop Over Documents\").item.json.title || \"\") + \"\\nTên tệp: \" + ($(\"Loop Over Documents\").item.json.originalFileName || \"\") + \"\\nMô tả: \" + ($(\"Loop Over Documents\").item.json.description || \"\") + \"\\nNội dung trích xuất:\\n\" + String($json.text || $json.data || $json.extractedText || $(\"Loop Over Documents\").item.json.contentSnippet || \"\").slice(0, 2200) }}",
+        "options": {
+          "systemMessage": "Bạn là chuyên gia phân loại tài liệu tiếng Việt cho hệ thống bảo mật DocuGuard.\nPhân loại chính xác tài liệu vào ĐÚNG 1 trong 6 thư mục (folderKey) sau:\n- finance -> \"Tài chính & Hóa đơn\" (category: \"financial\", department: \"Tài Chính Kế Toán\")\n- legal -> \"Hợp đồng & Pháp lý\" (category: \"contract\", department: \"Pháp Chế\")\n- hr -> \"Nhân sự & Hồ sơ\" (category: \"hr\", department: \"Nhân Sự\")\n- tech -> \"Dự án & Kỹ thuật\" (category: \"technical\", department: \"Công Nghệ Thông Tin\")\n- study -> \"Học tập & Nghiên cứu\" (category: \"operational\", department: \"Học thuật\")\n- general -> \"Tài liệu chung\" (category: \"other\", department: \"Vận hành\")\n\nCHỈ trả về JSON thuần túy (KHÔNG markdown, KHÔNG ```json):\n{\"folderKey\":\"tech\",\"folderPath\":\"Dự án & Kỹ thuật\",\"category\":\"technical\",\"department\":\"Công Nghệ Thông Tin\",\"confidence\":92,\"reason\":\"Lý do ngắn gọn bằng tiếng Việt\",\"tags\":[\"ky-thuat\"]}"
+        }
+      },
+      "id": "wf1-ai-agent",
+      "name": "AI Document Classifier (Groq)",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.1,
+      "position": [
+        1920,
+        220
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "model": "qwen/qwen3.8-27b",
+        "options": {
+          "temperature": 0.1
+        }
+      },
+      "id": "wf1-groq",
+      "name": "Groq Chat Model (Classifier)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        1920,
+        440
+      ],
+      "credentials": {
+        "groqApi": {
+          "id": "DocuGuardGroq001",
+          "name": "DocuGuard Groq API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const doc = $('Loop Over Documents').item.json;\nconst raw = $input.first().json || {};\nconst outputStr = String(raw.output || raw.text || '').replace(/<think>[\\s\\S]*?<\\/think>/gi, '').trim();\n\nconst FOLDER_MAP = {\n  finance: { folderPath: 'Tài chính & Hóa đơn', category: 'financial', department: 'Tài Chính Kế Toán' },\n  legal: { folderPath: 'Hợp đồng & Pháp lý', category: 'contract', department: 'Pháp Chế' },\n  hr: { folderPath: 'Nhân sự & Hồ sơ', category: 'hr', department: 'Nhân Sự' },\n  tech: { folderPath: 'Dự án & Kỹ thuật', category: 'technical', department: 'Công Nghệ Thông Tin' },\n  study: { folderPath: 'Học tập & Nghiên cứu', category: 'operational', department: 'Học thuật' },\n  general: { folderPath: 'Tài liệu chung', category: 'other', department: 'Vận hành' },\n};\n\nlet parsed = null;\nif (outputStr) {\n  const match = outputStr.match(/\\{[\\s\\S]*\\}/);\n  if (match) {\n    try { parsed = JSON.parse(match[0]); } catch {}\n  }\n}\n\nlet classifiedBy = 'groq-ai-agent';\nlet folderKey = 'general';\nlet confidence = 85;\nlet reason = 'Phân loại bằng Groq AI Agent (qwen/qwen3.8-27b)';\nlet tags = ['ai-classified', 'n8n-routed'];\n\nif (parsed && parsed.folderKey && FOLDER_MAP[String(parsed.folderKey).toLowerCase()]) {\n  folderKey = String(parsed.folderKey).toLowerCase();\n  const rawConf = Number(parsed.confidence);\n  confidence = Number.isFinite(rawConf) ? (rawConf <= 1 ? Math.round(rawConf * 100) : Math.round(rawConf)) : 88;\n  confidence = Math.max(10, Math.min(99, confidence));\n  if (parsed.reason) reason = String(parsed.reason).slice(0, 180);\n  if (Array.isArray(parsed.tags)) tags = Array.from(new Set([...tags, ...parsed.tags.map(String).slice(0, 4)]));\n} else {\n  classifiedBy = 'rule-engine';\n  const hay = [doc.title, doc.originalFileName, doc.description, doc.contentSnippet].join(' ').toLowerCase();\n  if (/(hóa đơn|hoa don|invoice|vat|thuế|tài chính|ngân hàng|doanh thu|báo giá|nhà đầu tư)/i.test(hay)) {\n    folderKey = 'finance'; confidence = 92; reason = 'Nhận diện chứng từ tài chính / hóa đơn';\n  } else if (/(hợp đồng|hop dong|contract|nda|pháp lý|điều khoản|quy định|chính sách|packet tracer|bảo mật)/i.test(hay)) {\n    folderKey = 'legal'; confidence = 91; reason = 'Nhận diện điều khoản hợp đồng / pháp lý';\n  } else if (/(nhân sự|nhan su|cv|ứng viên|lương|part-time|danh sách nv|nhân viên|tuyển dụng)/i.test(hay)) {\n    folderKey = 'hr'; confidence = 90; reason = 'Nhận diện hồ sơ nhân sự';\n  } else if (/(ai|trí tuệ nhân tạo|colab|yolo|shrimp|python|ipynb|api|code|docker|server|lidar|kỹ thuật|đồ án|dacn|đề tài|lập trình)/i.test(hay)) {\n    folderKey = 'tech'; confidence = 93; reason = 'Nhận diện tài liệu kỹ thuật / AI / dự án';\n  } else if (/(lịch thi|điểm|sinh viên|học tập|bài giảng|môn học|vku|nghiên cứu|đề cương)/i.test(hay)) {\n    folderKey = 'study'; confidence = 90; reason = 'Nhận diện tài liệu học tập / lịch thi';\n  } else {\n    folderKey = 'general'; confidence = 68; reason = 'Nội dung chưa đủ ngữ cảnh rõ ràng — cần kiểm duyệt thư mục';\n  }\n}\n\nconst mapped = FOLDER_MAP[folderKey] || FOLDER_MAP.general;\nreturn [{\n  json: {\n    documentId: doc.documentId,\n    title: doc.title,\n    folderKey,\n    folderPath: mapped.folderPath,\n    category: mapped.category,\n    department: mapped.department,\n    confidence,\n    highConfidence: confidence >= 75,\n    needsReview: confidence < 75,\n    classifiedBy,\n    organizedReason: reason,\n    tags,\n  }\n}];"
+      },
+      "id": "wf1-parse-ai",
+      "name": "Parse & Validate AI Classification",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2100,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "wf1-conf-gate-cond",
+              "leftValue": "={{ $json.highConfidence }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "wf1-conf-gate",
+      "name": "Confidence Gate (>= 75%)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2280,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "wf1-low-conf-f0",
+              "name": "needsReview",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "wf1-low-conf-f1",
+              "name": "routedBranch",
+              "value": "review_queue",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "wf1-low-conf",
+      "name": "Flag Needs Review (< 75%)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2500,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "wf1-folder-switch-r0",
+                    "leftValue": "={{ $json.folderKey }}",
+                    "rightValue": "finance",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "finance"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "wf1-folder-switch-r1",
+                    "leftValue": "={{ $json.folderKey }}",
+                    "rightValue": "legal",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "legal"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "wf1-folder-switch-r2",
+                    "leftValue": "={{ $json.folderKey }}",
+                    "rightValue": "hr",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "hr"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "wf1-folder-switch-r3",
+                    "leftValue": "={{ $json.folderKey }}",
+                    "rightValue": "tech",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "tech"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "wf1-folder-switch-r4",
+                    "leftValue": "={{ $json.folderKey }}",
+                    "rightValue": "study",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "study"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "id": "wf1-folder-switch",
+      "name": "6-Folder Smart Routing Switch",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        2500,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "wf1-r-fin-f0",
+              "name": "folderPath",
+              "value": "Tài chính & Hóa đơn",
+              "type": "string"
+            },
+            {
+              "id": "wf1-r-fin-f1",
+              "name": "routedBranch",
+              "value": "finance",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "wf1-r-fin",
+      "name": "Set: Tài chính & Hóa đơn",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2740,
+        -20
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "wf1-r-leg-f0",
+              "name": "folderPath",
+              "value": "Hợp đồng & Pháp lý",
+              "type": "string"
+            },
+            {
+              "id": "wf1-r-leg-f1",
+              "name": "routedBranch",
+              "value": "legal",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "wf1-r-leg",
+      "name": "Set: Hợp đồng & Pháp lý",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2740,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "wf1-r-hr-f0",
+              "name": "folderPath",
+              "value": "Nhân sự & Hồ sơ",
+              "type": "string"
+            },
+            {
+              "id": "wf1-r-hr-f1",
+              "name": "routedBranch",
+              "value": "hr",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "wf1-r-hr",
+      "name": "Set: Nhân sự & Hồ sơ",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2740,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "wf1-r-tech-f0",
+              "name": "folderPath",
+              "value": "Dự án & Kỹ thuật",
+              "type": "string"
+            },
+            {
+              "id": "wf1-r-tech-f1",
+              "name": "routedBranch",
+              "value": "tech",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "wf1-r-tech",
+      "name": "Set: Dự án & Kỹ thuật",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2740,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "wf1-r-study-f0",
+              "name": "folderPath",
+              "value": "Học tập & Nghiên cứu",
+              "type": "string"
+            },
+            {
+              "id": "wf1-r-study-f1",
+              "name": "routedBranch",
+              "value": "study",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "wf1-r-study",
+      "name": "Set: Học tập & Nghiên cứu",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2740,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "wf1-r-gen-f0",
+              "name": "folderPath",
+              "value": "Tài liệu chung",
+              "type": "string"
+            },
+            {
+              "id": "wf1-r-gen-f1",
+              "name": "routedBranch",
+              "value": "general",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "wf1-r-gen",
+      "name": "Set: Tài liệu chung",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2740,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://docuguard-server:3001/api/documents/{{ $json.documentId }}/apply-classification",
+        "options": {
+          "timeout": 12000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"folderPath\": {{ JSON.stringify($json.folderPath || \"Tài liệu chung\") }},\n  \"category\": {{ JSON.stringify($json.category || \"other\") }},\n  \"department\": {{ JSON.stringify($json.department || \"Vận hành\") }},\n  \"tags\": {{ JSON.stringify($json.tags || [\"n8n-routed\"]) }},\n  \"organizedReason\": {{ JSON.stringify($json.organizedReason || \"Phân loại tự động qua n8n WF-01\") }},\n  \"confidence\": {{ Number($json.confidence || 85) }},\n  \"needsReview\": {{ Boolean($json.needsReview) }},\n  \"classifiedBy\": {{ JSON.stringify($json.classifiedBy || \"groq-ai-agent\") }},\n  \"triggerSource\": \"n8n\"\n}"
+      },
+      "id": "wf1-apply",
+      "name": "Apply Classification to Vault",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3000,
+        240
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const req = $('Normalize Organize Request').first().json;\nconst items = $input.all().map((i) => i.json?.data || i.json).filter((x) => x && x.documentId);\nreturn [{\n  json: {\n    status: 'completed',\n    workflow: 'WF-01: Intelligent Document Auto-Organize & AI Routing',\n    mode: req.mode,\n    processedCount: req.mode === 'summary' ? (req.totalProcessed || 0) : items.length,\n    results: items.slice(0, 10),\n    timestamp: new Date().toISOString(),\n  }\n}];"
+      },
+      "id": "wf1-aggregate",
+      "name": "Aggregate Routing Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3160,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://docuguard-server:3001/api/automation/log-execution",
+        "options": {
+          "timeout": 12000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"workflowKey\": \"document-auto-organize\",\n  \"workflowName\": \"DocuGuard — Tự Động Phân Loại & Sắp Xếp Thư Mục Tài Liệu\",\n  \"status\": \"success\",\n  \"triggerSource\": \"webhook\",\n  \"scannedDocumentsCount\": {{ Number($json.processedCount || 1) }},\n  \"payload\": {{ JSON.stringify($json) }}\n}"
+      },
+      "id": "wf1-log",
+      "name": "Record Execution in Automation Logs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3380,
+        40
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($('Aggregate Routing Summary').first().json) }}",
+        "options": {}
+      },
+      "id": "wf1-respond",
+      "name": "Respond to Organize Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        3580,
+        40
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook: Auto-Organize": {
+      "main": [
+        [
+          {
+            "node": "Normalize Organize Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule: Every 6 Hours": {
+      "main": [
+        [
+          {
+            "node": "Normalize Organize Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Organize Request": {
+      "main": [
+        [
+          {
+            "node": "Mode Switch (Summary / Single / Batch)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mode Switch (Summary / Single / Batch)": {
+      "main": [
+        [
+          {
+            "node": "Aggregate Routing Summary",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fetch Single Document Context",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fetch Active Documents Batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Single Document Context": {
+      "main": [
+        [
+          {
+            "node": "Prepare Queue Items for Loop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Active Documents Batch": {
+      "main": [
+        [
+          {
+            "node": "Prepare Queue Items for Loop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Queue Items for Loop": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Documents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Documents": {
+      "main": [
+        [
+          {
+            "node": "Aggregate Routing Summary",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Download Document Binary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Document Binary": {
+      "main": [
+        [
+          {
+            "node": "File Type Switch (PDF / Text / Other)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "File Type Switch (PDF / Text / Other)": {
+      "main": [
+        [
+          {
+            "node": "Extract PDF Content",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Extract Text / CSV Content",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Use Metadata Fallback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract PDF Content": {
+      "main": [
+        [
+          {
+            "node": "AI Document Classifier (Groq)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Text / CSV Content": {
+      "main": [
+        [
+          {
+            "node": "AI Document Classifier (Groq)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Use Metadata Fallback": {
+      "main": [
+        [
+          {
+            "node": "AI Document Classifier (Groq)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model (Classifier)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Document Classifier (Groq)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Document Classifier (Groq)": {
+      "main": [
+        [
+          {
+            "node": "Parse & Validate AI Classification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse & Validate AI Classification": {
+      "main": [
+        [
+          {
+            "node": "Confidence Gate (>= 75%)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confidence Gate (>= 75%)": {
+      "main": [
+        [
+          {
+            "node": "6-Folder Smart Routing Switch",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Flag Needs Review (< 75%)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Flag Needs Review (< 75%)": {
+      "main": [
+        [
+          {
+            "node": "Apply Classification to Vault",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "6-Folder Smart Routing Switch": {
+      "main": [
+        [
+          {
+            "node": "Set: Tài chính & Hóa đơn",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Set: Hợp đồng & Pháp lý",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Set: Nhân sự & Hồ sơ",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Set: Dự án & Kỹ thuật",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Set: Học tập & Nghiên cứu",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Set: Tài liệu chung",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set: Tài chính & Hóa đơn": {
+      "main": [
+        [
+          {
+            "node": "Apply Classification to Vault",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set: Hợp đồng & Pháp lý": {
+      "main": [
+        [
+          {
+            "node": "Apply Classification to Vault",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set: Nhân sự & Hồ sơ": {
+      "main": [
+        [
+          {
+            "node": "Apply Classification to Vault",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set: Dự án & Kỹ thuật": {
+      "main": [
+        [
+          {
+            "node": "Apply Classification to Vault",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set: Học tập & Nghiên cứu": {
+      "main": [
+        [
+          {
+            "node": "Apply Classification to Vault",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set: Tài liệu chung": {
+      "main": [
+        [
+          {
+            "node": "Apply Classification to Vault",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply Classification to Vault": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Documents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate Routing Summary": {
+      "main": [
+        [
+          {
+            "node": "Record Execution in Automation Logs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Execution in Automation Logs": {
+      "main": [
+        [
+          {
+            "node": "Respond to Organize Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "DocuGuardWF0006"
+  }
+}

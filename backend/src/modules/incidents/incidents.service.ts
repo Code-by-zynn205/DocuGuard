@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException, Optional } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ForbiddenException, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import {
@@ -8,10 +8,15 @@ import {
   IncidentStatus,
   IncidentType,
 } from '../../database/schemas/incident.schema.js';
-import { Document, DocumentDocument } from '../../database/schemas/document.schema.js';
+import { Document, DocumentDocument, DocumentStatus } from '../../database/schemas/document.schema.js';
 import { AuditAction, AuditEntityType } from '../../database/schemas/audit-log.schema.js';
 import { AuditService } from '../audit/audit.service.js';
 import { CreateIncidentDto, UpdateIncidentStatusDto } from './dto/create-incident.dto.js';
+import {
+  buildVisibleDocumentsFilter,
+  canUserAccessDocument,
+  type DocumentViewer,
+} from '../documents/document-visibility.util.js';
 
 @Injectable()
 export class IncidentsService {
@@ -143,21 +148,50 @@ export class IncidentsService {
     return incident;
   }
 
-  async findAll(query?: { severity?: string; status?: string; type?: string }) {
-    const filter: Record<string, unknown> = {};
+  private async buildIncidentScopeFilter(viewer?: DocumentViewer): Promise<Record<string, unknown>> {
+    if (!viewer || viewer.id === 'n8n-service') {
+      return {};
+    }
+    const docVisFilter = buildVisibleDocumentsFilter(viewer, 'accessible');
+    const visibleDocs = await this.documentModel
+      .find({ status: { $ne: DocumentStatus.DELETED }, ...docVisFilter })
+      .select('_id')
+      .lean()
+      .exec();
+    const visibleIds = visibleDocs.map((d) => d._id);
+
+    if (viewer.role === 'admin') {
+      return {
+        $or: [
+          { documentId: { $in: visibleIds } },
+          { documentId: { $exists: false } },
+          { documentId: null },
+        ],
+      };
+    }
+
+    return { documentId: { $in: visibleIds } };
+  }
+
+  async findAll(
+    query?: { severity?: string; status?: string; type?: string },
+    viewer?: DocumentViewer,
+  ) {
+    const scopeFilter = await this.buildIncidentScopeFilter(viewer);
+    const filter: Record<string, unknown> = { ...scopeFilter };
     if (query?.severity) filter.severity = query.severity;
     if (query?.status) filter.status = query.status;
     if (query?.type) filter.type = query.type;
 
     return this.incidentModel
       .find(filter)
-      .populate('documentId', 'title originalFileName department isConfidential healthScore healthStatus')
+      .populate('documentId', 'title originalFileName department isConfidential healthScore healthStatus integrityStatus uploadedBy ownerEmail visibility sharedWith')
       .populate('assignedTo', 'fullName email')
       .sort({ createdAt: -1 })
       .exec();
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, viewer?: DocumentViewer) {
     if (!Types.ObjectId.isValid(id)) {
       throw new BadRequestException('ID sự cố không hợp lệ');
     }
@@ -170,11 +204,28 @@ export class IncidentsService {
     if (!incident) {
       throw new NotFoundException(`Không tìm thấy sự cố với ID ${id}`);
     }
+
+    if (viewer && viewer.id !== 'n8n-service') {
+      const doc = incident.documentId as any;
+      if (doc && typeof doc === 'object' && '_id' in doc) {
+        if (!canUserAccessDocument(doc, viewer, { allowAdminAudit: viewer.role === 'admin' })) {
+          throw new ForbiddenException('Bạn không có quyền truy cập sự cố của tài liệu riêng tư này.');
+        }
+      } else if (viewer.role !== 'admin') {
+        throw new ForbiddenException('Bạn không có quyền xem sự cố hệ thống này.');
+      }
+    }
+
     return incident;
   }
 
-  async updateStatus(id: string, dto: UpdateIncidentStatusDto, userId?: string) {
-    const incident = await this.findOne(id);
+  async updateStatus(
+    id: string,
+    dto: UpdateIncidentStatusDto,
+    userId?: string,
+    viewer?: DocumentViewer,
+  ) {
+    const incident = await this.findOne(id, viewer);
     const normalizedStatus = String(dto.status).toLowerCase() as IncidentStatus;
     const validStatus = Object.values(IncidentStatus).includes(normalizedStatus)
       ? normalizedStatus
@@ -212,7 +263,8 @@ export class IncidentsService {
       entityId: incident._id,
       entityName: incident.incidentCode,
       actorId: userId,
-      actorName: 'Quản trị viên DocuGuard',
+      actorEmail: viewer?.email,
+      actorName: viewer?.email || 'Người dùng DocuGuard',
       severity: 'info',
       description: `Cập nhật sự cố ${incident.incidentCode} -> ${validStatus}${noteText ? `: ${noteText}` : ''}`,
     });
@@ -220,14 +272,53 @@ export class IncidentsService {
     return incident;
   }
 
-  async getSummary() {
+  async appendN8nEvent(
+    id: string,
+    body: {
+      action?: string;
+      note?: string;
+      gmailSent?: boolean;
+      workflowName?: string;
+      executionId?: string;
+    },
+  ) {
+    if (!Types.ObjectId.isValid(id)) {
+      throw new BadRequestException('ID sự cố không hợp lệ');
+    }
+    const incident = await this.incidentModel.findById(id).exec();
+    if (!incident) {
+      throw new NotFoundException(`Không tìm thấy sự cố với ID ${id}`);
+    }
+
+    const action = (body.action || 'N8N_ALERT_DISPATCHED').trim();
+    const note =
+      (body.note || '').trim() ||
+      `Hệ thống tự động đã tiếp nhận cảnh báo${body.gmailSent ? ' và gửi email thông báo tới chủ sở hữu' : ''}.`;
+
+    incident.timeline.push({
+      action,
+      note,
+      timestamp: new Date(),
+    });
+    await incident.save();
+
+    return {
+      updated: true,
+      incidentId: incident._id.toString(),
+      incidentCode: incident.incidentCode,
+      timelineCount: incident.timeline.length,
+    };
+  }
+
+  async getSummary(viewer?: DocumentViewer) {
+    const scopeFilter = await this.buildIncidentScopeFilter(viewer);
     const [total, open, inProgress, resolved, critical, high] = await Promise.all([
-      this.incidentModel.countDocuments(),
-      this.incidentModel.countDocuments({ status: IncidentStatus.OPEN }),
-      this.incidentModel.countDocuments({ status: IncidentStatus.IN_PROGRESS }),
-      this.incidentModel.countDocuments({ status: IncidentStatus.RESOLVED }),
-      this.incidentModel.countDocuments({ severity: IncidentSeverity.CRITICAL }),
-      this.incidentModel.countDocuments({ severity: IncidentSeverity.HIGH }),
+      this.incidentModel.countDocuments(scopeFilter),
+      this.incidentModel.countDocuments({ ...scopeFilter, status: IncidentStatus.OPEN }),
+      this.incidentModel.countDocuments({ ...scopeFilter, status: IncidentStatus.IN_PROGRESS }),
+      this.incidentModel.countDocuments({ ...scopeFilter, status: IncidentStatus.RESOLVED }),
+      this.incidentModel.countDocuments({ ...scopeFilter, severity: IncidentSeverity.CRITICAL }),
+      this.incidentModel.countDocuments({ ...scopeFilter, severity: IncidentSeverity.HIGH }),
     ]);
 
     return {

@@ -286,10 +286,17 @@ export class HealthScannerService {
     };
   }
 
-  async runFullScan(triggerSource: TriggerSource | string = TriggerSource.MANUAL) {
+  async runFullScan(
+    triggerSource: TriggerSource | string = TriggerSource.MANUAL,
+    viewer?: DocumentViewer,
+  ) {
     const startedAt = new Date();
+    const visibilityFilter =
+      viewer && viewer.id !== 'n8n-service'
+        ? buildVisibleDocumentsFilter(viewer, 'accessible')
+        : {};
     const docs = await this.documentModel
-      .find({ status: { $ne: DocumentStatus.DELETED } })
+      .find({ status: { $ne: DocumentStatus.DELETED }, ...visibilityFilter })
       .exec();
 
     let incidentsCreatedCount = 0;
@@ -510,6 +517,7 @@ export class HealthScannerService {
 
     this.n8nClient
       .triggerHealthScan({
+        _skipAutomationLog: true,
         triggerSource: validTrigger,
         totalScanned,
         averageScore,

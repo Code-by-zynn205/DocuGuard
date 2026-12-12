@@ -23,6 +23,7 @@ import { setAuthSession, type AuthSessionUser } from '@/lib/auth';
 
 interface LoginApiResponse {
   accessToken?: string;
+  refreshToken?: string;
   token?: string;
   user?: Partial<AuthSessionUser>;
 }
@@ -71,10 +72,11 @@ function LoginFormContent() {
         const json = decodeURIComponent(escape(window.atob(b64)));
         const parsed = JSON.parse(json) as {
           accessToken?: string;
+          refreshToken?: string;
           user?: AuthSessionUser;
         };
         if (parsed.accessToken && parsed.user) {
-          setAuthSession(parsed.accessToken, parsed.user);
+          setAuthSession(parsed.accessToken, parsed.user, parsed.refreshToken);
           toast.success(
             'Đăng nhập Google thành công',
             `Đã liên kết Gmail ${parsed.user.email} & Google Drive`,
@@ -93,8 +95,8 @@ function LoginFormContent() {
     window.location.assign(new URL(`${apiBase}/api/auth/google`));
   };
 
-  const completeLogin = (token: string, user: AuthSessionUser) => {
-    setAuthSession(token, user);
+  const completeLogin = (token: string, user: AuthSessionUser, refreshToken?: string) => {
+    setAuthSession(token, user, refreshToken);
     toast.success(
       'Đăng nhập thành công',
       `Chào mừng ${user.fullName} (${user.role.toUpperCase()})`,
@@ -142,7 +144,7 @@ function LoginFormContent() {
               : 'Thành viên',
       };
 
-      completeLogin(token, user);
+      completeLogin(token, user, res.data?.refreshToken);
     } catch (err) {
       const msg = normalizeApiError(err);
       setErrorMsg(msg || 'Email hoặc mật khẩu không chính xác.');

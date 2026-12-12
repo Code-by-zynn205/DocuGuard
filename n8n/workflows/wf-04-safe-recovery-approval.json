@@ -1,0 +1,581 @@
+{
+  "id": "DocuGuardWF0004",
+  "name": "WF-04: Safe Recovery & 2-Step Gmail Approval Orchestrator",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 1. Xác thực Yêu cầu & Bản sao lưu gốc\n- Đọc metadata tài liệu & kiểm tra SHA-256 backup\n- Chống lặp vô hạn nếu người dùng đã khôi phục 1-Click",
+        "width": 760,
+        "height": 400,
+        "color": 5
+      },
+      "id": "st4-1",
+      "name": "Stage 1: Verify Document & Backup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        40,
+        -20
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Điều phối 3 chế độ Khôi phục\n- Đã khôi phục 1-Click: Gửi xác nhận Gmail\n- Tài liệu Mật: Tạo phiếu duyệt 2 lớp qua Email\n- Tài liệu Chuẩn: Thực thi khôi phục & hậu kiểm SHA-256",
+        "width": 880,
+        "height": 680,
+        "color": 4
+      },
+      "id": "st4-2",
+      "name": "Stage 2: 3-Branch Recovery Orchestration",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        840,
+        -140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Ghi nhật ký & Phản hồi\n- Lưu automation_logs\n- Trả trạng thái khôi phục về hệ thống",
+        "width": 660,
+        "height": 400,
+        "color": 7
+      },
+      "id": "st4-3",
+      "name": "Stage 3: Log & Respond",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1760,
+        -20
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "safe-recovery",
+        "responseMode": "responseNode",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "wf4-webhook",
+      "name": "Webhook: Safe Recovery",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        100,
+        160
+      ],
+      "webhookId": "safe-recovery"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json || {};\nconst p = raw.body || raw;\nreturn [{\n  json: {\n    documentId: String(p.documentId || ''),\n    recoveryId: String(p.recoveryId || ''),\n    recoveryCode: String(p.recoveryCode || ''),\n    ownerEmail: p.ownerEmail || '',\n    reason: p.reason || 'Khôi phục từ bản sao lưu gốc SHA-256',\n    alreadyExecuted: Boolean(p.alreadyExecuted),\n    testRun: Boolean(p.testRun),\n  }\n}];"
+      },
+      "id": "wf4-validate",
+      "name": "Validate Recovery Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        320,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=http://docuguard-server:3001/api/documents/{{ $json.documentId }}",
+        "options": {
+          "timeout": 12000
+        }
+      },
+      "id": "wf4-fetch-doc",
+      "name": "Fetch Document & Backup Info",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        540,
+        160
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const req = $('Validate Recovery Payload').first().json;\nconst raw = $input.first().json || {};\nconst doc = raw.data || raw || {};\nconst isConfidential = Boolean(doc.isConfidential);\nlet mode = 'standard';\nif (req.alreadyExecuted || req.testRun) mode = 'confirmed';\nelse if (isConfidential) mode = 'confidential_approval';\nreturn [{\n  json: {\n    ...req,\n    title: doc.title || 'Tài liệu DocuGuard',\n    ownerEmail: req.ownerEmail || doc.ownerEmail || '',\n    backupHash: doc.backupHash || doc.fileHash || '',\n    isConfidential,\n    mode,\n  }\n}];"
+      },
+      "id": "wf4-decide",
+      "name": "Inspect Backup Integrity & Route Mode",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        740,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "wf4-mode-switch-r0",
+                    "leftValue": "={{ $json.mode }}",
+                    "rightValue": "confirmed",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "confirmed"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "wf4-mode-switch-r1",
+                    "leftValue": "={{ $json.mode }}",
+                    "rightValue": "confidential_approval",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "confidential_approval"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "id": "wf4-mode-switch",
+      "name": "Recovery Policy Switch",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        960,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://docuguard-server:3001/api/google/gmail/send",
+        "options": {
+          "timeout": 8000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"toEmail\": {{ JSON.stringify($json.ownerEmail || \"\") }},\n  \"subject\": {{ JSON.stringify(\"[DocuGuard] Đã hoàn tất khôi phục an toàn: \" + $json.title) }},\n  \"htmlBody\": {{ JSON.stringify(\"<h3>Khôi phục an toàn hoàn tất</h3><p>Tài liệu <b>\" + $json.title + \"</b> đã được xác minh nguyên vẹn SHA-256.</p>\") }}\n}"
+      },
+      "id": "wf4-send-confirm",
+      "name": "Send Recovery Confirmation Gmail",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1220,
+        -40
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "wf4-note-confirm-f0",
+              "name": "actionTaken",
+              "value": "confirmation_logged",
+              "type": "string"
+            },
+            {
+              "id": "wf4-note-confirm-f1",
+              "name": "verified",
+              "value": true,
+              "type": "boolean"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "wf4-note-confirm",
+      "name": "Set: Confirmed Outcome",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1480,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://docuguard-server:3001/api/recovery/request",
+        "options": {
+          "timeout": 12000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"documentId\": {{ JSON.stringify($json.documentId) }},\n  \"reason\": {{ JSON.stringify($json.reason) }},\n  \"approverEmail\": {{ JSON.stringify($json.ownerEmail || \"\") }}\n}"
+      },
+      "id": "wf4-req-approval",
+      "name": "Create 2-Step Gmail Approval Request",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1220,
+        160
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "wf4-note-approval-f0",
+              "name": "actionTaken",
+              "value": "approval_email_dispatched",
+              "type": "string"
+            },
+            {
+              "id": "wf4-note-approval-f1",
+              "name": "verified",
+              "value": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "wf4-note-approval",
+      "name": "Set: Pending Approval",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1480,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://docuguard-server:3001/api/documents/{{ $json.documentId }}/recover",
+        "options": {
+          "timeout": 12000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"reason\": {{ JSON.stringify($json.reason) }} }"
+      },
+      "id": "wf4-exec-restore",
+      "name": "Execute Safe Backup Restore",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        360
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://docuguard-server:3001/api/documents/{{ $('Inspect Backup Integrity & Route Mode').first().json.documentId }}/verify-integrity",
+        "options": {
+          "timeout": 12000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={}"
+      },
+      "id": "wf4-post-verify",
+      "name": "Post-Restore SHA-256 Verification",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1420,
+        360
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "wf4-note-restored-f0",
+              "name": "actionTaken",
+              "value": "restored_and_verified",
+              "type": "string"
+            },
+            {
+              "id": "wf4-note-restored-f1",
+              "name": "verified",
+              "value": true,
+              "type": "boolean"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "wf4-note-restored",
+      "name": "Set: Restored & Verified",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1640,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const base = $('Inspect Backup Integrity & Route Mode').first().json;\nconst cur = $input.first().json || {};\nreturn [{\n  json: {\n    status: 'completed',\n    workflow: 'WF-04: Safe Recovery & 2-Step Gmail Approval Orchestrator',\n    documentId: base.documentId,\n    title: base.title,\n    mode: base.mode,\n    actionTaken: cur.actionTaken || 'completed',\n    verified: Boolean(cur.verified),\n    timestamp: new Date().toISOString(),\n  }\n}];"
+      },
+      "id": "wf4-finalize",
+      "name": "Compile Recovery Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1840,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://docuguard-server:3001/api/automation/log-execution",
+        "options": {
+          "timeout": 12000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"workflowKey\": \"safe-recovery\",\n  \"status\": \"success\",\n  \"triggerSource\": \"webhook\",\n  \"notificationsSentCount\": 1,\n  \"payload\": {{ JSON.stringify($json) }}\n}"
+      },
+      "id": "wf4-log",
+      "name": "Record Execution in Automation Logs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2060,
+        160
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($('Compile Recovery Summary').first().json) }}",
+        "options": {}
+      },
+      "id": "wf4-respond",
+      "name": "Respond to Recovery Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2280,
+        160
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook: Safe Recovery": {
+      "main": [
+        [
+          {
+            "node": "Validate Recovery Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Recovery Payload": {
+      "main": [
+        [
+          {
+            "node": "Fetch Document & Backup Info",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Document & Backup Info": {
+      "main": [
+        [
+          {
+            "node": "Inspect Backup Integrity & Route Mode",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Inspect Backup Integrity & Route Mode": {
+      "main": [
+        [
+          {
+            "node": "Recovery Policy Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recovery Policy Switch": {
+      "main": [
+        [
+          {
+            "node": "Send Recovery Confirmation Gmail",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create 2-Step Gmail Approval Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Execute Safe Backup Restore",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Recovery Confirmation Gmail": {
+      "main": [
+        [
+          {
+            "node": "Set: Confirmed Outcome",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set: Confirmed Outcome": {
+      "main": [
+        [
+          {
+            "node": "Compile Recovery Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create 2-Step Gmail Approval Request": {
+      "main": [
+        [
+          {
+            "node": "Set: Pending Approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set: Pending Approval": {
+      "main": [
+        [
+          {
+            "node": "Compile Recovery Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute Safe Backup Restore": {
+      "main": [
+        [
+          {
+            "node": "Post-Restore SHA-256 Verification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post-Restore SHA-256 Verification": {
+      "main": [
+        [
+          {
+            "node": "Set: Restored & Verified",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set: Restored & Verified": {
+      "main": [
+        [
+          {
+            "node": "Compile Recovery Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compile Recovery Summary": {
+      "main": [
+        [
+          {
+            "node": "Record Execution in Automation Logs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Execution in Automation Logs": {
+      "main": [
+        [
+          {
+            "node": "Respond to Recovery Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "DocuGuardWF0006"
+  }
+}

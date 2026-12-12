@@ -21,6 +21,7 @@ import { useToast } from '@/hooks/useToast';
 import {
   AUTH_CHANGE_EVENT,
   clearAuthSession,
+  DOCUGUARD_SYNC_EVENT,
   getAuthUser,
   getUserInitials,
   type AuthSessionUser,
@@ -94,14 +95,23 @@ export function Header({ onMenuClick }: HeaderProps) {
     return () => window.removeEventListener(AUTH_CHANGE_EVENT, handleAuthChange);
   }, []);
 
-  // Giả lập Real-time Monitoring heartbeat mỗi 30s
+  // Đồng bộ tức thì khi có thao tác sửa/khôi phục/quét tài liệu + heartbeat mỗi 30s
   useEffect(() => {
+    const handleDataSync = () => {
+      void refetchIncidents();
+      void refetchHealth();
+    };
+    window.addEventListener(DOCUGUARD_SYNC_EVENT, handleDataSync);
+
     const interval = setInterval(() => {
       void refetchHealth();
       void refetchIncidents();
     }, 30_000);
 
-    return () => clearInterval(interval);
+    return () => {
+      window.removeEventListener(DOCUGUARD_SYNC_EVENT, handleDataSync);
+      clearInterval(interval);
+    };
   }, [refetchHealth, refetchIncidents]);
 
   // Phím tắt Ctrl+K / Cmd+K mở Command Palette
@@ -193,9 +203,9 @@ export function Header({ onMenuClick }: HeaderProps) {
 
   return (
     <>
-      <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-[#DCD8CE] dark:border-[#2C3039] bg-[#F7F6F2]/95 dark:bg-[#1C1E22]/95 px-5 sm:px-7 backdrop-blur-md transition-colors">
+      <header className="sticky top-0 z-20 flex h-16 w-full shrink-0 items-center justify-between gap-2.5 border-b border-[#DCD8CE] dark:border-[#2C3039] bg-[#F7F6F2]/95 dark:bg-[#1C1E22]/95 px-4 xl:px-6 backdrop-blur-md transition-colors">
         {/* Left: Mobile Menu Button + Breadcrumb */}
-        <div className="flex min-w-0 items-center gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
           {onMenuClick && (
             <button
               type="button"
@@ -209,11 +219,11 @@ export function Header({ onMenuClick }: HeaderProps) {
 
           <nav
             aria-label="Breadcrumb"
-            className="flex min-w-0 items-center gap-1.5 text-[15px]"
+            className="flex min-w-0 items-center gap-1.5 text-[14.5px]"
           >
             <Link
               href={ROUTES.DASHBOARD}
-              className="hidden sm:inline font-medium text-[#6B665E] hover:text-[#24231F] dark:text-[#969288] dark:hover:text-[#EAE8E3] transition-colors"
+              className="hidden xl:inline shrink-0 font-medium text-[#6B665E] hover:text-[#24231F] dark:text-[#969288] dark:hover:text-[#EAE8E3] transition-colors"
             >
               DocuGuard
             </Link>
@@ -223,7 +233,7 @@ export function Header({ onMenuClick }: HeaderProps) {
               return (
                 <React.Fragment key={crumb.href}>
                   <ChevronRight
-                    className="hidden sm:inline h-4 w-4 shrink-0 text-[#9B968D]"
+                    className="hidden xl:inline h-4 w-4 shrink-0 text-[#9B968D]"
                     aria-hidden="true"
                   />
                   {isLast ? (
@@ -245,19 +255,19 @@ export function Header({ onMenuClick }: HeaderProps) {
         </div>
 
         {/* Right: Command Palette Trigger + Live Pulse + Theme Toggle + Notifications + Avatar */}
-        <div className="flex items-center gap-2.5 sm:gap-3">
+        <div className="flex shrink-0 items-center gap-2">
           {/* Command Palette Trigger */}
           <button
             type="button"
             onClick={() => setCommandOpen(true)}
             aria-label="Mở Tìm kiếm nhanh (Ctrl+K)"
-            className="hidden md:flex h-9 w-60 lg:w-72 items-center justify-between rounded-lg border border-[#D4D0C5] dark:border-[#343943] bg-[#EFECE5] dark:bg-[#23262C] px-3 text-sm text-[#57534E] dark:text-[#A8A49B] hover:border-[#C2BDB1] hover:bg-[#E8E4DC] dark:hover:bg-[#2A2E36] transition-colors cursor-pointer"
+            className="hidden md:flex h-9 w-44 xl:w-56 items-center justify-between rounded-lg border border-[#D4D0C5] dark:border-[#343943] bg-[#EFECE5] dark:bg-[#23262C] px-2.5 text-[13px] text-[#57534E] dark:text-[#A8A49B] hover:border-[#C2BDB1] hover:bg-[#E8E4DC] dark:hover:bg-[#2A2E36] transition-colors cursor-pointer"
           >
             <span className="flex items-center gap-2 truncate">
-              <Search className="h-4 w-4 shrink-0 text-[#78716C] dark:text-[#8E8A82]" />
-              <span className="truncate">Tìm nhanh tài liệu...</span>
+              <Search className="h-3.5 w-3.5 shrink-0 text-[#78716C] dark:text-[#8E8A82]" />
+              <span className="truncate">Tìm tài liệu...</span>
             </span>
-            <kbd className="rounded border border-[#D4D0C5] dark:border-[#3A404B] bg-[#FAF9F5] dark:bg-[#1C1E22] px-1.5 py-0.5 font-mono text-[11px] font-medium text-[#6B665E] dark:text-[#969288]">
+            <kbd className="rounded border border-[#D4D0C5] dark:border-[#3A404B] bg-[#FAF9F5] dark:bg-[#1C1E22] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#6B665E] dark:text-[#969288]">
               ⌘K
             </kbd>
           </button>
@@ -271,17 +281,18 @@ export function Header({ onMenuClick }: HeaderProps) {
             <Search className="h-4 w-4" />
           </button>
 
-          {/* Real-time Live Pulse Indicator */}
+          {/* Real-time Live Pulse Indicator (compact on laptop 1280px, full text on 2xl) */}
           <div
             title={`Trạng thái hệ thống | Máy chủ: ${healthData?.checks?.server ?? 'đang kiểm tra'} | Dữ liệu: ${healthData?.checks?.database ?? 'đang kiểm tra'} | Tác vụ nền: ${healthData?.checks?.n8n ?? 'đang kiểm tra'}`}
-            className="hidden xl:inline-flex items-center gap-2 rounded-full bg-[#E6F2EC] dark:bg-[#1E332A] border border-[#C2DFD0] dark:border-[#2E4D40] px-3 py-1 text-xs font-medium text-[#21634A] dark:text-[#86CFAF]"
+            className="hidden xl:inline-flex items-center gap-1.5 rounded-full bg-[#E6F2EC] dark:bg-[#1E332A] border border-[#C2DFD0] dark:border-[#2E4D40] px-2.5 py-1 text-xs font-medium text-[#21634A] dark:text-[#86CFAF]"
           >
             <span className="relative flex h-2 w-2">
               <span
                 className={`relative inline-flex h-2 w-2 rounded-full ${systemDotClass}`}
               />
             </span>
-            <span className="whitespace-nowrap">{systemStatusLabel}</span>
+            <span className="hidden 2xl:inline whitespace-nowrap">{systemStatusLabel}</span>
+            <span className="2xl:hidden whitespace-nowrap">Online</span>
           </div>
 
           {/* Dark / Light Mode Toggle */}
@@ -350,7 +361,7 @@ export function Header({ onMenuClick }: HeaderProps) {
                     openIncidents.slice(0, 5).map((inc) => (
                       <Link
                         key={inc._id}
-                        href={ROUTES.INCIDENTS}
+                        href={`${ROUTES.INCIDENTS}?incidentId=${inc._id}`}
                         onClick={() => setNotificationsOpen(false)}
                         className="block px-4 py-3 hover:bg-[#F2F0EB] dark:hover:bg-[#2A2E36] transition-colors"
                       >
@@ -387,24 +398,24 @@ export function Header({ onMenuClick }: HeaderProps) {
               aria-expanded={profileOpen}
               className="flex items-center gap-2.5 rounded-lg py-1 pl-1.5 pr-2.5 hover:bg-[#EAE7E0] dark:hover:bg-[#262A31] transition-colors cursor-pointer"
             >
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#36537E] dark:bg-[#4A6FA5] text-xs font-bold text-[#FAF9F5]">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#36537E] dark:bg-[#4A6FA5] text-xs font-bold text-[#FAF9F5]">
                 {getUserInitials(currentUser?.fullName)}
               </div>
-              <div className="hidden text-left sm:block leading-tight">
+              <div className="hidden text-left sm:block leading-tight max-w-[148px]">
                 <div className="flex items-center gap-1.5">
-                  <p className="text-[13px] font-semibold text-[#24231F] dark:text-[#EAE8E3]">
+                  <p className="truncate max-w-[100px] text-[13px] font-semibold text-[#24231F] dark:text-[#EAE8E3]">
                     {currentUser?.fullName ?? 'Đang tải...'}
                   </p>
                   {currentUser && (
                     <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${ROLE_COLORS[currentUser.role]}`}
+                      className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9.5px] font-bold uppercase tracking-wider ${ROLE_COLORS[currentUser.role]}`}
                     >
                       {ROLE_LABELS[currentUser.role]}
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-[#6B665E] dark:text-[#969288]">
-                  {currentUser?.title ?? 'Quản trị hệ thống'}
+                <p className="truncate text-[11.5px] text-[#6B665E] dark:text-[#969288]">
+                  {currentUser?.title ?? 'Tài khoản'}
                 </p>
               </div>
             </button>

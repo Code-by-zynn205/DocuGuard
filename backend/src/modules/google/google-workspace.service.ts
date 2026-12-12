@@ -182,7 +182,7 @@ export class GoogleWorkspaceService {
     const params = new URLSearchParams({
       pageSize: '25',
       orderBy: 'modifiedTime desc',
-      q: "trashed = false and mimeType != 'application/vnd.google-apps.folder'",
+      q: "trashed = false and mimeType != 'application/vnd.google-apps.folder' and 'me' in owners",
       fields: 'files(id,name,mimeType,size,modifiedTime,webViewLink,lastModifyingUser)',
     });
 
@@ -344,6 +344,7 @@ export class GoogleWorkspaceService {
       await this.versionModel.create({
         documentId: doc._id,
         versionNumber: 1,
+        originalFileName: fileName,
         filePath,
         fileHash: currentHash,
         fileSize: buffer.length,

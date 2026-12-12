@@ -151,15 +151,15 @@ export function AppShell({ children }: AppShellProps) {
 
   return (
     <ToastProvider>
-      <div className="flex min-h-screen bg-[#F2F0EB] dark:bg-[#1C1E22] text-[#24231F] dark:text-[#E6E4DF]">
+      <div className="flex min-h-screen w-full max-w-full overflow-x-hidden bg-[#F2F0EB] dark:bg-[#1C1E22] text-[#24231F] dark:text-[#E6E4DF]">
         <Sidebar
           mobileOpen={mobileSidebarOpen}
           onClose={() => setMobileSidebarOpen(false)}
         />
 
-        <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
+        <div className="flex min-w-0 flex-1 flex-col overflow-x-hidden lg:pl-64">
           <Header onMenuClick={() => setMobileSidebarOpen(true)} />
-          <main className="flex-1">{children}</main>
+          <main className="min-w-0 flex-1">{children}</main>
         </div>
       </div>
     </ToastProvider>

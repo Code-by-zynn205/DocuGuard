@@ -65,5 +65,41 @@ describe('AuditService - Unit Tests', () => {
     expect(results[0].entityName).toBe('Tài liệu Mật');
     expect(results[0].description).toBe('Phát hiện sai lệch SHA-256');
   });
+
+  it('không lộ audit log tài liệu đã thu hồi chia sẻ cho non-admin thông qua metadata.targetEmail', async () => {
+    const mockDocumentModel: any = {
+      find: vi.fn().mockReturnValue({
+        select: vi.fn().mockReturnValue({
+          lean: vi.fn().mockReturnValue({
+            exec: vi.fn().mockResolvedValue([]),
+          }),
+        }),
+      }),
+    };
+    const scopedService = new AuditService(mockModel, mockDocumentModel);
+    mockModel.find.mockReturnValue({
+      sort: () => ({ limit: () => ({ exec: vi.fn().mockResolvedValue([]) }) }),
+    });
+
+    await scopedService.findAll(
+      {},
+      { id: '65f000000000000000000002', email: 'revoked.user@docuguard.io', role: 'viewer' },
+    );
+
+    const queryPassed = mockModel.find.mock.calls[0][0];
+    expect(queryPassed.$or).toEqual(
+      expect.arrayContaining([
+        { userEmail: 'revoked.user@docuguard.io' },
+        { 'metadata.actorEmail': 'revoked.user@docuguard.io' },
+        {
+          'metadata.targetEmail': 'revoked.user@docuguard.io',
+          entityType: { $ne: AuditEntityType.DOCUMENT },
+        },
+      ]),
+    );
+    expect(queryPassed.$or).not.toContainEqual({
+      'metadata.targetEmail': 'revoked.user@docuguard.io',
+    });
+  });
 });
 
