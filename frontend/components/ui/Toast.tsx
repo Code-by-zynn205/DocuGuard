@@ -48,27 +48,27 @@ const VARIANT_STYLES: Record<
   { container: string; iconWrap: string; title: string; icon: React.ReactNode }
 > = {
   success: {
-    container: 'border-emerald-500/35 dark:border-emerald-500/40',
-    iconWrap: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
-    title: 'text-emerald-800 dark:text-emerald-200',
+    container: 'border-[#C2DFD0] dark:border-[#2E4D40]',
+    iconWrap: 'bg-[#E6F2EC] dark:bg-[#1E332A] text-[#21634A] dark:text-[#86CFAF]',
+    title: 'text-[#1D5740] dark:text-[#96DABF]',
     icon: <CheckCircle2 className="h-4 w-4" aria-hidden="true" />,
   },
   error: {
-    container: 'border-rose-500/35 dark:border-rose-500/40',
-    iconWrap: 'bg-rose-500/15 text-rose-600 dark:text-rose-400',
-    title: 'text-rose-800 dark:text-rose-200',
+    container: 'border-[#E5C2C7] dark:border-[#523238]',
+    iconWrap: 'bg-[#F7E7E9] dark:bg-[#362125] text-[#9E3542] dark:text-[#E2939D]',
+    title: 'text-[#8E2F3B] dark:text-[#EBA3AC]',
     icon: <XCircle className="h-4 w-4" aria-hidden="true" />,
   },
   warning: {
-    container: 'border-amber-500/35 dark:border-amber-500/40',
-    iconWrap: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
-    title: 'text-amber-800 dark:text-amber-200',
+    container: 'border-[#E6D4B2] dark:border-[#4F402A]',
+    iconWrap: 'bg-[#F7EFE0] dark:bg-[#332A1D] text-[#8F5312] dark:text-[#E2B474]',
+    title: 'text-[#7D470E] dark:text-[#EBC288]',
     icon: <AlertTriangle className="h-4 w-4" aria-hidden="true" />,
   },
   info: {
-    container: 'border-cyan-500/35 dark:border-cyan-500/40',
-    iconWrap: 'bg-cyan-500/15 text-cyan-600 dark:text-cyan-400',
-    title: 'text-cyan-800 dark:text-cyan-200',
+    container: 'border-[#C6D6E8] dark:border-[#33445C]',
+    iconWrap: 'bg-[#E6EEF6] dark:bg-[#222D3D] text-[#2E4A73] dark:text-[#96B8E5]',
+    title: 'text-[#2A4266] dark:text-[#A8C6EE]',
     icon: <Info className="h-4 w-4" aria-hidden="true" />,
   },
 };
@@ -151,11 +151,11 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     <ToastContext.Provider value={value}>
       {children}
 
-      {/* Toast Viewport */}
+      {/* Toast Viewport — đặt ở góc trên-phải để KHÔNG bao giờ che nút Hủy/Lưu trong hộp thoại */}
       <div
         aria-live="polite"
         aria-label="Thông báo hệ thống"
-        className="pointer-events-none fixed bottom-4 right-4 z-[60] flex w-full max-w-sm flex-col gap-2.5 px-4 sm:px-0"
+        className="pointer-events-none fixed top-20 right-5 z-[70] flex w-full max-w-sm flex-col gap-2.5 px-4 sm:px-0"
       >
         {toasts.map((item) => {
           const style = VARIANT_STYLES[item.variant];
@@ -164,7 +164,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               key={item.id}
               role="status"
               className={[
-                'pointer-events-auto flex items-start gap-3 rounded-xl border bg-white/95 dark:bg-slate-900/95 p-3.5 shadow-xl shadow-slate-950/20 backdrop-blur-md transition-all',
+                'pointer-events-auto flex items-start gap-3 rounded-xl border bg-[#FAF9F5]/98 dark:bg-[#23262C]/98 p-3.5 shadow-lg backdrop-blur-md transition-all',
                 style.container,
               ].join(' ')}
             >
@@ -175,11 +175,11 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               </div>
 
               <div className="min-w-0 flex-1">
-                <p className={`text-xs font-semibold ${style.title}`}>
+                <p className={`text-[13px] font-semibold ${style.title}`}>
                   {item.title}
                 </p>
                 {item.description && (
-                  <p className="mt-0.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                  <p className="mt-0.5 text-xs leading-relaxed text-[#57534E] dark:text-[#B5B1A7]">
                     {item.description}
                   </p>
                 )}
@@ -189,7 +189,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 type="button"
                 onClick={() => dismiss(item.id)}
                 aria-label="Đóng thông báo"
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[#78716C] hover:bg-[#EAE7E0] dark:hover:bg-[#2F343D] hover:text-[#24231F] dark:hover:text-[#EAE8E3] cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
