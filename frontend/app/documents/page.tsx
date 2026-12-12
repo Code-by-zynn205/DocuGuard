@@ -1009,16 +1009,31 @@ export default function DocumentsPage() {
             </div>
             <div className="min-w-0 space-y-1">
               <div className="flex items-center gap-2">
-                <p className="truncate text-[15px] font-semibold text-[#24231F] dark:text-[#EAE8E3] group-hover:text-[#36537E] dark:group-hover:text-[#8FB3E6] group-hover:underline underline-offset-4 transition-colors max-w-[340px]">
+                <p className="truncate text-[15px] font-semibold text-[#24231F] dark:text-[#EAE8E3] group-hover:text-[#36537E] dark:group-hover:text-[#8FB3E6] group-hover:underline underline-offset-4 transition-colors max-w-[320px]">
                   {doc.title}
                 </p>
-                {doc.isConfidential && (
+                {Boolean(doc.driveFileId || doc.metadata?.driveFileId) ? (
                   <span
-                    title="Tài liệu tối mật"
+                    title="Tài liệu Google Drive cá nhân — chỉ riêng bạn nhìn thấy"
+                    className="inline-flex shrink-0 items-center rounded-md bg-[#E5F0F5] dark:bg-[#1F2F38] border border-[#C1DCE8] dark:border-[#304A57] px-1.5 py-0.5 text-[11px] font-semibold text-[#2B5D75] dark:text-[#8BC2DC]"
+                  >
+                    <Lock className="mr-0.5 h-3 w-3" />
+                    Drive cá nhân
+                  </span>
+                ) : doc.isConfidential ? (
+                  <span
+                    title="Tài liệu tối mật — ẩn với thành viên khác"
                     className="inline-flex shrink-0 items-center rounded-md bg-[#F7EFE0] dark:bg-[#332A1D] border border-[#E6D4B2] dark:border-[#4F402A] px-1.5 py-0.5 text-[11px] font-semibold text-[#8F5312] dark:text-[#E2B474]"
                   >
                     <Lock className="mr-0.5 h-3 w-3" />
-                    Mật
+                    Tối mật
+                  </span>
+                ) : (
+                  <span
+                    title="Tài liệu Kho chung doanh nghiệp"
+                    className="inline-flex shrink-0 items-center rounded-md bg-[#EAE7E0] dark:bg-[#2A2D33] border border-[#D8D4CA] dark:border-[#3D424D] px-1.5 py-0.5 text-[11px] font-medium text-[#57534E] dark:text-[#A8A49B]"
+                  >
+                    Kho chung
                   </span>
                 )}
               </div>

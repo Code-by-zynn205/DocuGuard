@@ -3,6 +3,10 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { Document, DocumentDocument, DocumentStatus, HealthStatus } from '../../database/schemas/document.schema.js';
 import { Incident, IncidentDocument, IncidentStatus } from '../../database/schemas/incident.schema.js';
+import {
+  buildVisibleDocumentsFilter,
+  type DocumentViewer,
+} from '../documents/document-visibility.util.js';
 
 @Injectable()
 export class DashboardService {
@@ -11,19 +15,43 @@ export class DashboardService {
     @InjectModel(Incident.name) private readonly incidentModel: Model<IncidentDocument>,
   ) {}
 
-  async getStats() {
-    const totalDocuments = await this.documentModel.countDocuments({ status: { $ne: DocumentStatus.DELETED } });
+  async getStats(viewer?: DocumentViewer) {
+    const visibilityFilter = buildVisibleDocumentsFilter(viewer);
+    const activeBaseFilter: Record<string, unknown> = {
+      status: { $ne: DocumentStatus.DELETED },
+      ...visibilityFilter,
+    };
 
-    // Điểm sức khỏe trung bình
+    const totalDocuments = await this.documentModel.countDocuments(activeBaseFilter);
+
+    // Điểm sức khỏe trung bình (chỉ tính trên các tài liệu người dùng được phép thấy)
     const healthAggregate = await this.documentModel.aggregate([
-      { $match: { status: { $ne: DocumentStatus.DELETED } } },
+      { $match: activeBaseFilter },
       { $group: { _id: null, avgScore: { $avg: '$healthScore' } } },
     ]);
     const averageHealthScore = healthAggregate.length > 0 ? Math.round(healthAggregate[0].avgScore) : 100;
 
-    // Sự cố đang hoạt động
+    // Lọc sự cố theo tập tài liệu người dùng có quyền truy cập (tránh lộ tên tệp Drive cá nhân / tối mật của người khác)
+    let incidentScopeFilter: Record<string, unknown> = {};
+    if (viewer && viewer.id !== 'n8n-service' && Object.keys(visibilityFilter).length > 0) {
+      const visibleDocs = await this.documentModel
+        .find(activeBaseFilter)
+        .select('_id')
+        .lean()
+        .exec();
+      const visibleIds = visibleDocs.map((d) => d._id);
+      incidentScopeFilter = {
+        $or: [
+          { documentId: { $in: visibleIds } },
+          { documentId: { $exists: false } },
+          { documentId: null },
+        ],
+      };
+    }
+
     const activeIncidents = await this.incidentModel.countDocuments({
       status: { $in: [IncidentStatus.OPEN, IncidentStatus.IN_PROGRESS] },
+      ...incidentScopeFilter,
     });
 
     // Tài liệu sắp hết hạn hoặc đã hết hạn
@@ -32,11 +60,12 @@ export class DashboardService {
     const expiringSoonCount = await this.documentModel.countDocuments({
       status: DocumentStatus.ACTIVE,
       expiresAt: { $lte: thirtyDaysFromNow },
+      ...visibilityFilter,
     });
 
-    // Risk Radar: Top 5 tài liệu có điểm sức khỏe thấp nhất
+    // Risk Radar: Top 5 tài liệu có điểm sức khỏe thấp nhất trong phạm vi truy cập
     const riskRadarDocs = await this.documentModel
-      .find({ status: { $ne: DocumentStatus.DELETED } })
+      .find(activeBaseFilter)
       .sort({ healthScore: 1 })
       .limit(5)
       .select('title originalFileName department healthScore healthStatus integrityStatus category expiresAt healthDeductions')
@@ -66,14 +95,14 @@ export class DashboardService {
 
     // Thống kê theo trạng thái sức khỏe
     const [healthyCount, warningCount, criticalCount] = await Promise.all([
-      this.documentModel.countDocuments({ status: { $ne: DocumentStatus.DELETED }, healthStatus: HealthStatus.HEALTHY }),
-      this.documentModel.countDocuments({ status: { $ne: DocumentStatus.DELETED }, healthStatus: HealthStatus.WARNING }),
-      this.documentModel.countDocuments({ status: { $ne: DocumentStatus.DELETED }, healthStatus: HealthStatus.CRITICAL }),
+      this.documentModel.countDocuments({ ...activeBaseFilter, healthStatus: HealthStatus.HEALTHY }),
+      this.documentModel.countDocuments({ ...activeBaseFilter, healthStatus: HealthStatus.WARNING }),
+      this.documentModel.countDocuments({ ...activeBaseFilter, healthStatus: HealthStatus.CRITICAL }),
     ]);
 
-    // Các sự cố mới nhất
+    // Các sự cố mới nhất trong phạm vi truy cập
     const recentIncidents = await this.incidentModel
-      .find()
+      .find(incidentScopeFilter)
       .sort({ createdAt: -1 })
       .limit(5)
       .populate('documentId', 'title')

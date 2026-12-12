@@ -177,6 +177,8 @@ export interface Document {
   currentVersion: number;
   renewalRemindersSent: RenewalRemindersSent;
   uploadedBy?: string | User;
+  ownerEmail?: string;
+  driveFileId?: string;
   tags: string[];
   metadata?: Record<string, unknown>;
 
