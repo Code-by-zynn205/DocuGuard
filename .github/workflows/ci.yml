@@ -84,14 +84,14 @@ jobs:
       - name: Dependency Vulnerability Audit (SCA)
         run: npm audit --omit=dev --audit-level=high || true
 
+      - name: Build Production Bundle
+        run: npm run build
+
       - name: TypeScript Strict Type Check
         run: npx tsc --noEmit
 
       - name: Run Unit Tests (Vitest)
         run: npm run test
-
-      - name: Build Production Bundle
-        run: npm run build
 
   # ─────────────────────────────────────────────────────────────
   # 4. FRONTEND QUALITY, SCA AUDIT & PRODUCTION BUILD
