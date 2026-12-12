@@ -315,16 +315,18 @@ export default function IncidentsPage() {
       header: "Thao tác",
       align: "right",
       render: (inc) => (
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={(e) => {
-            e.stopPropagation();
-            setSelectedIncidentId(inc._id);
-          }}
-        >
-          Phân tích &amp; Xử lý
-        </Button>
+        <div className="flex justify-end whitespace-nowrap">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={(e) => {
+              e.stopPropagation();
+              setSelectedIncidentId(inc._id);
+            }}
+          >
+            Phân tích &amp; Xử lý
+          </Button>
+        </div>
       ),
     },
   ];
@@ -343,17 +345,11 @@ export default function IncidentsPage() {
         <div>
           <div className="flex items-center gap-2.5">
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-              Incident Center
+              Cảnh báo &amp; Sự cố
             </h1>
-            {isMock && (
-              <Badge status="active" showDot>
-                Standalone SOC
-              </Badge>
-            )}
           </div>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Trung tâm tiếp nhận, điều tra nguyên nhân AI Audit và điều phối xử
-            lý sự cố bảo mật.
+            Trung tâm tiếp nhận, điều tra nguyên nhân và xử lý sự cố tài liệu theo thời gian thực.
           </p>
         </div>
 
