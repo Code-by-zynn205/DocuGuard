@@ -17,7 +17,6 @@ import type { Response } from 'express';
 import { Types } from 'mongoose';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../auth/guards/roles.guard.js';
-import { Roles } from '../auth/decorators/roles.decorator.js';
 import { CurrentUser, type AuthenticatedUser } from '../auth/decorators/current-user.decorator.js';
 import { DocumentsService } from './documents.service.js';
 import { PdfIntelligenceService } from './pdf-intelligence.service.js';
@@ -36,44 +35,92 @@ export class DocumentsController {
   ) {}
 
   @Post('pdf-classify')
-  @Roles('admin', 'reviewer')
   @UseInterceptors(FileInterceptor('file'))
   async classifyAndRenamePdf(
     @UploadedFile() file: Express.Multer.File | undefined,
     @Body() dto: PdfIntelligenceRequestDto,
+    @CurrentUser() user?: AuthenticatedUser,
   ) {
+    if (dto.documentId) {
+      await this.documentsService.findOne(dto.documentId, user);
+    }
     return this.pdfIntelligenceService.classifyAndRenamePdf(file, dto);
   }
 
   @Post('invoice-audit')
-  @Roles('admin', 'reviewer')
   @UseInterceptors(FileInterceptor('file'))
   async auditInvoicePdf(
     @UploadedFile() file: Express.Multer.File | undefined,
     @Body() dto: PdfIntelligenceRequestDto,
+    @CurrentUser() user?: AuthenticatedUser,
   ) {
+    if (dto.documentId) {
+      await this.documentsService.findOne(dto.documentId, user);
+    }
     return this.pdfIntelligenceService.auditInvoicePdf(file, dto);
   }
 
   @Post('organize-all')
-  @Roles('admin', 'reviewer')
-  async organizeAll(@Body('triggerSource') triggerSource?: string) {
-    return this.documentsService.organizeAllDocuments(triggerSource || 'manual');
+  async organizeAll(
+    @Body('triggerSource') triggerSource?: string,
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
+    return this.documentsService.organizeAllDocuments(triggerSource || 'manual', user);
   }
 
   @Post(':id/organize')
-  @Roles('admin', 'reviewer')
   async organizeOne(
     @Param('id') id: string,
     @Body('triggerSource') triggerSource?: string,
     @CurrentUser() user?: AuthenticatedUser,
   ) {
-    await this.documentsService.findOne(id, user);
-    return this.documentsService.organizeDocument(id, triggerSource || 'manual');
+    return this.documentsService.organizeDocument(id, triggerSource || 'manual', user);
+  }
+
+  /**
+   * Endpoint cho n8n WF-01 (IDRAS-style Auto-Organize): đọc metadata + snippet để n8n phân nhánh AI/Switch
+   */
+  @Get(':id/classify-context')
+  async getClassifyContext(
+    @Param('id') id: string,
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
+    return this.documentsService.getClassifyContext(id, user);
+  }
+
+  /**
+   * Endpoint cho n8n WF-01 lưu lại kết quả định tuyến thư mục sau khi Switch & AI phân loại
+   */
+  @Post(':id/apply-classification')
+  async applyClassification(
+    @Param('id') id: string,
+    @Body()
+    dto: {
+      folderPath?: string;
+      category?: string;
+      department?: string;
+      tags?: string[];
+      organizedReason?: string;
+      confidence?: number;
+      needsReview?: boolean;
+      classifiedBy?: string;
+      triggerSource?: string;
+    },
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
+    return this.documentsService.applyClassification(id, dto, user);
+  }
+
+  @Patch(':id/folder')
+  async updateFolder(
+    @Param('id') id: string,
+    @Body() body: { folderPath: string; approveReview?: boolean },
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
+    return this.documentsService.updateFolder(id, body, user);
   }
 
   @Post()
-  @Roles('admin', 'reviewer')
   @UseInterceptors(FileInterceptor('file'))
   async uploadDocument(
     @UploadedFile() file: Express.Multer.File,
@@ -89,9 +136,10 @@ export class DocumentsController {
     @Query('category') category?: string,
     @Query('status') status?: string,
     @Query('search') search?: string,
+    @Query('scope') scope?: string,
     @CurrentUser() user?: AuthenticatedUser,
   ) {
-    return this.documentsService.findAll({ category, status, search }, user);
+    return this.documentsService.findAll({ category, status, search, scope }, user);
   }
 
   @Get(':id')
@@ -99,32 +147,89 @@ export class DocumentsController {
     @Param('id') id: string,
     @CurrentUser() user?: AuthenticatedUser,
   ) {
-    return this.documentsService.findOne(id, user);
+    return this.documentsService.findOneEnriched(id, user);
   }
 
+  // ──────────────────────────────────────────────────────────────
+  // SHARE & VISIBILITY MANAGEMENT (Google Drive Model)
+  // ──────────────────────────────────────────────────────────────
+
+  @Get(':id/shares')
+  async listShares(
+    @Param('id') id: string,
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
+    return this.documentsService.listShares(id, user);
+  }
+
+  @Post(':id/shares')
+  async shareDocument(
+    @Param('id') id: string,
+    @Body() body: { email: string; permission?: 'view' | 'edit' },
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
+    return this.documentsService.shareDocument(id, body, user);
+  }
+
+  @Patch(':id/shares/:email')
+  async updateSharePermission(
+    @Param('id') id: string,
+    @Param('email') email: string,
+    @Body('permission') permission: 'view' | 'edit',
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
+    return this.documentsService.updateSharePermission(id, decodeURIComponent(email), permission, user);
+  }
+
+  @Delete(':id/shares/:email')
+  async revokeShare(
+    @Param('id') id: string,
+    @Param('email') email: string,
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
+    return this.documentsService.revokeShare(id, decodeURIComponent(email), user);
+  }
+
+  @Patch(':id/visibility')
+  async updateVisibility(
+    @Param('id') id: string,
+    @Body('visibility') visibility: 'private' | 'shared_org',
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
+    return this.documentsService.updateVisibility(id, visibility, user);
+  }
+
+  // ──────────────────────────────────────────────────────────────
+  // INTEGRITY, RECOVERY & RE-SEAL
+  // ──────────────────────────────────────────────────────────────
+
   @Post(':id/verify-integrity')
-  @Roles('admin', 'reviewer')
   async verifyIntegrity(
     @Param('id') id: string,
     @CurrentUser() user?: AuthenticatedUser,
   ) {
-    await this.documentsService.findOne(id, user);
-    return this.documentsService.verifyIntegrity(id);
+    return this.documentsService.verifyIntegrity(id, user);
   }
 
   @Post(':id/recover')
-  @Roles('admin', 'reviewer')
   async recover(
     @Param('id') id: string,
     @Body('reason') reason?: string,
     @CurrentUser() user?: AuthenticatedUser,
   ) {
-    await this.documentsService.findOne(id, user);
-    return this.documentsService.recover(id, reason);
+    return this.documentsService.recover(id, reason, user?.id, user);
+  }
+
+  @Post(':id/reseal')
+  async resealBaseline(
+    @Param('id') id: string,
+    @Body('reason') reason?: string,
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
+    return this.documentsService.resealBaseline(id, reason, user);
   }
 
   @Patch(':id')
-  @Roles('admin', 'reviewer')
   async updateDocument(
     @Param('id') id: string,
     @Body()
@@ -143,18 +248,15 @@ export class DocumentsController {
   }
 
   @Patch(':id/health')
-  @Roles('admin', 'reviewer')
   async updateHealth(
     @Param('id') id: string,
     @Body() dto: UpdateDocumentHealthDto,
     @CurrentUser() user?: AuthenticatedUser,
   ) {
-    await this.documentsService.findOne(id, user);
-    return this.documentsService.updateHealth(id, dto);
+    return this.documentsService.updateHealth(id, dto, user);
   }
 
   @Delete(':id')
-  @Roles('admin')
   async softDelete(
     @Param('id') id: string,
     @CurrentUser() user: AuthenticatedUser,

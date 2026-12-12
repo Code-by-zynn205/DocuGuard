@@ -1,7 +1,5 @@
 import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
-import { RolesGuard } from '../auth/guards/roles.guard.js';
-import { Roles } from '../auth/decorators/roles.decorator.js';
 import {
   CurrentUser,
   type AuthenticatedUser,
@@ -9,8 +7,7 @@ import {
 import { HealthScannerService } from './health-scanner.service.js';
 
 @Controller('health-scanner')
-@UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('admin', 'reviewer')
+@UseGuards(JwtAuthGuard)
 export class HealthScannerController {
   constructor(private readonly healthScannerService: HealthScannerService) {}
 
@@ -38,7 +35,10 @@ export class HealthScannerController {
   }
 
   @Post('scan')
-  async triggerScan(@Body('triggerSource') triggerSource?: string) {
-    return this.healthScannerService.runFullScan(triggerSource || 'manual');
+  async triggerScan(
+    @Body('triggerSource') triggerSource?: string,
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
+    return this.healthScannerService.runFullScan(triggerSource || 'manual', user);
   }
 }

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as zlib from 'node:zlib';
 import {
   PdfIntelligenceService,
@@ -7,6 +7,7 @@ import {
   normalizeIsoDate,
 } from './pdf-intelligence.service.js';
 import { DocumentCategory, HealthStatus } from '../../database/schemas/document.schema.js';
+import { appConfig } from '../../config/app.config.js';
 
 function createMockFlatePdfBuffer(text: string): Buffer {
   const contentStream = `BT /F1 12 Tf 72 720 Td (${text}) Tj ET`;
@@ -27,8 +28,10 @@ describe('PdfIntelligenceService', () => {
   let mockAuditService: any;
   let mockGoogleService: any;
   let savedDocRecord: any;
+  const originalGroqApiKey = appConfig.groqApiKey;
 
   beforeEach(() => {
+    appConfig.groqApiKey = '';
     savedDocRecord = {
       _id: { toString: () => '6af77f8846bf5f8c38e79999' },
       title: 'Tài liệu PDF gốc',
@@ -85,6 +88,10 @@ describe('PdfIntelligenceService', () => {
       mockAuditService,
       mockGoogleService,
     );
+  });
+
+  afterEach(() => {
+    appConfig.groqApiKey = originalGroqApiKey;
   });
 
   it('trích xuất được văn bản từ PDF nén FlateDecode bằng Node zlib', () => {

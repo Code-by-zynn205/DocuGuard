@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import {
@@ -7,6 +7,11 @@ import {
   AuditLog,
   AuditLogDocument,
 } from '../../database/schemas/audit-log.schema.js';
+import { Document, DocumentDocument, DocumentStatus } from '../../database/schemas/document.schema.js';
+import {
+  buildVisibleDocumentsFilter,
+  type DocumentViewer,
+} from '../documents/document-visibility.util.js';
 
 export interface LogActionParams {
   action: AuditAction | string;
@@ -31,6 +36,9 @@ export class AuditService {
   constructor(
     @InjectModel(AuditLog.name)
     private readonly auditLogModel: Model<AuditLogDocument>,
+    @Optional()
+    @InjectModel(Document.name)
+    private readonly documentModel?: Model<DocumentDocument>,
   ) {}
 
   private inferSeverity(action: string): 'info' | 'warning' | 'critical' {
@@ -136,37 +144,83 @@ export class AuditService {
     }
   }
 
-  async findAll(filters?: {
-    entityType?: string;
-    action?: string;
-    search?: string;
-    limit?: number;
-  }) {
-    const query: Record<string, unknown> = {};
+  async findAll(
+    filters?: {
+      entityType?: string;
+      action?: string;
+      search?: string;
+      limit?: number;
+    },
+    viewer?: DocumentViewer,
+  ) {
+    const andClauses: Record<string, unknown>[] = [];
+
+    if (viewer && viewer.id !== 'n8n-service' && viewer.role !== 'admin') {
+      const docVisFilter = buildVisibleDocumentsFilter(viewer, 'accessible');
+      const visibleDocs = this.documentModel
+        ? await this.documentModel
+            .find({ status: { $ne: DocumentStatus.DELETED }, ...docVisFilter })
+            .select('_id')
+            .lean()
+            .exec()
+        : [];
+      const visibleDocIds = visibleDocs.map((d) => String(d._id));
+
+      const viewerClauses: Record<string, unknown>[] = [];
+      if (viewer.id && Types.ObjectId.isValid(viewer.id)) {
+        viewerClauses.push({ userId: new Types.ObjectId(viewer.id) });
+      }
+      if (viewer.email) {
+        const normalized = viewer.email.trim().toLowerCase();
+        viewerClauses.push({ userEmail: normalized });
+        viewerClauses.push({ 'metadata.actorEmail': normalized });
+        // Chỉ trả các log targetEmail cho entity không phải tài liệu (vd: đổi vai trò tài khoản).
+        // Log tài liệu bị thu hồi chia sẻ sẽ không lộ tên tài liệu private vì entityId không còn trong visibleDocIds.
+        viewerClauses.push({
+          'metadata.targetEmail': normalized,
+          entityType: { $ne: AuditEntityType.DOCUMENT },
+        });
+      }
+      if (visibleDocIds.length > 0) {
+        viewerClauses.push({ entityId: { $in: visibleDocIds } });
+      }
+
+      andClauses.push(
+        viewerClauses.length > 0 ? { $or: viewerClauses } : { _id: { $exists: false } },
+      );
+    }
 
     if (filters?.entityType && filters.entityType !== 'all') {
       if (filters.entityType === 'automation') {
-        query.entityType = { $in: ['automation', 'workflow'] };
+        andClauses.push({ entityType: { $in: ['automation', 'workflow'] } });
       } else {
-        query.entityType = filters.entityType;
+        andClauses.push({ entityType: filters.entityType });
       }
     }
 
     if (filters?.action && filters.action !== 'all') {
-      query.action = filters.action;
+      andClauses.push({ action: filters.action });
     }
 
     if (filters?.search && filters.search.trim()) {
       const regex = new RegExp(filters.search.trim(), 'i');
-      query.$or = [
-        { action: regex },
-        { userEmail: regex },
-        { 'metadata.actorName': regex },
-        { 'metadata.description': regex },
-        { 'metadata.entityName': regex },
-      ];
+      andClauses.push({
+        $or: [
+          { action: regex },
+          { userEmail: regex },
+          { 'metadata.actorName': regex },
+          { 'metadata.description': regex },
+          { 'metadata.entityName': regex },
+        ],
+      });
     }
 
+    const query =
+      andClauses.length === 1
+        ? andClauses[0]
+        : andClauses.length > 1
+          ? { $and: andClauses }
+          : {};
     const limit = Math.min(Math.max(Number(filters?.limit) || 100, 1), 500);
     const logs = await this.auditLogModel
       .find(query)
@@ -177,8 +231,8 @@ export class AuditService {
     return logs.map((log) => this.mapAuditLog(log));
   }
 
-  async findRecent(limit = 10) {
-    return this.findAll({ limit });
+  async findRecent(limit = 10, viewer?: DocumentViewer) {
+    return this.findAll({ limit }, viewer);
   }
 
   async findByEntity(entityType: string, entityId: string) {

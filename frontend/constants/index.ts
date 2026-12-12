@@ -79,7 +79,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: 'ShieldCheck',
     description: 'Quét toàn vẹn tệp & theo dõi hạn hợp đồng',
     section: 'security',
-    allowedRoles: ['admin', 'reviewer', 'auditor'],
   },
   {
     label: 'Cảnh báo & Sự cố',
@@ -87,7 +86,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: 'AlertTriangle',
     description: 'Xử lý cảnh báo chỉnh sửa trái phép & quá hạn',
     section: 'security',
-    allowedRoles: ['admin', 'reviewer', 'auditor'],
   },
   {
     label: 'Khôi phục dữ liệu',
@@ -95,7 +93,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: 'RotateCcw',
     description: 'Khôi phục bản gốc an toàn & duyệt qua Email',
     section: 'security',
-    allowedRoles: ['admin', 'reviewer', 'auditor'],
   },
   {
     label: 'Google Drive & Lưu web',
@@ -108,9 +105,8 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'Nhật ký hoạt động',
     href: ROUTES.AUDIT_LOGS,
     icon: 'ScrollText',
-    description: 'Lịch sử thao tác và kiểm toán hệ thống',
+    description: 'Lịch sử thao tác và kiểm toán tài liệu của bạn',
     section: 'operations',
-    allowedRoles: ['admin', 'reviewer', 'auditor'],
   },
   {
     label: 'Cài đặt',
@@ -315,6 +311,7 @@ export const DOCUMENT_CATEGORY_LABELS: Record<DocumentCategory, string> = {
 export const DEFAULT_PAGE_SIZE = 20;
 export const MAX_PAGE_SIZE = 100;
 export const AUTH_TOKEN_STORAGE_KEY = 'docuguard_access_token';
+export const AUTH_REFRESH_TOKEN_STORAGE_KEY = 'docuguard_refresh_token';
 export const AUTH_USER_STORAGE_KEY = 'docuguard_user';
 export const AUTH_COOKIE_NAME = 'docuguard_token';
 export const AUTH_ROLE_COOKIE_NAME = 'docuguard_role';

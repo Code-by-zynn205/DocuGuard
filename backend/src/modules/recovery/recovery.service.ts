@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -18,6 +19,7 @@ import {
 import {
   Document,
   DocumentDocument,
+  DocumentStatus,
   HealthStatus,
   IntegrityStatus,
 } from '../../database/schemas/document.schema.js';
@@ -29,6 +31,12 @@ import {
 import { AuditAction, AuditEntityType } from '../../database/schemas/audit-log.schema.js';
 import { AuditService } from '../audit/audit.service.js';
 import { GoogleWorkspaceService } from '../google/google-workspace.service.js';
+import {
+  buildVisibleDocumentsFilter,
+  canUserAccessDocument,
+  canUserManageDocument,
+  type DocumentViewer,
+} from '../documents/document-visibility.util.js';
 
 @Injectable()
 export class RecoveryService {
@@ -93,16 +101,30 @@ export class RecoveryService {
     return path.resolve(process.cwd(), 'storage', folderName, path.basename(targetPath || ''));
   }
 
-  async findAll(filters?: { status?: string; search?: string }) {
+  async findAll(
+    filters?: { status?: string; search?: string },
+    viewer?: DocumentViewer,
+  ) {
     const query: Record<string, unknown> = {};
     if (filters?.status && filters.status !== 'all') {
       query.status = filters.status;
     }
 
+    if (viewer && viewer.id !== 'n8n-service') {
+      const docVisFilter = buildVisibleDocumentsFilter(viewer, 'accessible');
+      const visibleDocs = await this.documentModel
+        .find({ status: { $ne: DocumentStatus.DELETED }, ...docVisFilter })
+        .select('_id')
+        .lean()
+        .exec();
+      const visibleIds = visibleDocs.map((d) => d._id);
+      query.documentId = { $in: visibleIds };
+    }
+
     const list = await this.recoveryModel
       .find(query)
       .sort({ createdAt: -1 })
-      .populate('documentId', 'title department isConfidential fileHash healthScore integrityStatus')
+      .populate('documentId', 'title department isConfidential fileHash healthScore integrityStatus uploadedBy ownerEmail visibility sharedWith')
       .populate('requestedBy', 'fullName email')
       .populate('approvedBy', 'fullName email')
       .limit(100)
@@ -123,13 +145,13 @@ export class RecoveryService {
     return mapped;
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, viewer?: DocumentViewer) {
     if (!Types.ObjectId.isValid(id)) {
       throw new NotFoundException(`ID điểm khôi phục không hợp lệ: ${id}`);
     }
     const recovery = await this.recoveryModel
       .findById(id)
-      .populate('documentId', 'title department isConfidential fileHash healthScore integrityStatus')
+      .populate('documentId', 'title department isConfidential fileHash healthScore integrityStatus uploadedBy ownerEmail visibility sharedWith')
       .populate('requestedBy', 'fullName email')
       .populate('approvedBy', 'fullName email')
       .exec();
@@ -137,6 +159,16 @@ export class RecoveryService {
     if (!recovery) {
       throw new NotFoundException(`Không tìm thấy yêu cầu khôi phục với ID: ${id}`);
     }
+
+    if (viewer && viewer.id !== 'n8n-service') {
+      const doc = recovery.documentId as any;
+      if (doc && typeof doc === 'object' && '_id' in doc) {
+        if (!canUserAccessDocument(doc, viewer, { allowAdminAudit: viewer.role === 'admin' })) {
+          throw new ForbiddenException('Bạn không có quyền truy cập điểm khôi phục của tài liệu này.');
+        }
+      }
+    }
+
     return this.mapRecovery(recovery);
   }
 
@@ -209,13 +241,20 @@ export class RecoveryService {
     await recovery.save();
   }
 
-  async approve(id: string, approvalNotes?: string, userId?: string) {
+  async approve(id: string, approvalNotes?: string, userId?: string, viewer?: DocumentViewer) {
     if (!Types.ObjectId.isValid(id)) {
       throw new NotFoundException(`ID điểm khôi phục không hợp lệ: ${id}`);
     }
     const recovery = await this.recoveryModel.findById(id).exec();
     if (!recovery) {
       throw new NotFoundException(`Không tìm thấy yêu cầu khôi phục với ID: ${id}`);
+    }
+
+    if (viewer && viewer.id !== 'n8n-service') {
+      const doc = await this.documentModel.findById(recovery.documentId).exec();
+      if (doc && !canUserManageDocument(doc, viewer)) {
+        throw new ForbiddenException('Chỉ chủ sở hữu tài liệu hoặc quản trị viên mới được phê duyệt khôi phục.');
+      }
     }
 
     if (recovery.status === RecoveryStatus.REJECTED) {
@@ -238,21 +277,29 @@ export class RecoveryService {
       entityId: recovery._id,
       entityName: `RCV-${recovery._id.toString().slice(-6).toUpperCase()}`,
       actorId: userId,
-      actorName: 'Quản trị viên DocuGuard',
+      actorEmail: viewer?.email,
+      actorName: viewer?.email || 'Người dùng DocuGuard',
       severity: 'info',
       description: approvalNotes || 'Phê duyệt và hoàn tất khôi phục tài liệu từ bản sao lưu',
     });
 
-    return this.findOne(id);
+    return this.findOne(id, viewer);
   }
 
-  async reject(id: string, approvalNotes?: string, userId?: string) {
+  async reject(id: string, approvalNotes?: string, userId?: string, viewer?: DocumentViewer) {
     if (!Types.ObjectId.isValid(id)) {
       throw new NotFoundException(`ID điểm khôi phục không hợp lệ: ${id}`);
     }
     const recovery = await this.recoveryModel.findById(id).exec();
     if (!recovery) {
       throw new NotFoundException(`Không tìm thấy yêu cầu khôi phục với ID: ${id}`);
+    }
+
+    if (viewer && viewer.id !== 'n8n-service') {
+      const doc = await this.documentModel.findById(recovery.documentId).exec();
+      if (doc && !canUserManageDocument(doc, viewer)) {
+        throw new ForbiddenException('Chỉ chủ sở hữu tài liệu hoặc quản trị viên mới được từ chối yêu cầu khôi phục.');
+      }
     }
 
     if (recovery.status === RecoveryStatus.COMPLETED) {
@@ -273,19 +320,23 @@ export class RecoveryService {
       entityId: recovery._id,
       entityName: `RCV-${recovery._id.toString().slice(-6).toUpperCase()}`,
       actorId: userId,
-      actorName: 'Quản trị viên DocuGuard',
+      actorEmail: viewer?.email,
+      actorName: viewer?.email || 'Người dùng DocuGuard',
       severity: 'warning',
       description: approvalNotes || 'Từ chối yêu cầu khôi phục tài liệu',
     });
 
-    return this.findOne(id);
+    return this.findOne(id, viewer);
   }
 
-  async createApprovalRequest(params: {
-    documentId: string;
-    reason?: string;
-    approverEmail?: string;
-  }) {
+  async createApprovalRequest(
+    params: {
+      documentId: string;
+      reason?: string;
+      approverEmail?: string;
+    },
+    viewer?: DocumentViewer,
+  ) {
     if (!Types.ObjectId.isValid(params.documentId)) {
       throw new BadRequestException('ID tài liệu không hợp lệ');
     }
@@ -293,9 +344,15 @@ export class RecoveryService {
     if (!doc) {
       throw new NotFoundException('Không tìm thấy tài liệu cần khôi phục');
     }
+    if (viewer && viewer.id !== 'n8n-service' && !canUserManageDocument(doc, viewer)) {
+      throw new ForbiddenException('Chỉ chủ sở hữu tài liệu hoặc quản trị viên mới được gửi yêu cầu khôi phục.');
+    }
 
     const approvalToken = crypto.randomBytes(24).toString('hex');
-    const requestedBy = doc.uploadedBy || new Types.ObjectId();
+    const requestedBy =
+      viewer?.id && Types.ObjectId.isValid(viewer.id)
+        ? new Types.ObjectId(viewer.id)
+        : doc.uploadedBy || new Types.ObjectId();
 
     const recovery = await this.recoveryModel.create({
       documentId: doc._id,

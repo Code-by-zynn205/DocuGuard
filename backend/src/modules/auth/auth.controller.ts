@@ -254,6 +254,19 @@ export class AuthController {
   }
 
   // ────────────────────────────────────────────────────────────────
+  // GET /api/auth/users/lookup?q=email — Tìm tài khoản để chia sẻ tài liệu
+  // Mọi người dùng đã đăng nhập đều có thể tìm email người nhận trong hệ thống
+  // ────────────────────────────────────────────────────────────────
+  @Get('users/lookup')
+  @UseGuards(JwtAuthGuard)
+  async lookupShareableUsers(
+    @Query('q') q?: string,
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
+    return this.authService.lookupShareableUsers(q, user?.id);
+  }
+
+  // ────────────────────────────────────────────────────────────────
   // GET /api/auth/users?role=admin&isActive=true&department=IT
   // Admin only
   // ────────────────────────────────────────────────────────────────

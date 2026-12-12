@@ -3,77 +3,117 @@ import { Types } from 'mongoose';
 import {
   buildVisibleDocumentsFilter,
   canUserAccessDocument,
+  canUserEditDocument,
+  canUserManageDocument,
+  getDocumentAccessLevel,
   isPersonalDriveDocument,
 } from './document-visibility.util.js';
 
-describe('document-visibility.util', () => {
+describe('document-visibility.util (Private-by-Default + Explicit Sharing)', () => {
   const ownerId = new Types.ObjectId().toString();
-  const otherUserId = new Types.ObjectId().toString();
+  const viewerId = new Types.ObjectId().toString();
+  const editorId = new Types.ObjectId().toString();
+  const otherAdminId = new Types.ObjectId().toString();
 
-  const ownerViewer = { id: ownerId, email: 'vy@vku.udn.vn', role: 'admin' };
-  const otherViewer = { id: otherUserId, email: 'ha@gmail.com', role: 'viewer' };
-  const otherAdmin = { id: otherUserId, email: 'admin2@company.vn', role: 'admin' };
+  const ownerUser = { id: ownerId, email: 'vy@vku.udn.vn', role: 'admin' };
+  const viewerUser = { id: viewerId, email: 'ha@gmail.com', role: 'viewer' };
+  const editorUser = { id: editorId, email: 'an@gmail.com', role: 'viewer' };
+  const otherAdmin = { id: otherAdminId, email: 'admin2@company.vn', role: 'admin' };
 
-  it('nhận diện đúng tài liệu Google Drive cá nhân và không nhầm với tài liệu kho chung Web Clipper', () => {
+  it('nhận diện đúng tài liệu Google Drive cá nhân', () => {
     expect(isPersonalDriveDocument({ metadata: { driveFileId: 'drv-2' } })).toBe(true);
     expect(isPersonalDriveDocument({ metadata: { source: 'google_drive' } })).toBe(true);
     expect(isPersonalDriveDocument({ tags: ['google-drive', 'synced'] })).toBe(true);
-    // Tài liệu Web Clipper kho chung có driveFileId sao lưu nhưng không thuộc Drive cá nhân
-    expect(
-      isPersonalDriveDocument({
-        driveFileId: 'backup-id',
-        metadata: { clippedFromBrowser: true },
-        tags: ['web-clipper'],
-      }),
-    ).toBe(false);
-    expect(isPersonalDriveDocument({ isConfidential: false, metadata: {} })).toBe(false);
+    expect(isPersonalDriveDocument({ visibility: 'private', metadata: {} })).toBe(false);
   });
 
-  it('ẩn tài liệu Google Drive cá nhân với mọi tài khoản khác kể cả admin khác', () => {
-    const driveDoc = {
+  it('ẩn hoàn toàn tài liệu riêng tư (kể cả Web Clipper không gán shared) với tài khoản khác', () => {
+    const privateDoc = {
       uploadedBy: new Types.ObjectId(ownerId),
       ownerEmail: 'vy@vku.udn.vn',
-      metadata: { driveFileId: 'drive-abc' },
-      isConfidential: false,
+      visibility: 'private',
+      sharedWith: [],
+      metadata: { clippedFromBrowser: true },
     };
 
-    expect(canUserAccessDocument(driveDoc, ownerViewer)).toBe(true);
-    expect(canUserAccessDocument(driveDoc, otherViewer)).toBe(false);
-    expect(canUserAccessDocument(driveDoc, otherAdmin)).toBe(false);
+    expect(canUserAccessDocument(privateDoc, ownerUser)).toBe(true);
+    expect(canUserEditDocument(privateDoc, ownerUser)).toBe(true);
+    expect(canUserManageDocument(privateDoc, ownerUser)).toBe(true);
+
+    expect(canUserAccessDocument(privateDoc, viewerUser)).toBe(false);
+    expect(canUserEditDocument(privateDoc, viewerUser)).toBe(false);
+    expect(canUserManageDocument(privateDoc, viewerUser)).toBe(false);
+
+    // Admin khác cũng không thấy nếu không bật allowAdminAudit
+    expect(canUserAccessDocument(privateDoc, otherAdmin)).toBe(false);
+    expect(canUserAccessDocument(privateDoc, otherAdmin, { allowAdminAudit: true })).toBe(true);
   });
 
-  it('ẩn tài liệu tối mật của người khác với viewer, nhưng cho phép chủ sở hữu và admin', () => {
-    const secretDoc = {
-      uploadedBy: new Types.ObjectId(ownerId),
-      isConfidential: true,
-      metadata: {},
+  it('cho phép tài khoản thường (viewer) toàn quyền trên tài liệu DO CHÍNH HỌ sở hữu', () => {
+    const ownDoc = {
+      uploadedBy: new Types.ObjectId(viewerId),
+      ownerEmail: 'ha@gmail.com',
+      visibility: 'private',
+      sharedWith: [],
     };
 
-    expect(canUserAccessDocument(secretDoc, ownerViewer)).toBe(true);
-    expect(canUserAccessDocument(secretDoc, otherAdmin)).toBe(true);
-    expect(canUserAccessDocument(secretDoc, otherViewer)).toBe(false);
+    expect(getDocumentAccessLevel(ownDoc, viewerUser)).toBe('owner');
+    expect(canUserAccessDocument(ownDoc, viewerUser)).toBe(true);
+    expect(canUserEditDocument(ownDoc, viewerUser)).toBe(true);
+    expect(canUserManageDocument(ownDoc, viewerUser)).toBe(true);
   });
 
-  it('cho phép mọi người dùng đăng nhập xem tài liệu kho chung doanh nghiệp', () => {
+  it('phân biệt chặt chẽ quyền Chỉ xem (view) và Chỉnh sửa (edit) trên tài liệu được chia sẻ', () => {
     const sharedDoc = {
-      isConfidential: false,
-      metadata: {},
+      uploadedBy: new Types.ObjectId(ownerId),
+      ownerEmail: 'vy@vku.udn.vn',
+      visibility: 'private',
+      sharedWith: [
+        { userId: new Types.ObjectId(viewerId), email: 'ha@gmail.com', permission: 'view' },
+        { userId: new Types.ObjectId(editorId), email: 'an@gmail.com', permission: 'edit' },
+      ],
     };
 
-    expect(canUserAccessDocument(sharedDoc, ownerViewer)).toBe(true);
-    expect(canUserAccessDocument(sharedDoc, otherViewer)).toBe(true);
+    // Viewer được chia sẻ chỉ xem -> xem được, KHÔNG sửa/quản lý được
+    expect(getDocumentAccessLevel(sharedDoc, viewerUser)).toBe('view');
+    expect(canUserAccessDocument(sharedDoc, viewerUser)).toBe(true);
+    expect(canUserEditDocument(sharedDoc, viewerUser)).toBe(false);
+    expect(canUserManageDocument(sharedDoc, viewerUser)).toBe(false);
+
+    // Editor được chia sẻ quyền sửa -> xem & sửa được, KHÔNG xóa/đổi chia sẻ
+    expect(getDocumentAccessLevel(sharedDoc, editorUser)).toBe('edit');
+    expect(canUserAccessDocument(sharedDoc, editorUser)).toBe(true);
+    expect(canUserEditDocument(sharedDoc, editorUser)).toBe(true);
+    expect(canUserManageDocument(sharedDoc, editorUser)).toBe(false);
   });
 
-  it('tạo bộ lọc MongoDB rỗng cho n8n/system và có $and chặt chẽ cho người dùng thường', () => {
+  it('chỉ mở toàn tổ chức khi visibility là shared_org', () => {
+    const orgSharedDoc = {
+      uploadedBy: new Types.ObjectId(ownerId),
+      ownerEmail: 'vy@vku.udn.vn',
+      visibility: 'shared_org',
+      sharedWith: [],
+    };
+
+    expect(canUserAccessDocument(orgSharedDoc, viewerUser)).toBe(true);
+    expect(canUserEditDocument(orgSharedDoc, viewerUser)).toBe(false);
+  });
+
+  it('tạo bộ lọc MongoDB chính xác cho từng phạm vi mine / shared / accessible / org_all', () => {
     expect(buildVisibleDocumentsFilter(undefined)).toEqual({});
     expect(buildVisibleDocumentsFilter({ id: 'n8n-service', role: 'admin' })).toEqual({});
 
-    const viewerFilter = buildVisibleDocumentsFilter(otherViewer);
-    expect(Array.isArray(viewerFilter.$and)).toBe(true);
-    expect((viewerFilter.$and as unknown[]).length).toBe(2);
+    const mineFilter = buildVisibleDocumentsFilter(viewerUser, 'mine');
+    expect(Array.isArray(mineFilter.$or)).toBe(true);
 
-    const adminFilter = buildVisibleDocumentsFilter(ownerViewer);
-    expect(Array.isArray(adminFilter.$and)).toBe(true);
-    expect((adminFilter.$and as unknown[]).length).toBe(1);
+    const sharedFilter = buildVisibleDocumentsFilter(viewerUser, 'shared');
+    expect(Array.isArray(sharedFilter.$and)).toBe(true);
+
+    const accessibleFilter = buildVisibleDocumentsFilter(viewerUser, 'accessible');
+    expect(Array.isArray(accessibleFilter.$or)).toBe(true);
+
+    // Chỉ Admin mới lấy được org_all = {}
+    expect(buildVisibleDocumentsFilter(ownerUser, 'org_all')).toEqual({});
+    expect(buildVisibleDocumentsFilter(viewerUser, 'org_all')).toEqual(accessibleFilter);
   });
 });

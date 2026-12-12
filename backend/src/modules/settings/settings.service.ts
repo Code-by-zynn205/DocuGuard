@@ -22,6 +22,7 @@ export interface DocuGuardSettingsDto {
   require2FA: boolean;
   requireCisoApproval: boolean;
   autoCreateIncidentOnTamper: boolean;
+  autoRecoverOnTamper: boolean;
   sessionTimeoutMinutes: number;
   n8nHealthScanWebhook: string;
   n8nIncidentWebhook: string;
@@ -37,6 +38,7 @@ const DEFAULT_SETTINGS: DocuGuardSettingsDto = {
   require2FA: true,
   requireCisoApproval: true,
   autoCreateIncidentOnTamper: true,
+  autoRecoverOnTamper: false,
   sessionTimeoutMinutes: 30,
   n8nHealthScanWebhook: 'http://localhost:5678/webhook/document-health-scan',
   n8nIncidentWebhook: 'http://localhost:5678/webhook/incident-resolution',
@@ -101,6 +103,10 @@ export class SettingsService {
         typeof payload.autoCreateIncidentOnTamper === 'boolean'
           ? payload.autoCreateIncidentOnTamper
           : current.autoCreateIncidentOnTamper,
+      autoRecoverOnTamper:
+        typeof payload.autoRecoverOnTamper === 'boolean'
+          ? payload.autoRecoverOnTamper
+          : current.autoRecoverOnTamper,
       sessionTimeoutMinutes: Number(
         payload.sessionTimeoutMinutes ?? current.sessionTimeoutMinutes,
       ),

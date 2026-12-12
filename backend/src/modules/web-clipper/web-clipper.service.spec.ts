@@ -1,6 +1,7 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { WebClipperService } from './web-clipper.service.js';
 import { DocumentCategory } from '../../database/schemas/document.schema.js';
+import { appConfig } from '../../config/app.config.js';
 
 describe('WebClipperService - Unit Tests', () => {
   let service: WebClipperService;
@@ -8,8 +9,10 @@ describe('WebClipperService - Unit Tests', () => {
   let mockVersionModel: any;
   let mockUserModel: any;
   let mockN8nClient: any;
+  const originalGroqApiKey = appConfig.groqApiKey;
 
   beforeEach(() => {
+    appConfig.groqApiKey = '';
     mockDocModel = {
       create: vi.fn().mockImplementation(async (doc) => ({
         ...doc,
@@ -33,6 +36,10 @@ describe('WebClipperService - Unit Tests', () => {
       mockUserModel,
       mockN8nClient,
     );
+  });
+
+  afterEach(() => {
+    appConfig.groqApiKey = originalGroqApiKey;
   });
 
   it('phân loại đoạn text hợp đồng từ Facebook, nhận diện deadline và niêm phong SHA-256', async () => {

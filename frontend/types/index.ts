@@ -134,6 +134,20 @@ export interface RenewalRemindersSent {
   day7: boolean;
 }
 
+export type DocumentVisibility = "private" | "shared_org";
+export type SharePermission = "view" | "edit";
+export type DocumentAccessLevel = "owner" | "edit" | "view" | "admin" | "none";
+
+export interface DocumentShareEntry {
+  userId?: string;
+  email: string;
+  fullName?: string;
+  permission: SharePermission;
+  sharedBy?: string;
+  sharedByEmail?: string;
+  sharedAt: string;
+}
+
 export interface Document {
   _id: string;
   title: string;
@@ -178,6 +192,10 @@ export interface Document {
   renewalRemindersSent: RenewalRemindersSent;
   uploadedBy?: string | User;
   ownerEmail?: string;
+  visibility?: DocumentVisibility;
+  sharedWith?: DocumentShareEntry[];
+  accessLevel?: DocumentAccessLevel;
+  isOwner?: boolean;
   driveFileId?: string;
   tags: string[];
   metadata?: Record<string, unknown>;

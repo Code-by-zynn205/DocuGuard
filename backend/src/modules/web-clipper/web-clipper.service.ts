@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -10,6 +10,7 @@ import {
   DocumentCategory,
   DocumentDocument,
   DocumentStatus,
+  DocumentVisibility,
   HealthStatus,
   IntegrityStatus,
 } from '../../database/schemas/document.schema.js';
@@ -23,6 +24,10 @@ import { AuditService } from '../audit/audit.service.js';
 import { GoogleWorkspaceService } from '../google/google-workspace.service.js';
 import { N8nClient } from '../../integrations/n8n/n8n.client.js';
 import { classifyDocumentByRules } from '../documents/document-organizer.util.js';
+import {
+  buildVisibleDocumentsFilter,
+  type DocumentViewer,
+} from '../documents/document-visibility.util.js';
 
 export interface ClipRequestDto {
   selectedText: string;
@@ -246,6 +251,14 @@ export class WebClipperService {
         ? (parsed.category as DocumentCategory)
         : DocumentCategory.OTHER;
 
+      let normalizedExpiresAt: string | null = null;
+      if (typeof parsed.expiresAt === 'string' && parsed.expiresAt.trim()) {
+        const parsedDate = new Date(parsed.expiresAt.trim());
+        if (!Number.isNaN(parsedDate.getTime())) {
+          normalizedExpiresAt = parsedDate.toISOString();
+        }
+      }
+
       return {
         title: parsed.title || pageTitle || 'Ghi chú từ Web Clipper',
         category: validCat,
@@ -259,7 +272,7 @@ export class WebClipperService {
           ]),
         ),
         isConfidential: Boolean(parsed.isConfidential),
-        expiresAt: parsed.expiresAt || null,
+        expiresAt: normalizedExpiresAt,
         classifierMode: 'groq',
       };
     } catch (err: any) {
@@ -272,10 +285,19 @@ export class WebClipperService {
     return platform === 'n8n-callback' || platform === 'n8n-automation-test';
   }
 
-  async clipAndSave(dto: ClipRequestDto, authenticatedUserId?: string): Promise<ClipSaveResult> {
+  async clipAndSave(
+    dto: ClipRequestDto,
+    authenticatedUser?: DocumentViewer | string,
+  ): Promise<ClipSaveResult> {
     if (!dto.selectedText || dto.selectedText.trim().length < 3) {
       throw new BadRequestException('Đoạn dữ liệu được chọn quá ngắn hoặc trống.');
     }
+
+    const viewer: DocumentViewer | undefined =
+      typeof authenticatedUser === 'string'
+        ? { id: authenticatedUser }
+        : authenticatedUser;
+    const authenticatedUserId = viewer?.id;
 
     // Yêu cầu đồng bộ từ n8n callback hoặc test Automation Center chỉ kiểm chứng payload,
     // tránh lưu trùng tài liệu hoặc kích hoạt vòng lặp webhook vô hạn.
@@ -300,11 +322,27 @@ export class WebClipperService {
     const platform = this.detectPlatform(dto.sourceUrl, dto.sourcePlatform);
     const aiResult = await this.classifyText(dto.selectedText, dto.pageTitle, platform);
 
-    const ownerUser = dto.userEmail
-      ? await this.userModel.findOne({ email: dto.userEmail.toLowerCase().trim() }).exec()
-      : null;
+    // Luôn ưu tiên tài khoản đang đăng nhập thực tế làm chủ sở hữu (không để uploadedBy: null!)
+    let ownerUser: UserDocument | null = null;
+    if (authenticatedUserId && Types.ObjectId.isValid(authenticatedUserId)) {
+      ownerUser = await this.userModel.findById(authenticatedUserId).exec();
+    }
+    if (!ownerUser && viewer?.email && viewer.id !== 'n8n-service') {
+      ownerUser = await this.userModel
+        .findOne({ email: viewer.email.toLowerCase().trim() })
+        .exec();
+    }
+    if (!ownerUser && dto.userEmail) {
+      ownerUser = await this.userModel
+        .findOne({ email: dto.userEmail.toLowerCase().trim() })
+        .exec();
+    }
 
-    const ownerEmail = ownerUser?.email || dto.userEmail?.toLowerCase().trim() || 'admin@docuguard.io';
+    const ownerEmail =
+      ownerUser?.email ||
+      viewer?.email?.toLowerCase().trim() ||
+      dto.userEmail?.toLowerCase().trim() ||
+      'admin@docuguard.io';
     const clippedAt = new Date();
 
     const markdownHeader = [
@@ -394,6 +432,8 @@ export class WebClipperService {
       lastHealthScanAt: clippedAt,
       uploadedBy: ownerUser?._id,
       ownerEmail,
+      visibility: DocumentVisibility.PRIVATE,
+      sharedWith: [],
       driveFileId: driveUploadResult?.id,
       tags: aiResult.tags,
       metadata: {
@@ -413,6 +453,7 @@ export class WebClipperService {
     await this.versionModel.create({
       documentId: doc._id,
       versionNumber: 1,
+      originalFileName: fileName,
       filePath,
       fileHash,
       fileSize: buffer.length,
@@ -487,16 +528,26 @@ export class WebClipperService {
     };
   }
 
-  async getClippedHistory(email?: string) {
-    const query: Record<string, unknown> = {
+  async getClippedHistory(email?: string, viewer?: DocumentViewer) {
+    const baseQuery: Record<string, unknown> = {
       status: { $ne: DocumentStatus.DELETED },
       'metadata.clippedFromBrowser': true,
     };
-    if (email && email.trim()) {
-      query.ownerEmail = email.toLowerCase().trim();
+
+    if (viewer && viewer.id !== 'n8n-service') {
+      const ownFilter = buildVisibleDocumentsFilter(viewer, 'mine');
+      return this.documentModel
+        .find({ $and: [baseQuery, ownFilter] })
+        .sort({ createdAt: -1 })
+        .limit(100)
+        .exec();
     }
 
-    return this.documentModel.find(query).sort({ createdAt: -1 }).limit(100).exec();
+    if (email && email.trim()) {
+      baseQuery.ownerEmail = email.toLowerCase().trim();
+    }
+
+    return this.documentModel.find(baseQuery).sort({ createdAt: -1 }).limit(100).exec();
   }
 }
 

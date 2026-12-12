@@ -11,6 +11,7 @@ import {
   FileWarning,
   Filter,
   RefreshCw,
+  RotateCcw,
   SearchCheck,
   ShieldAlert,
   ShieldCheck,
@@ -22,7 +23,9 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { ROUTES } from "@/constants";
 import { useApi } from "@/hooks/useApi";
-import { apiClient } from "@/lib/api";
+import { useToast } from "@/hooks/useToast";
+import { apiClient, normalizeApiError } from "@/lib/api";
+import { DOCUGUARD_SYNC_EVENT, emitDataSync } from "@/lib/auth";
 import type {
   Document,
   Incident,
@@ -106,7 +109,22 @@ function resolveDocumentInfo(docRef?: string | Document): Document | null {
   return docRef;
 }
 
+const TIMELINE_ACTION_LABELS: Record<string, string> = {
+  CREATED: "Phát hiện sự cố",
+  RE_DETECTED: "Phát hiện lặp lại",
+  N8N_ALERT_DISPATCHED: "Cảnh báo tự động & Email",
+  N8N_HIGH_ALERT: "Cảnh báo mức cao tự động",
+  N8N_ADVISORY_LOGGED: "Ghi nhận thông báo tự động",
+  RECOVERED: "Đã khôi phục bản gốc",
+  RESEALED: "Đã niêm phong phiên bản mới",
+  AUTO_RESOLVED: "Tự động xác nhận an toàn",
+  STATUS_CHANGED: "Cập nhật trạng thái",
+  ACKNOWLEDGED: "Đang điều tra",
+  RESOLVED: "Đã khắc phục",
+};
+
 export default function IncidentsPage() {
+  const toast = useToast();
   const {
     data: fetchedIncidents,
     loading,
@@ -116,6 +134,13 @@ export default function IncidentsPage() {
 
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [secondsLeft, setSecondsLeft] = useState(30);
+  const [remediating, setRemediating] = useState<"recover" | "reseal" | null>(null);
+
+  useEffect(() => {
+    const onSync = () => void refetch();
+    window.addEventListener(DOCUGUARD_SYNC_EVENT, onSync);
+    return () => window.removeEventListener(DOCUGUARD_SYNC_EVENT, onSync);
+  }, [refetch]);
 
   useEffect(() => {
     if (!autoRefresh) return;
@@ -138,9 +163,10 @@ export default function IncidentsPage() {
     "all",
   );
 
-  // Đồng bộ bộ lọc trạng thái khi điều hướng từ Dashboard (?status=open)
+  // Đồng bộ bộ lọc trạng thái & tự mở chi tiết sự cố (?status=open hoặc ?incidentId=...)
   useEffect(() => {
-    const param = new URLSearchParams(window.location.search).get("status");
+    const params = new URLSearchParams(window.location.search);
+    const param = params.get("status");
     if (
       param === "open" ||
       param === "in_progress" ||
@@ -148,6 +174,10 @@ export default function IncidentsPage() {
       param === "closed"
     ) {
       setStatusFilter(param);
+    }
+    const targetIncId = params.get("incidentId");
+    if (targetIncId) {
+      setSelectedIncidentId(targetIncId);
     }
   }, []);
   const [incidentOverrides, setIncidentOverrides] = useState<
@@ -239,8 +269,12 @@ export default function IncidentsPage() {
         status: nextStatus,
         resolutionNotes: nextStatus === "resolved" ? noteText : undefined,
       });
-    } catch {
-      // Standalone mock fallback: vẫn cập nhật trực tiếp state cục bộ
+      await refetch();
+      emitDataSync("incident-status-changed");
+    } catch (err) {
+      toast.error("Cập nhật sự cố thất bại", normalizeApiError(err));
+      setUpdatingStatus(false);
+      return;
     }
 
     setIncidentOverrides((prev) => ({ ...prev, [incident._id]: updated }));
@@ -249,6 +283,82 @@ export default function IncidentsPage() {
     setBanner(
       `Đã cập nhật sự cố ${incident.incidentCode} sang trạng thái ${STATUS_UI_LABELS[nextStatus]}.`,
     );
+  };
+
+  const handleIncidentQuickRecover = async (incident: Incident) => {
+    const docId =
+      typeof incident.documentId === "string"
+        ? incident.documentId
+        : incident.documentId?._id;
+    if (!docId) return;
+    setRemediating("recover");
+    try {
+      const res = await apiClient.post<{ recoveryCode?: string }>(
+        `/documents/${docId}/recover`,
+        {
+          reason:
+            resolutionNotes.trim() ||
+            `Khôi phục bản gốc 1-Click từ sự cố ${incident.incidentCode}`,
+        },
+      );
+      setIncidentOverrides((prev) => {
+        const next = { ...prev };
+        delete next[incident._id];
+        return next;
+      });
+      await refetch();
+      emitDataSync("incident-recovered");
+      toast.success(
+        "Đã khôi phục bản gốc & đóng sự cố",
+        `Mã khôi phục ${res.data?.recoveryCode ?? "Safe Recovery"} — SHA-256 đã nguyên vẹn trở lại.`,
+      );
+      setBanner(
+        `Đã khôi phục bản gốc sạch và đóng tự động sự cố ${incident.incidentCode}.`,
+      );
+      setSelectedIncidentId(null);
+    } catch (err) {
+      toast.error("Không thể khôi phục", normalizeApiError(err));
+    } finally {
+      setRemediating(null);
+    }
+  };
+
+  const handleIncidentReseal = async (incident: Incident) => {
+    const docId =
+      typeof incident.documentId === "string"
+        ? incident.documentId
+        : incident.documentId?._id;
+    if (!docId) return;
+    setRemediating("reseal");
+    try {
+      const res = await apiClient.post<{ version?: number }>(
+        `/documents/${docId}/reseal`,
+        {
+          reason:
+            resolutionNotes.trim() ||
+            `Xác nhận thay đổi hợp lệ và niêm phong lại SHA-256 từ sự cố ${incident.incidentCode}`,
+        },
+      );
+      setIncidentOverrides((prev) => {
+        const next = { ...prev };
+        delete next[incident._id];
+        return next;
+      });
+      await refetch();
+      emitDataSync("incident-resealed");
+      toast.success(
+        `Đã niêm phong bản gốc v${res.data?.version ?? ""}`,
+        `Đã chấp nhận nội dung mới và đóng sự cố ${incident.incidentCode}.`,
+      );
+      setBanner(
+        `Đã niêm phong bản gốc mới v${res.data?.version ?? ""} và đóng sự cố ${incident.incidentCode}.`,
+      );
+      setSelectedIncidentId(null);
+    } catch (err) {
+      toast.error("Không thể niêm phong lại", normalizeApiError(err));
+    } finally {
+      setRemediating(null);
+    }
   };
 
   const columns: DataTableColumn<Incident>[] = [
@@ -592,31 +702,58 @@ export default function IncidentsPage() {
         footer={
           selectedIncident && (
             <div className="flex w-full flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {selectedIncident.status !== "resolved" &&
+                  selectedIncident.status !== "closed" &&
+                  Boolean(selectedIncident.documentId) && (
+                    <>
+                      <Button
+                        variant="primary"
+                        loading={remediating === "recover"}
+                        disabled={remediating !== null || updatingStatus}
+                        onClick={() => void handleIncidentQuickRecover(selectedIncident)}
+                        leftIcon={<RotateCcw className="h-4 w-4" />}
+                      >
+                        Khôi phục bản gốc 1-Click
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        loading={remediating === "reseal"}
+                        disabled={remediating !== null || updatingStatus}
+                        onClick={() => void handleIncidentReseal(selectedIncident)}
+                        leftIcon={<ShieldCheck className="h-4 w-4" />}
+                      >
+                        Chấp nhận &amp; Niêm phong v+1
+                      </Button>
+                    </>
+                  )}
+
                 {selectedIncident.status === "open" && (
                   <Button
                     variant="secondary"
                     loading={updatingStatus}
+                    disabled={remediating !== null}
                     onClick={() =>
                       void handleUpdateStatus(selectedIncident, "in_progress")
                     }
                     leftIcon={<SearchCheck className="h-4 w-4" />}
                   >
-                    Acknowledge (Investigating)
+                    Đang xử lý
                   </Button>
                 )}
 
                 {selectedIncident.status !== "resolved" &&
                   selectedIncident.status !== "closed" && (
                     <Button
-                      variant="primary"
+                      variant="secondary"
                       loading={updatingStatus}
+                      disabled={remediating !== null}
                       onClick={() =>
                         void handleUpdateStatus(selectedIncident, "resolved")
                       }
                       leftIcon={<CheckCircle2 className="h-4 w-4" />}
                     >
-                      Resolve Incident
+                      Đánh dấu đã xử lý
                     </Button>
                   )}
               </div>
@@ -753,8 +890,8 @@ export default function IncidentsPage() {
                   <li key={`${entry.action}-${idx}`} className="relative">
                     <span className="absolute -left-[25px] top-1 flex h-3 w-3 items-center justify-center rounded-full bg-cyan-500 ring-4 ring-white dark:ring-slate-900" />
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-mono text-xs font-semibold text-slate-900 dark:text-white">
-                        {entry.action}
+                      <span className="text-xs font-semibold text-slate-900 dark:text-white">
+                        {TIMELINE_ACTION_LABELS[entry.action] ?? entry.action}
                       </span>
                       <span className="font-mono text-[11px] text-slate-400">
                         {formatDateTime(entry.timestamp)}

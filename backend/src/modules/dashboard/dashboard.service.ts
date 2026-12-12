@@ -31,7 +31,7 @@ export class DashboardService {
     ]);
     const averageHealthScore = healthAggregate.length > 0 ? Math.round(healthAggregate[0].avgScore) : 100;
 
-    // Lọc sự cố theo tập tài liệu người dùng có quyền truy cập (tránh lộ tên tệp Drive cá nhân / tối mật của người khác)
+    // Lọc sự cố theo tập tài liệu người dùng có quyền truy cập (người dùng thường KHÔNG thấy sự cố hệ thống không gắn tài liệu của họ)
     let incidentScopeFilter: Record<string, unknown> = {};
     if (viewer && viewer.id !== 'n8n-service' && Object.keys(visibilityFilter).length > 0) {
       const visibleDocs = await this.documentModel
@@ -40,13 +40,16 @@ export class DashboardService {
         .lean()
         .exec();
       const visibleIds = visibleDocs.map((d) => d._id);
-      incidentScopeFilter = {
-        $or: [
-          { documentId: { $in: visibleIds } },
-          { documentId: { $exists: false } },
-          { documentId: null },
-        ],
-      };
+      incidentScopeFilter =
+        viewer.role === 'admin'
+          ? {
+              $or: [
+                { documentId: { $in: visibleIds } },
+                { documentId: { $exists: false } },
+                { documentId: null },
+              ],
+            }
+          : { documentId: { $in: visibleIds } };
     }
 
     const activeIncidents = await this.incidentModel.countDocuments({
