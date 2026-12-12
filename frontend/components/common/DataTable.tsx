@@ -31,6 +31,9 @@ export interface DataTableProps<T> {
   filterKey?: keyof T;
   filterOptions?: DataTableFilterOption[];
   filterPredicate?: (row: T, filterValue: string) => boolean;
+  /** Cho phép điều khiển bộ lọc từ bên ngoài (VD: khi bấm StatCard lọc trực tiếp bảng) */
+  filterValue?: string;
+  onFilterChange?: (value: string) => void;
   toolbarRight?: React.ReactNode;
   emptyTitle?: string;
   emptyDescription?: string;
@@ -63,6 +66,8 @@ export function DataTable<T>({
   filterKey,
   filterOptions,
   filterPredicate,
+  filterValue,
+  onFilterChange,
   toolbarRight,
   emptyTitle = 'Không có dữ liệu phù hợp',
   emptyDescription = 'Thử thay đổi từ khóa tìm kiếm hoặc bộ lọc trạng thái.',
@@ -72,7 +77,15 @@ export function DataTable<T>({
   className = '',
 }: DataTableProps<T>) {
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedFilter, setSelectedFilter] = useState('all');
+  const [internalFilter, setInternalFilter] = useState('all');
+
+  const selectedFilter = filterValue !== undefined ? filterValue : internalFilter;
+  const setSelectedFilter = (next: string) => {
+    if (filterValue === undefined) {
+      setInternalFilter(next);
+    }
+    onFilterChange?.(next);
+  };
 
   const filteredData = useMemo(() => {
     const normalizedQuery = searchQuery.trim().toLowerCase();

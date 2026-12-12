@@ -200,14 +200,22 @@ export default function DriveClipperPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 overflow-hidden rounded-2xl border border-[#DFDCD3] dark:border-[#323741] bg-[#FAF9F5] dark:bg-[#23262C] divide-y sm:divide-y-0 sm:divide-x divide-[#E5E2D9] dark:divide-[#323741]">
         <StatCard
           title="Kết nối Gmail & Drive"
           value={status?.connected ? 'Đã kết nối' : 'Chưa kết nối'}
-          subtitle={status?.connectedEmail || 'Bấm Kết nối Google để cấp quyền'}
+          subtitle={status?.connectedEmail || 'Bấm để cấp quyền Google'}
           icon={<Cloud className="h-5 w-5" />}
           tone={status?.connected ? 'emerald' : 'amber'}
           loading={loading}
+          actionLabel={status?.connected ? 'Kiểm tra' : 'Kết nối ngay'}
+          onClick={() => {
+            if (!status?.connected) {
+              handleConnectGoogle();
+            } else {
+              void handleTestGmail();
+            }
+          }}
         />
         <StatCard
           title="Tệp Drive được bảo vệ"
@@ -216,6 +224,8 @@ export default function DriveClipperPage() {
           icon={<ShieldCheck className="h-5 w-5" />}
           tone="cyan"
           loading={loading}
+          href="/documents"
+          actionLabel="Xem trong kho"
         />
         <StatCard
           title="Dữ liệu Web Clipper"
@@ -224,6 +234,12 @@ export default function DriveClipperPage() {
           icon={<Sparkles className="h-5 w-5" />}
           tone="default"
           loading={loading}
+          actionLabel="Xem bản lưu"
+          onClick={() => {
+            document
+              .getElementById('web-clipper-section')
+              ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }}
         />
         <StatCard
           title="Lần đồng bộ gần nhất"
@@ -240,10 +256,12 @@ export default function DriveClipperPage() {
           icon={<RefreshCw className="h-5 w-5" />}
           tone="emerald"
           loading={loading}
+          actionLabel="Đồng bộ ngay"
+          onClick={() => void handleSyncDrive()}
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div id="web-clipper-section" className="grid grid-cols-1 gap-6 lg:grid-cols-2 scroll-mt-20">
         {/* Form Smart Web Clipper */}
         <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center justify-between">

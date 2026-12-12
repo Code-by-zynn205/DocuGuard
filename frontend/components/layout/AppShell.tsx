@@ -9,6 +9,7 @@ import { ToastProvider } from '@/components/ui/Toast';
 import { NAV_ITEMS, ROUTES } from '@/constants';
 import { apiClient, getAuthToken } from '@/lib/api';
 import {
+  AUTH_CHANGE_EVENT,
   clearAuthSession,
   setAuthSession,
   type AuthSessionUser,
@@ -106,10 +107,21 @@ export function AppShell({ children }: AppShellProps) {
       }
     };
 
+    const handleAuthChange = () => {
+      if (!active) return;
+      if (!getAuthToken()) {
+        setVerifiedSession(null);
+        const redirect = encodeURIComponent(pathname + window.location.search);
+        router.replace(`${ROUTES.LOGIN}?redirect=${redirect}`);
+      }
+    };
+    window.addEventListener(AUTH_CHANGE_EVENT, handleAuthChange);
+
     const timer = window.setTimeout(() => void verifySession(), 0);
     return () => {
       active = false;
       window.clearTimeout(timer);
+      window.removeEventListener(AUTH_CHANGE_EVENT, handleAuthChange);
     };
   }, [isStandalonePage, pathname, router]);
 
