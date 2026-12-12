@@ -20,11 +20,14 @@ import {
   Loader2,
   Lock,
   MessagesSquare,
+  MoreHorizontal,
   Pencil,
   Save,
   ShieldAlert,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
+  Table2,
   Trash2,
   Upload,
   UploadCloud,
@@ -32,6 +35,7 @@ import {
 import { StatCard } from '@/components/common/StatCard';
 import { DataTable, type DataTableColumn } from '@/components/common/DataTable';
 import { Modal } from '@/components/common/Modal';
+import { CsvTableEditor } from '@/components/documents/CsvTableEditor';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import {
@@ -198,6 +202,13 @@ function getFileExtension(doc: Document): string {
   return (mimePart ?? 'FILE').toUpperCase();
 }
 
+function isCsvDocument(doc?: Document | null): boolean {
+  if (!doc) return false;
+  const ext = getFileExtension(doc).toLowerCase();
+  const mime = (doc.mimeType || '').toLowerCase();
+  return ext === 'csv' || mime === 'text/csv' || mime === 'application/csv';
+}
+
 function formatBytes(bytes: number): string {
   if (bytes === 0) return '0 B';
   const units = ['B', 'KB', 'MB', 'GB'];
@@ -275,8 +286,9 @@ export default function DocumentsPage() {
   );
   const [deletedIds, setDeletedIds] = useState<Record<string, boolean>>({});
 
-  // State cho Modal Sửa tài liệu (metadata + nội dung file text)
+  // State cho Modal Sửa tài liệu (2 tab gọn: Nội dung tệp | Thông tin tài liệu)
   const [editDoc, setEditDoc] = useState<Document | null>(null);
+  const [editTab, setEditTab] = useState<'content' | 'info'>('info');
   const [editTitle, setEditTitle] = useState('');
   const [editDepartment, setEditDepartment] = useState('');
   const [editCategory, setEditCategory] = useState<DocumentCategory>('other');
@@ -284,9 +296,18 @@ export default function DocumentsPage() {
   const [editConfidential, setEditConfidential] = useState(false);
   const [editIsTextFile, setEditIsTextFile] = useState(false);
   const [editContent, setEditContent] = useState('');
+  const [editOriginalContent, setEditOriginalContent] = useState('');
   const [editContentLoading, setEditContentLoading] = useState(false);
   const [editResealBaseline, setEditResealBaseline] = useState(false);
   const [editSaving, setEditSaving] = useState(false);
+  const [openMenuDocId, setOpenMenuDocId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!openMenuDocId) return;
+    const closeMenu = () => setOpenMenuDocId(null);
+    window.addEventListener('click', closeMenu);
+    return () => window.removeEventListener('click', closeMenu);
+  }, [openMenuDocId]);
 
   // State cho Thư mục thông minh, bộ lọc KPI & Tự động sắp xếp
   const [selectedFolder, setSelectedFolder] = useState<string>('all');
@@ -635,7 +656,9 @@ export default function DocumentsPage() {
 
     const isText = detectPreviewKind(doc) === 'text';
     setEditIsTextFile(isText);
+    setEditTab(isText ? 'content' : 'info');
     setEditContent('');
+    setEditOriginalContent('');
     setEditResealBaseline(false);
 
     if (isText) {
@@ -647,7 +670,9 @@ export default function DocumentsPage() {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
         });
         if (res.ok) {
-          setEditContent(await res.text());
+          const text = await res.text();
+          setEditContent(text);
+          setEditOriginalContent(text);
         }
       } catch {
         // Không chặn sửa metadata nếu tệp vật lý chưa tồn tại
@@ -669,7 +694,12 @@ export default function DocumentsPage() {
         description: editDescription.trim(),
         isConfidential: editConfidential,
       };
-      if (editIsTextFile && !editContentLoading) {
+      const contentModified = editContent !== editOriginalContent;
+      if (
+        editIsTextFile &&
+        !editContentLoading &&
+        (contentModified || editResealBaseline)
+      ) {
         payload.content = editContent;
         payload.resealBaseline = editResealBaseline;
       }
@@ -678,6 +708,7 @@ export default function DocumentsPage() {
         Document & { alertTriggered?: boolean; incidentCode?: string }
       >(`/documents/${editDoc._id}`, payload, {
         mockFallback: false,
+        timeoutMs: 30_000,
       });
       await refetch();
 
@@ -956,7 +987,7 @@ export default function DocumentsPage() {
   const columns: DataTableColumn<Document>[] = [
     {
       key: 'originalFileName',
-      header: 'Tên tài liệu & Thư mục',
+      header: 'Tài liệu',
       render: (doc) => {
         const folderName = doc.folderPath?.trim() || 'Tài liệu chung';
         const folderTheme = getFolderTheme(folderName);
@@ -965,131 +996,46 @@ export default function DocumentsPage() {
             type="button"
             onClick={() => void handleOpenPreview(doc)}
             title="Bấm để xem nội dung tệp"
-            className="group flex items-start gap-3 min-w-[260px] text-left cursor-pointer"
+            className="group flex items-center gap-3.5 min-w-[260px] text-left cursor-pointer"
           >
-            <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 group-hover:bg-blue-100 dark:group-hover:bg-blue-500/25 transition-all">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E6EEF6] dark:bg-[#222D3D] text-[#36537E] dark:text-[#8FB3E6] group-hover:bg-[#D8E5F2] dark:group-hover:bg-[#2B394F] transition-colors">
               {doc.isConfidential ? (
                 <FileLock2 className="h-5 w-5" />
+              ) : isCsvDocument(doc) ? (
+                <Table2 className="h-5 w-5" />
               ) : (
                 <FileText className="h-5 w-5" />
               )}
             </div>
             <div className="min-w-0 space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="truncate text-[15px] font-semibold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 group-hover:underline underline-offset-4 transition-colors max-w-[280px]">
+              <div className="flex items-center gap-2">
+                <p className="truncate text-[15px] font-semibold text-[#24231F] dark:text-[#EAE8E3] group-hover:text-[#36537E] dark:group-hover:text-[#8FB3E6] group-hover:underline underline-offset-4 transition-colors max-w-[340px]">
                   {doc.title}
                 </p>
                 {doc.isConfidential && (
                   <span
                     title="Tài liệu tối mật"
-                    className="inline-flex items-center rounded-md bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 px-1.5 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300"
+                    className="inline-flex shrink-0 items-center rounded-md bg-[#F7EFE0] dark:bg-[#332A1D] border border-[#E6D4B2] dark:border-[#4F402A] px-1.5 py-0.5 text-[11px] font-semibold text-[#8F5312] dark:text-[#E2B474]"
                   >
                     <Lock className="mr-0.5 h-3 w-3" />
                     Mật
                   </span>
                 )}
               </div>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-[#6B665E] dark:text-[#969288]">
                 <span
-                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium ${folderTheme.badgeBg} ${folderTheme.badgeText}`}
+                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-medium ${folderTheme.badgeBg} ${folderTheme.badgeText}`}
                 >
                   <FolderOpen className="h-3 w-3 shrink-0" />
                   {folderName}
                 </span>
-                <span className="truncate font-mono text-xs text-slate-500 dark:text-slate-400 max-w-[220px]">
-                  {doc.originalFileName}
+                <span className="font-mono font-medium">
+                  {getFileExtension(doc)} • {formatBytes(doc.fileSize)}
                 </span>
+                <span>• v{doc.currentVersion}</span>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                {doc.department} • v{doc.currentVersion}
-                <span className="text-blue-600 dark:text-blue-400 font-medium opacity-0 group-hover:opacity-100 transition-opacity">
-                  {' '}• Bấm để xem
-                </span>
-              </p>
             </div>
           </button>
-        );
-      },
-    },
-    {
-      key: 'mimeType',
-      header: 'Định dạng',
-      render: (doc) => (
-        <div className="whitespace-nowrap">
-          <span className="inline-flex items-center rounded-md border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 font-mono text-xs font-semibold text-slate-700 dark:text-slate-200">
-            {getFileExtension(doc)}
-          </span>
-          <p className="mt-1 text-xs text-slate-600 dark:text-slate-300 tabular-nums">
-            {formatBytes(doc.fileSize)}
-          </p>
-        </div>
-      ),
-    },
-    {
-      key: 'fileHash',
-      header: 'Mã hash SHA-256',
-      render: (doc) => {
-        const copied = copiedHashId === doc._id;
-        return (
-          <div className="flex items-center gap-1.5 whitespace-nowrap">
-            <code
-              title={doc.fileHash}
-              className="rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1 font-mono text-xs font-medium text-slate-700 dark:text-blue-300"
-            >
-              {shortenHash(doc.fileHash)}
-            </code>
-            <button
-              type="button"
-              onClick={() => void handleCopyHash(doc)}
-              title="Sao chép đầy đủ mã SHA-256"
-              aria-label={`Sao chép hash của ${doc.originalFileName}`}
-              className="flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer"
-            >
-              {copied ? (
-                <Check className="h-4 w-4 text-emerald-600" />
-              ) : (
-                <Copy className="h-4 w-4" />
-              )}
-            </button>
-          </div>
-        );
-      },
-    },
-    {
-      key: 'healthScore',
-      header: 'Điểm rủi ro',
-      render: (doc) => {
-        const riskScore = Math.max(0, Math.min(100, 100 - doc.healthScore));
-        const barColor =
-          riskScore <= 20
-            ? 'bg-emerald-500'
-            : riskScore < 50
-              ? 'bg-amber-500'
-              : 'bg-rose-500';
-        const textColor =
-          riskScore <= 20
-            ? 'text-emerald-700 dark:text-emerald-400'
-            : riskScore < 50
-              ? 'text-amber-700 dark:text-amber-400'
-              : 'text-rose-700 dark:text-rose-400';
-
-        return (
-          <div className="w-32">
-            <div className="flex items-center justify-between text-[13px] tabular-nums">
-              <span className={`font-semibold ${textColor}`}>
-                {riskScore}/100
-              </span>
-              <span className="text-xs text-slate-500 dark:text-slate-400">
-                HP {doc.healthScore}%
-              </span>
-            </div>
-            <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
-              <div
-                style={{ width: `${Math.max(4, riskScore)}%` }}
-                className={`h-full rounded-full transition-all duration-300 ${barColor}`}
-              />
-            </div>
-          </div>
         );
       },
     },
@@ -1099,22 +1045,33 @@ export default function DocumentsPage() {
       render: (doc) => {
         const vaultStatus = getVaultStatus(doc);
         const meta = VAULT_STATUS_META[vaultStatus];
+        const statusText =
+          vaultStatus === 'verified'
+            ? 'Đã xác minh'
+            : vaultStatus === 'quarantined'
+              ? 'Đã cách ly'
+              : 'Cần rà soát';
         return (
-          <Badge
-            status={meta.badgeStatus}
-            showDot
-            pulse={vaultStatus === 'quarantined'}
-          >
-            {meta.label}
-          </Badge>
+          <div className="flex flex-col items-start gap-1 whitespace-nowrap">
+            <Badge
+              status={meta.badgeStatus}
+              showDot
+              pulse={vaultStatus === 'quarantined'}
+            >
+              {statusText}
+            </Badge>
+            <span className="font-mono text-xs text-[#6B665E] dark:text-[#969288] tabular-nums">
+              Điểm an toàn: {doc.healthScore}/100
+            </span>
+          </div>
         );
       },
     },
     {
       key: 'updatedAt',
-      header: 'Ngày cập nhật',
+      header: 'Cập nhật',
       render: (doc) => (
-        <span className="font-mono text-[13px] text-slate-600 dark:text-slate-300 whitespace-nowrap">
+        <span className="font-mono text-[13px] text-[#57534E] dark:text-[#A8A49B] whitespace-nowrap">
           {formatDateTime(doc.updatedAt)}
         </span>
       ),
@@ -1123,10 +1080,14 @@ export default function DocumentsPage() {
       key: 'actions',
       header: 'Thao tác',
       align: 'right',
-      render: (doc) => {
+      render: (doc, rowIndex) => {
         const isQuarantined = getVaultStatus(doc) === 'quarantined';
+        const isMenuOpen = openMenuDocId === doc._id;
+        const openUpward =
+          statusFilteredDocs.length > 2 &&
+          rowIndex >= statusFilteredDocs.length - 2;
         return (
-          <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+          <div className="relative flex items-center justify-end gap-1.5 whitespace-nowrap">
             <Button
               variant="primary"
               size="sm"
@@ -1134,25 +1095,7 @@ export default function DocumentsPage() {
               title="Xem trực tiếp nội dung tệp"
               leftIcon={<FileSearch className="h-3.5 w-3.5" />}
             >
-              Xem file
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setSelectedDoc(doc)}
-              title="Xem chi tiết metadata"
-              leftIcon={<Eye className="h-3.5 w-3.5" />}
-            >
-              Chi tiết
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => void handleDownload(doc)}
-              title="Tải xuống tệp"
-              leftIcon={<Download className="h-3.5 w-3.5" />}
-            >
-              Tải
+              Xem
             </Button>
             {canEdit && (
               <Button
@@ -1165,34 +1108,94 @@ export default function DocumentsPage() {
                 Sửa
               </Button>
             )}
-            {canEdit && (
-              <Button
-                variant="danger"
-                size="sm"
-                disabled={isQuarantined}
-                onClick={() => void handleQuarantine(doc)}
-                title={
-                  isQuarantined
-                    ? 'Tài liệu đã được cách ly'
-                    : 'Cách ly tài liệu khỏi truy cập thông thường'
-                }
-                leftIcon={<ShieldAlert className="h-3.5 w-3.5" />}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setOpenMenuDocId(isMenuOpen ? null : doc._id);
+                }}
+                aria-label={`Thêm thao tác cho ${doc.title}`}
+                aria-expanded={isMenuOpen}
+                className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#D4D0C5] dark:border-[#3D434F] bg-[#FAF9F5] dark:bg-[#2A2E36] text-[#57534E] dark:text-[#C5C2B9] hover:bg-[#EFECE5] dark:hover:bg-[#343943] transition-colors cursor-pointer"
               >
-                {isQuarantined ? 'Đã cách ly' : 'Cách ly'}
-              </Button>
-            )}
-            {canDelete && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setDeleteTargetDoc(doc)}
-                title="Xóa tài liệu (Chỉ Admin)"
-                className="text-rose-500 hover:bg-rose-500/10 hover:text-rose-400"
-                leftIcon={<Trash2 className="h-3.5 w-3.5" />}
-              >
-                Xóa
-              </Button>
-            )}
+                <MoreHorizontal className="h-4 w-4" />
+              </button>
+
+              {isMenuOpen && (
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  className={[
+                    'absolute right-0 z-30 w-52 overflow-hidden rounded-xl border border-[#D4D0C5] dark:border-[#3A404B] bg-[#FAF9F5] dark:bg-[#23262C] p-1.5 shadow-xl text-left',
+                    openUpward ? 'bottom-10' : 'top-10',
+                  ].join(' ')}
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenMenuDocId(null);
+                      setSelectedDoc(doc);
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-[#24231F] dark:text-[#E6E4DF] hover:bg-[#EFECE5] dark:hover:bg-[#2F343D] cursor-pointer"
+                  >
+                    <Eye className="h-4 w-4 text-[#6B665E]" />
+                    Chi tiết &amp; Mã SHA-256
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenMenuDocId(null);
+                      void handleCopyHash(doc);
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-[#24231F] dark:text-[#E6E4DF] hover:bg-[#EFECE5] dark:hover:bg-[#2F343D] cursor-pointer"
+                  >
+                    <Copy className="h-4 w-4 text-[#6B665E]" />
+                    Sao chép SHA-256
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenMenuDocId(null);
+                      void handleDownload(doc);
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-[#24231F] dark:text-[#E6E4DF] hover:bg-[#EFECE5] dark:hover:bg-[#2F343D] cursor-pointer"
+                  >
+                    <Download className="h-4 w-4 text-[#6B665E]" />
+                    Tải xuống tệp
+                  </button>
+                  {canEdit && (
+                    <button
+                      type="button"
+                      disabled={isQuarantined}
+                      onClick={() => {
+                        setOpenMenuDocId(null);
+                        void handleQuarantine(doc);
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-[#8F5312] dark:text-[#E2B474] hover:bg-[#F7EFE0] dark:hover:bg-[#332A1D] disabled:opacity-45 cursor-pointer"
+                    >
+                      <ShieldAlert className="h-4 w-4" />
+                      {isQuarantined ? 'Đã cách ly' : 'Cách ly kiểm dịch'}
+                    </button>
+                  )}
+                  {canDelete && (
+                    <div className="my-1 border-t border-[#E5E2D9] dark:border-[#323741]" />
+                  )}
+                  {canDelete && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpenMenuDocId(null);
+                        setDeleteTargetDoc(doc);
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-[#9E3542] dark:text-[#E2939D] hover:bg-[#F7E7E9] dark:hover:bg-[#362125] cursor-pointer"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                      Xóa tài liệu
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         );
       },
@@ -1982,7 +1985,7 @@ export default function DocumentsPage() {
             ? `${previewDoc.originalFileName} • ${getFileExtension(previewDoc)} (${formatBytes(previewDoc.fileSize)})`
             : undefined
         }
-        size="xl"
+        size={isCsvDocument(previewDoc) ? '2xl' : 'xl'}
         footer={
           previewDoc && (
             <div className="flex flex-wrap items-center justify-end gap-2.5">
@@ -2131,17 +2134,25 @@ export default function DocumentsPage() {
                 />
               </div>
             ) : previewKind === 'text' ? (
-              <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-950">
-                <div className="flex items-center justify-between border-b border-slate-800 px-4 py-2 font-mono text-[11px] text-slate-400">
-                  <span>{previewDoc.originalFileName}</span>
-                  <span>
-                    {previewText.split('\n').length} dòng • {previewText.length.toLocaleString('vi-VN')} ký tự
-                  </span>
+              isCsvDocument(previewDoc) ? (
+                <CsvTableEditor
+                  mode="view"
+                  value={previewText}
+                  fileName={previewDoc.originalFileName}
+                />
+              ) : (
+                <div className="overflow-hidden rounded-xl border border-[#DFDCD3] dark:border-[#323741] bg-[#F2F0EB] dark:bg-[#1C1E22]">
+                  <div className="flex items-center justify-between border-b border-[#E5E2D9] dark:border-[#323741] bg-[#EFECE5] dark:bg-[#2A2E36] px-4 py-2 font-mono text-xs text-[#57534E] dark:text-[#A8A49B]">
+                    <span>{previewDoc.originalFileName}</span>
+                    <span>
+                      {previewText.split('\n').length} dòng • {previewText.length.toLocaleString('vi-VN')} ký tự
+                    </span>
+                  </div>
+                  <pre className="max-h-[60vh] overflow-auto p-5 font-mono text-[13px] leading-relaxed text-[#24231F] dark:text-[#E6E4DF] whitespace-pre-wrap break-words">
+                    {previewText || '(Tệp rỗng)'}
+                  </pre>
                 </div>
-                <pre className="max-h-[62vh] overflow-auto p-4 font-mono text-xs leading-relaxed text-slate-200 whitespace-pre-wrap break-words">
-                  {previewText || '(Tệp rỗng)'}
-                </pre>
-              </div>
+              )
             ) : (
               <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 px-6 py-12 text-center">
                 <FileText className="h-9 w-9 text-cyan-500" />
@@ -2159,138 +2170,193 @@ export default function DocumentsPage() {
         )}
       </Modal>
 
-      {/* Edit Document Modal (Sửa Metadata + Nội dung tệp text — Admin & Reviewer) */}
+      {/* Edit Document Modal (Gọn gàng 2 Tab: Nội dung tệp dạng Bảng tính | Thông tin tài liệu) */}
       <Modal
         isOpen={Boolean(editDoc)}
         onClose={() => setEditDoc(null)}
-        title={`Sửa tài liệu: ${editDoc?.originalFileName ?? ''}`}
-        description="Chỉnh sửa thông tin hoặc nội dung tệp văn bản. Lưu nội dung mới sẽ tự động tăng phiên bản và niêm phong lại mã SHA-256."
-        size="xl"
+        title={`Sửa tài liệu: ${editDoc?.title ?? ''}`}
+        description={
+          editDoc
+            ? `${editDoc.originalFileName} • Lưu nội dung mới sẽ tự động cập nhật phiên bản và kiểm tra toàn vẹn SHA-256.`
+            : undefined
+        }
+        size={editIsTextFile ? '2xl' : 'lg'}
       >
         {editDoc && (
-          <form onSubmit={handleSaveEdit} className="space-y-4">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="sm:col-span-2">
-                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Tiêu đề tài liệu
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={editTitle}
-                  onChange={(e) => setEditTitle(e.target.value)}
-                  className="h-9 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-sm text-slate-900 dark:text-white focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Phòng ban
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={editDepartment}
-                  onChange={(e) => setEditDepartment(e.target.value)}
-                  className="h-9 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-sm text-slate-900 dark:text-white focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Phân loại
-                </label>
-                <select
-                  value={editCategory}
-                  onChange={(e) => setEditCategory(e.target.value as DocumentCategory)}
-                  className="h-9 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-sm text-slate-900 dark:text-white focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
-                >
-                  {(Object.keys(DOCUMENT_CATEGORY_LABELS) as DocumentCategory[]).map(
-                    (cat) => (
-                      <option key={cat} value={cat}>
-                        {DOCUMENT_CATEGORY_LABELS[cat]}
-                      </option>
-                    ),
-                  )}
-                </select>
-              </div>
-
-              <div className="sm:col-span-2">
-                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Mô tả
-                </label>
-                <textarea
-                  rows={2}
-                  value={editDescription}
-                  onChange={(e) => setEditDescription(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 p-2.5 text-sm text-slate-900 dark:text-white focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
-                />
-              </div>
-
-              <label className="sm:col-span-2 flex items-center gap-2.5 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={editConfidential}
-                  onChange={(e) => setEditConfidential(e.target.checked)}
-                  className="h-4 w-4 rounded border-slate-300 text-cyan-600 focus:ring-cyan-500"
-                />
-                Đánh dấu là tài liệu tối mật (yêu cầu duyệt 2 lớp khi khôi phục)
-              </label>
-            </div>
-
+          <form onSubmit={handleSaveEdit} className="space-y-5">
+            {/* Clean Tab Switcher */}
             {editIsTextFile && (
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Nội dung tệp ({editDoc.originalFileName})
-                  </label>
-                  <span className="font-mono text-[11px] text-amber-500">
-                    {editResealBaseline
-                      ? 'Sẽ niêm phong lại bản gốc SHA-256'
-                      : 'Sửa nội dung sẽ kích hoạt cảnh báo SHA-256'}
-                  </span>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E2D9] dark:border-[#323741] pb-3">
+                <div className="inline-flex rounded-xl bg-[#EAE7E0] dark:bg-[#1C1E22] p-1">
+                  <button
+                    type="button"
+                    onClick={() => setEditTab('content')}
+                    className={[
+                      'inline-flex items-center gap-2 rounded-lg px-4 py-2 text-[13px] font-semibold transition-all cursor-pointer',
+                      editTab === 'content'
+                        ? 'bg-[#FAF9F5] dark:bg-[#2D313A] text-[#24231F] dark:text-[#EAE8E3] shadow-2xs'
+                        : 'text-[#57534E] dark:text-[#9E9A90] hover:text-[#24231F]',
+                    ].join(' ')}
+                  >
+                    {isCsvDocument(editDoc) ? (
+                      <Table2 className="h-4 w-4 text-[#36537E] dark:text-[#8FB3E6]" />
+                    ) : (
+                      <FileText className="h-4 w-4 text-[#36537E] dark:text-[#8FB3E6]" />
+                    )}
+                    {isCsvDocument(editDoc) ? 'Bảng tính (CSV)' : 'Nội dung tệp'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditTab('info')}
+                    className={[
+                      'inline-flex items-center gap-2 rounded-lg px-4 py-2 text-[13px] font-semibold transition-all cursor-pointer',
+                      editTab === 'info'
+                        ? 'bg-[#FAF9F5] dark:bg-[#2D313A] text-[#24231F] dark:text-[#EAE8E3] shadow-2xs'
+                        : 'text-[#57534E] dark:text-[#9E9A90] hover:text-[#24231F]',
+                    ].join(' ')}
+                  >
+                    <SlidersHorizontal className="h-4 w-4 text-[#6B665E]" />
+                    Thông tin tài liệu
+                  </button>
                 </div>
+
+                <span className="rounded-lg bg-[#F7EFE0] dark:bg-[#332A1D] border border-[#E6D4B2] dark:border-[#4F402A] px-3 py-1.5 text-xs font-medium text-[#8F5312] dark:text-[#E2B474]">
+                  {editResealBaseline
+                    ? 'Sẽ niêm phong lại bản gốc SHA-256'
+                    : 'Sửa nội dung sẽ tạo cảnh báo kiểm tra SHA-256'}
+                </span>
+              </div>
+            )}
+
+            {/* Tab 1: Nội dung tệp (Bảng tính CSV trực quan hoặc văn bản nền giấy dịu mắt) */}
+            {editIsTextFile && editTab === 'content' && (
+              <div className="space-y-3">
                 {editContentLoading ? (
-                  <div className="flex h-48 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-950 text-xs text-slate-400">
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin text-cyan-400" />
+                  <div className="flex h-56 items-center justify-center rounded-xl border border-[#DFDCD3] dark:border-[#323741] bg-[#F2F0EB] dark:bg-[#1C1E22] text-sm text-[#57534E]">
+                    <Loader2 className="mr-2.5 h-5 w-5 animate-spin text-[#36537E]" />
                     Đang tải nội dung tệp...
                   </div>
+                ) : isCsvDocument(editDoc) ? (
+                  <CsvTableEditor
+                    mode="edit"
+                    value={editContent}
+                    onChange={setEditContent}
+                    fileName={editDoc.originalFileName}
+                  />
                 ) : (
                   <textarea
-                    rows={11}
+                    rows={14}
                     value={editContent}
                     onChange={(e) => setEditContent(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-950 p-3.5 font-mono text-xs leading-relaxed text-slate-200 focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
+                    className="w-full rounded-xl border border-[#D4D0C5] dark:border-[#3A404B] bg-[#F2F0EB] dark:bg-[#1C1E22] p-4 font-mono text-[13px] leading-relaxed text-[#24231F] dark:text-[#E6E4DF] focus:border-[#36537E] focus:bg-[#FAF9F5] dark:focus:bg-[#23262C] focus:outline-none"
                   />
-                )}
-                {canDelete && (
-                  <label className="flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 px-3 py-2 text-[11px] text-slate-600 dark:text-slate-300 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={editResealBaseline}
-                      onChange={(e) => setEditResealBaseline(e.target.checked)}
-                      className="h-3.5 w-3.5 rounded border-slate-300 text-cyan-600 focus:ring-cyan-500"
-                    />
-                    <span>
-                      <strong>Admin Re-seal:</strong> Niêm phong bản chỉnh sửa này thành bản gốc SHA-256 mới (không tạo cảnh báo sai lệch)
-                    </span>
-                  </label>
                 )}
               </div>
             )}
 
-            <div className="flex justify-end gap-2 border-t border-slate-200 dark:border-slate-800 pt-4">
-              <Button variant="secondary" onClick={() => setEditDoc(null)}>
-                Hủy
-              </Button>
-              <Button
-                type="submit"
-                variant="primary"
-                loading={editSaving}
-                leftIcon={<Save className="h-4 w-4" />}
-              >
-                Lưu thay đổi
-              </Button>
+            {/* Tab 2: Thông tin tài liệu (Gọn, thoáng, dễ đọc) */}
+            {(!editIsTextFile || editTab === 'info') && (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="sm:col-span-2">
+                  <label className="mb-1.5 block text-[13px] font-semibold text-[#24231F] dark:text-[#EAE8E3]">
+                    Tiêu đề tài liệu
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={editTitle}
+                    onChange={(e) => setEditTitle(e.target.value)}
+                    className="h-10 w-full rounded-xl border border-[#D4D0C5] dark:border-[#3A404B] bg-[#F2F0EB] dark:bg-[#1C1E22] px-3.5 text-sm text-[#24231F] dark:text-[#E6E4DF] focus:border-[#36537E] focus:bg-[#FAF9F5] dark:focus:bg-[#23262C] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-[13px] font-semibold text-[#24231F] dark:text-[#EAE8E3]">
+                    Phòng ban
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={editDepartment}
+                    onChange={(e) => setEditDepartment(e.target.value)}
+                    className="h-10 w-full rounded-xl border border-[#D4D0C5] dark:border-[#3A404B] bg-[#F2F0EB] dark:bg-[#1C1E22] px-3.5 text-sm text-[#24231F] dark:text-[#E6E4DF] focus:border-[#36537E] focus:bg-[#FAF9F5] dark:focus:bg-[#23262C] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-[13px] font-semibold text-[#24231F] dark:text-[#EAE8E3]">
+                    Phân loại
+                  </label>
+                  <select
+                    value={editCategory}
+                    onChange={(e) => setEditCategory(e.target.value as DocumentCategory)}
+                    className="h-10 w-full rounded-xl border border-[#D4D0C5] dark:border-[#3A404B] bg-[#F2F0EB] dark:bg-[#1C1E22] px-3.5 text-sm text-[#24231F] dark:text-[#E6E4DF] focus:border-[#36537E] focus:bg-[#FAF9F5] dark:focus:bg-[#23262C] focus:outline-none"
+                  >
+                    {(Object.keys(DOCUMENT_CATEGORY_LABELS) as DocumentCategory[]).map(
+                      (cat) => (
+                        <option key={cat} value={cat}>
+                          {DOCUMENT_CATEGORY_LABELS[cat]}
+                        </option>
+                      ),
+                    )}
+                  </select>
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="mb-1.5 block text-[13px] font-semibold text-[#24231F] dark:text-[#EAE8E3]">
+                    Mô tả
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={editDescription}
+                    onChange={(e) => setEditDescription(e.target.value)}
+                    className="w-full rounded-xl border border-[#D4D0C5] dark:border-[#3A404B] bg-[#F2F0EB] dark:bg-[#1C1E22] p-3 text-sm text-[#24231F] dark:text-[#E6E4DF] focus:border-[#36537E] focus:bg-[#FAF9F5] dark:focus:bg-[#23262C] focus:outline-none"
+                  />
+                </div>
+
+                <label className="sm:col-span-2 flex items-center gap-2.5 rounded-xl border border-[#E5E2D9] dark:border-[#323741] bg-[#F2F0EB] dark:bg-[#1C1E22] px-4 py-3 text-[13px] font-medium text-[#3F3C36] dark:text-[#D4D1C9] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={editConfidential}
+                    onChange={(e) => setEditConfidential(e.target.checked)}
+                    className="h-4 w-4 rounded border-[#C8C3B6] text-[#36537E] focus:ring-[#36537E]"
+                  />
+                  Đánh dấu là tài liệu tối mật (yêu cầu xác nhận 2 lớp qua Email khi khôi phục)
+                </label>
+              </div>
+            )}
+
+            {/* Clean Footer Bar */}
+            <div className="flex flex-col gap-3 border-t border-[#E5E2D9] dark:border-[#323741] pt-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                {editIsTextFile && canDelete && (
+                  <label className="inline-flex items-center gap-2 text-xs text-[#57534E] dark:text-[#A8A49B] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={editResealBaseline}
+                      onChange={(e) => setEditResealBaseline(e.target.checked)}
+                      className="h-4 w-4 rounded border-[#C8C3B6] text-[#36537E] focus:ring-[#36537E]"
+                    />
+                    <span>
+                      <strong className="text-[#24231F] dark:text-[#EAE8E3]">Niêm phong bản gốc mới</strong> (không tạo cảnh báo sai lệch)
+                    </span>
+                  </label>
+                )}
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5">
+                <Button variant="secondary" onClick={() => setEditDoc(null)}>
+                  Hủy
+                </Button>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  loading={editSaving}
+                  leftIcon={<Save className="h-4 w-4" />}
+                >
+                  Lưu thay đổi
+                </Button>
+              </div>
             </div>
           </form>
         )}
