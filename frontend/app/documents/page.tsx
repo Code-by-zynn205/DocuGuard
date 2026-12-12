@@ -457,64 +457,30 @@ export default function DocumentsPage() {
   const handleDownload = async (doc: Document) => {
     const apiBase = getApiBaseUrl();
 
-    if (!isMock) {
-      try {
-        const token = getAuthToken();
-        const res = await fetch(`${apiBase}/api/documents/${doc._id}/download`, {
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-        });
-        if (!res.ok) {
-          throw new Error(`Không thể tải xuống tệp (HTTP ${res.status}).`);
-        }
-        const blob = await res.blob();
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = doc.originalFileName;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        URL.revokeObjectURL(url);
-        toast.success('Đã tải xuống tài liệu', doc.originalFileName);
-      } catch (err) {
-        toast.error(
-          'Tải xuống thất bại',
-          err instanceof Error ? err.message : 'Tệp vật lý không tồn tại.',
-        );
+    try {
+      const token = getAuthToken();
+      const res = await fetch(`${apiBase}/api/documents/${doc._id}/download`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) {
+        throw new Error(`Không thể tải xuống tệp (HTTP ${res.status}).`);
       }
-      return;
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = doc.originalFileName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      toast.success('Đã tải xuống tài liệu', doc.originalFileName);
+    } catch (err) {
+      toast.error(
+        'Tải xuống thất bại',
+        err instanceof Error ? err.message : 'Tệp vật lý không tồn tại.',
+      );
     }
-
-    // Trong chế độ standalone mock, tải xuống bản chứng nhận toàn vẹn SHA-256
-    const manifest = {
-      title: doc.title,
-      originalFileName: doc.originalFileName,
-      sha256: doc.fileHash,
-      backupHash: doc.backupHash,
-      vaultStatus: getVaultStatus(doc),
-      healthScore: doc.healthScore,
-      exportedAt: new Date().toISOString(),
-    };
-    const blob = new Blob([JSON.stringify(manifest, null, 2)], {
-      type: 'application/json',
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${doc.originalFileName}.sha256.json`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-
-    toast.success(
-      'Đã tải xuống chứng thực SHA-256',
-      doc.originalFileName,
-    );
-    setBanner({
-      type: 'success',
-      text: `Đã tải xuống tệp chứng thực SHA-256 cho "${doc.originalFileName}".`,
-    });
   };
 
   const handleOpenEdit = async (doc: Document) => {
@@ -836,28 +802,13 @@ export default function DocumentsPage() {
       setUploadModalOpen(false);
       resetUploadModal();
     } catch (err) {
-      // Nếu backend chưa bật, lưu trực tiếp vào kho tài liệu cục bộ ở chế độ standalone
-      if (isMock) {
-        setAddedDocuments((prev) => [newDocument, ...prev]);
-        toast.success(
-          'Đã lưu vào Document Vault',
-          `${newDocument.originalFileName} đã được băm SHA-256.`,
-        );
-        setBanner({
-          type: 'success',
-          text: `Đã mã hóa SHA-256 và đưa "${newDocument.originalFileName}" vào Document Vault (Standalone Mode).`,
-        });
-        setUploadModalOpen(false);
-        resetUploadModal();
-      } else {
-        const msg = normalizeApiError(err);
-        toast.error('Upload tài liệu thất bại', msg);
-        setBanner({
-          type: 'error',
-          text: msg,
-        });
-        setUploading(false);
-      }
+      const msg = normalizeApiError(err);
+      toast.error('Upload tài liệu thất bại', msg);
+      setBanner({
+        type: 'error',
+        text: msg,
+      });
+      setUploading(false);
     }
   };
 

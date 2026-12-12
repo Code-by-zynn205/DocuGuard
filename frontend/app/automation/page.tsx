@@ -181,33 +181,6 @@ export default function AutomationPage() {
     }));
 
     try {
-      if (isMock) {
-        await new Promise((r) => setTimeout(r, 850));
-        const endTime = new Date().toISOString();
-        const durationMs = 850;
-        setWorkflowOverrides((prev) => ({
-          ...prev,
-          [wf._id]: {
-            ...wf,
-            isActive: true,
-            status: 'success',
-            triggerSource: 'manual',
-            scannedDocumentsCount: (wf.scannedDocumentsCount ?? 0) + 3,
-            healthyCount: (wf.healthyCount ?? 0) + 3,
-            lastRunAt: endTime,
-            startedAt: startTime,
-            completedAt: endTime,
-            durationMs,
-            updatedAt: endTime,
-          },
-        }));
-        setBanner({
-          type: 'success',
-          message: `Đã chạy mô phỏng "${wf.workflowName}" trong ${formatDuration(durationMs)}.`,
-        });
-        return;
-      }
-
       const res = await apiClient.post<{
         success: boolean;
         workflow?: AutomationWorkflow;
