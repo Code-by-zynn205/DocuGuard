@@ -14,10 +14,18 @@ describe('document-visibility.util', () => {
   const otherViewer = { id: otherUserId, email: 'ha@gmail.com', role: 'viewer' };
   const otherAdmin = { id: otherUserId, email: 'admin2@company.vn', role: 'admin' };
 
-  it('nhận diện đúng tài liệu Google Drive cá nhân qua driveFileId hoặc metadata', () => {
-    expect(isPersonalDriveDocument({ driveFileId: 'drv-1' })).toBe(true);
+  it('nhận diện đúng tài liệu Google Drive cá nhân và không nhầm với tài liệu kho chung Web Clipper', () => {
     expect(isPersonalDriveDocument({ metadata: { driveFileId: 'drv-2' } })).toBe(true);
     expect(isPersonalDriveDocument({ metadata: { source: 'google_drive' } })).toBe(true);
+    expect(isPersonalDriveDocument({ tags: ['google-drive', 'synced'] })).toBe(true);
+    // Tài liệu Web Clipper kho chung có driveFileId sao lưu nhưng không thuộc Drive cá nhân
+    expect(
+      isPersonalDriveDocument({
+        driveFileId: 'backup-id',
+        metadata: { clippedFromBrowser: true },
+        tags: ['web-clipper'],
+      }),
+    ).toBe(false);
     expect(isPersonalDriveDocument({ isConfidential: false, metadata: {} })).toBe(false);
   });
 
