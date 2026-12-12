@@ -11,16 +11,16 @@ export interface VisibilityCheckableDocument {
   ownerEmail?: string;
   driveFileId?: string;
   isConfidential?: boolean;
+  tags?: string[];
   metadata?: Record<string, unknown>;
 }
 
 /**
  * Xác định một tài liệu có phải là tệp đồng bộ từ Google Drive cá nhân hay không.
+ * Lưu ý: Tài liệu kho chung lưu qua Web Clipper có thể có bản sao lưu `driveFileId` ở tầng gốc
+ * cùng cờ `metadata.clippedFromBrowser = true`, không bị xem là Drive cá nhân.
  */
 export function isPersonalDriveDocument(doc: VisibilityCheckableDocument): boolean {
-  if (typeof doc.driveFileId === 'string' && doc.driveFileId.trim() !== '') {
-    return true;
-  }
   const meta = doc.metadata;
   if (meta && typeof meta === 'object') {
     const metaDriveId = meta.driveFileId;
@@ -30,6 +30,9 @@ export function isPersonalDriveDocument(doc: VisibilityCheckableDocument): boole
     if (meta.source === 'google_drive') {
       return true;
     }
+  }
+  if (Array.isArray(doc.tags) && doc.tags.includes('google-drive')) {
+    return true;
   }
   return false;
 }
@@ -128,7 +131,6 @@ export function buildVisibleDocumentsFilter(
 
   const isNotPersonalDrive = {
     $and: [
-      { $or: [{ driveFileId: { $exists: false } }, { driveFileId: null }, { driveFileId: '' }] },
       {
         $or: [
           { 'metadata.driveFileId': { $exists: false } },
@@ -137,6 +139,7 @@ export function buildVisibleDocumentsFilter(
         ],
       },
       { 'metadata.source': { $ne: 'google_drive' } },
+      { tags: { $ne: 'google-drive' } },
     ],
   };
 

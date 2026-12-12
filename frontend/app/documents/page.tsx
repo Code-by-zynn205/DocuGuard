@@ -1012,7 +1012,11 @@ export default function DocumentsPage() {
                 <p className="truncate text-[15px] font-semibold text-[#24231F] dark:text-[#EAE8E3] group-hover:text-[#36537E] dark:group-hover:text-[#8FB3E6] group-hover:underline underline-offset-4 transition-colors max-w-[320px]">
                   {doc.title}
                 </p>
-                {Boolean(doc.driveFileId || doc.metadata?.driveFileId) ? (
+                {Boolean(
+                  doc.metadata?.driveFileId ||
+                    doc.metadata?.source === 'google_drive' ||
+                    doc.tags?.includes('google-drive'),
+                ) ? (
                   <span
                     title="Tài liệu Google Drive cá nhân — chỉ riêng bạn nhìn thấy"
                     className="inline-flex shrink-0 items-center rounded-md bg-[#E5F0F5] dark:bg-[#1F2F38] border border-[#C1DCE8] dark:border-[#304A57] px-1.5 py-0.5 text-[11px] font-semibold text-[#2B5D75] dark:text-[#8BC2DC]"
