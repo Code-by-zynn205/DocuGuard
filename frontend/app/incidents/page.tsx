@@ -82,7 +82,7 @@ function buildAiAuditSummary(incident: Incident): {
       return {
         confidence: 94,
         rootCause:
-          "Tài liệu đã tới ngưỡng cảnh báo hết hạn hiệu lực theo lịch nhắc tự động của n8n Renewal Reminder.",
+          "Tài liệu đã tới ngưỡng cảnh báo hết hạn hiệu lực theo lịch theo dõi tự động của hệ thống.",
         impact:
           "Rủi ro pháp lý và gián đoạn tuân thủ nội bộ nếu không gia hạn đúng hạn SLA.",
         recommendation:

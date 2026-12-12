@@ -1106,7 +1106,7 @@ export default function DocumentsPage() {
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-              Document Vault
+              Kho tài liệu
             </h1>
             <span
               className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide ${ROLE_COLORS[userRole]}`}
@@ -1116,7 +1116,7 @@ export default function DocumentsPage() {
             </span>
           </div>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Kho lưu trữ tài liệu mã hóa chữ ký số SHA-256 — bấm trực tiếp vào tên tệp để xem nội dung.
+            Lưu trữ tập trung, niêm phong toàn vẹn SHA-256 và phân loại/kiểm toán AI — bấm trực tiếp vào tên tệp để xem nội dung.
           </p>
         </div>
 
@@ -1130,7 +1130,7 @@ export default function DocumentsPage() {
             }}
             leftIcon={<Upload className="h-4 w-4" />}
           >
-            Upload Document
+            Tải tài liệu lên
           </Button>
         )}
       </div>
@@ -1435,24 +1435,28 @@ export default function DocumentsPage() {
                 <Button variant="secondary" size="sm" onClick={() => router.push(chatDocumentHref(selectedDoc._id))}
                   leftIcon={<MessagesSquare className="size-4" />}>Hỏi AI theo tài liệu</Button>
               )}
-              <Button
-                variant="secondary"
-                loading={aiActionLoading === 'classify'}
-                disabled={aiActionLoading !== null}
-                onClick={() => void handleRunPdfIntelligence(selectedDoc, 'classify')}
-                leftIcon={<Sparkles className="h-4 w-4" />}
-              >
-                Chuẩn hóa tên PDF AI
-              </Button>
-              <Button
-                variant="primary"
-                loading={aiActionLoading === 'invoice'}
-                disabled={aiActionLoading !== null}
-                onClick={() => void handleRunPdfIntelligence(selectedDoc, 'invoice')}
-                leftIcon={<FileText className="h-4 w-4" />}
-              >
-                Kiểm toán Hóa đơn AI
-              </Button>
+              {canEdit && (
+                <Button
+                  variant="secondary"
+                  loading={aiActionLoading === 'classify'}
+                  disabled={aiActionLoading !== null}
+                  onClick={() => void handleRunPdfIntelligence(selectedDoc, 'classify')}
+                  leftIcon={<Sparkles className="h-4 w-4" />}
+                >
+                  Chuẩn hóa tên PDF AI
+                </Button>
+              )}
+              {canEdit && (
+                <Button
+                  variant="primary"
+                  loading={aiActionLoading === 'invoice'}
+                  disabled={aiActionLoading !== null}
+                  onClick={() => void handleRunPdfIntelligence(selectedDoc, 'invoice')}
+                  leftIcon={<FileText className="h-4 w-4" />}
+                >
+                  Kiểm toán Hóa đơn AI
+                </Button>
+              )}
               <Button
                 variant="secondary"
                 onClick={() => handleDownload(selectedDoc)}
@@ -1460,19 +1464,21 @@ export default function DocumentsPage() {
               >
                 Tải xuống
               </Button>
-              <Button
-                variant="danger"
-                disabled={getVaultStatus(selectedDoc) === 'quarantined'}
-                onClick={() => {
-                  void handleQuarantine(selectedDoc);
-                  setSelectedDoc(null);
-                }}
-                leftIcon={<ShieldAlert className="h-4 w-4" />}
-              >
-                {getVaultStatus(selectedDoc) === 'quarantined'
-                  ? 'Đã cách ly'
-                  : 'Cách ly tài liệu'}
-              </Button>
+              {canEdit && (
+                <Button
+                  variant="danger"
+                  disabled={getVaultStatus(selectedDoc) === 'quarantined'}
+                  onClick={() => {
+                    void handleQuarantine(selectedDoc);
+                    setSelectedDoc(null);
+                  }}
+                  leftIcon={<ShieldAlert className="h-4 w-4" />}
+                >
+                  {getVaultStatus(selectedDoc) === 'quarantined'
+                    ? 'Đã cách ly'
+                    : 'Cách ly tài liệu'}
+                </Button>
+              )}
               <Button variant="ghost" onClick={() => setSelectedDoc(null)}>
                 Đóng
               </Button>

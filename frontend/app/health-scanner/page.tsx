@@ -95,6 +95,7 @@ export default function HealthScannerPage() {
   } = useApi<ApiHealthScanRow[]>('/health-scanner');
 
   const [scanning, setScanning] = useState(false);
+  const [checkingExpiry, setCheckingExpiry] = useState(false);
   const [activeStepIndex, setActiveStepIndex] = useState<number>(-1);
   const [progressPct, setProgressPct] = useState<number>(0);
   const [fixingId, setFixingId] = useState<string | null>(null);
@@ -261,6 +262,31 @@ export default function HealthScannerPage() {
     }
   };
 
+  const handleCheckContractExpiry = async () => {
+    setCheckingExpiry(true);
+    setStatusMessage(null);
+    try {
+      await apiClient.post(
+        '/automation/wf-contract-expiry-sentinel/trigger',
+        { triggerSource: 'manual' },
+        { mockFallback: false },
+      );
+      await refetch();
+      toast.success(
+        'Đã rà soát hạn hợp đồng',
+        'Hệ thống đã kiểm tra toàn bộ tài liệu sắp hết hạn và cập nhật danh sách cảnh báo.',
+      );
+      setStatusMessage(
+        'Đã hoàn tất kiểm tra hạn hiệu lực hợp đồng và đồng bộ cảnh báo cần gia hạn.',
+      );
+    } catch (err) {
+      const msg = normalizeApiError(err);
+      toast.error('Không thể rà soát hạn hợp đồng', msg);
+    } finally {
+      setCheckingExpiry(false);
+    }
+  };
+
   const handleFixNow = async (item: SecurityChecklistItem) => {
     setFixingId(item.id);
     setStatusMessage(null);
@@ -364,26 +390,37 @@ export default function HealthScannerPage() {
         <div>
           <div className="flex items-center gap-2.5">
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-              Health Scanner
+              Kiểm tra an toàn
             </h1>
             <Badge status="active" showDot>
-              {stats.total} tài liệu đồng bộ từ Vault
+              {stats.total} tài liệu đang giám sát
             </Badge>
           </div>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Chẩn đoán sức khỏe trực tiếp toàn bộ tài liệu trong Kho: đối chiếu SHA-256, quét rò rỉ và chính sách hiệu lực.
+            Đối chiếu toàn vẹn SHA-256, phát hiện chỉnh sửa trái phép và rà soát hạn hiệu lực cho toàn bộ kho tài liệu.
           </p>
         </div>
 
-        <Button
-          variant="primary"
-          size="lg"
-          loading={scanning}
-          onClick={() => void handleRunFullScan()}
-          leftIcon={<Play className="h-4 w-4" />}
-        >
-          {scanning ? 'Đang quét hệ thống...' : 'Run Full System Scan'}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Button
+            variant="secondary"
+            size="md"
+            loading={checkingExpiry}
+            onClick={() => void handleCheckContractExpiry()}
+            leftIcon={<Clock className="h-4 w-4" />}
+          >
+            {checkingExpiry ? 'Đang rà soát...' : 'Rà soát hạn hợp đồng'}
+          </Button>
+          <Button
+            variant="primary"
+            size="md"
+            loading={scanning}
+            onClick={() => void handleRunFullScan()}
+            leftIcon={<Play className="h-4 w-4" />}
+          >
+            {scanning ? 'Đang quét hệ thống...' : 'Quét toàn bộ kho'}
+          </Button>
+        </div>
       </div>
 
       {/* Status Alert */}

@@ -278,7 +278,7 @@ export function Header({ onMenuClick }: HeaderProps) {
 
           {/* Real-time Live Pulse Indicator (minimal inline, no heavy pill box) */}
           <div
-            title={`Real-time SOC Telemetry | Server: ${healthData?.checks?.server ?? 'checking'} | DB: ${healthData?.checks?.database ?? 'checking'} | n8n: ${healthData?.checks?.n8n ?? 'checking'}`}
+            title={`Trạng thái hệ thống | Máy chủ: ${healthData?.checks?.server ?? 'đang kiểm tra'} | Dữ liệu: ${healthData?.checks?.database ?? 'đang kiểm tra'} | Tác vụ nền: ${healthData?.checks?.n8n ?? 'đang kiểm tra'}`}
             className="hidden xl:inline-flex items-center gap-1.5 px-2 text-[11px] font-medium text-slate-500 dark:text-zinc-400"
           >
             <span className="relative flex h-2 w-2">

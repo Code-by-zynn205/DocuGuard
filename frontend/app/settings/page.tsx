@@ -3,7 +3,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   Building2,
-  Check,
   CheckCircle2,
   Copy,
   Globe,
@@ -12,19 +11,19 @@ import {
   Save,
   Shield,
   ShieldCheck,
+  Sparkles,
   Trash2,
   UserCog,
   Users,
-  Webhook,
 } from 'lucide-react';
 import { Modal } from '@/components/common/Modal';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ROLE_COLORS, ROLE_LABELS } from '@/constants';
 import { useToast } from '@/hooks/useToast';
-import { apiClient, getApiBaseUrl, normalizeApiError } from '@/lib/api';
+import { apiClient, normalizeApiError } from '@/lib/api';
 import { getAuthUser } from '@/lib/auth';
-import type { UserRole } from '@/types';
+import type { AutomationWorkflow, UserRole } from '@/types';
 
 type SettingsTab = 'general' | 'security' | 'integrations' | 'users';
 
@@ -87,9 +86,9 @@ export default function SettingsPage() {
   const [apiKeys, setApiKeys] = useState<ApiKeyEntry[]>([]);
 
   const [saving, setSaving] = useState(false);
-  const [testingWebhook, setTestingWebhook] = useState(false);
-  const [copiedApiUrl, setCopiedApiUrl] = useState(false);
-  const resolvedApiUrl = getApiBaseUrl();
+  const [automationRules, setAutomationRules] = useState<AutomationWorkflow[]>([]);
+  const [rulesLoading, setRulesLoading] = useState(false);
+  const [togglingRuleId, setTogglingRuleId] = useState<string | null>(null);
   const [banner, setBanner] = useState<{
     type: 'success' | 'info';
     text: string;
@@ -220,11 +219,11 @@ export default function SettingsPage() {
       }
       toast.success(
         'Đã lưu cấu hình hệ thống',
-        'Các thiết lập bảo mật và tích hợp đã được lưu vào MongoDB.',
+        'Các thiết lập bảo mật và quy tắc vận hành đã được áp dụng.',
       );
       setBanner({
         type: 'success',
-        text: 'Đã lưu cấu hình hệ thống DocuGuard vào MongoDB thành công.',
+        text: 'Đã lưu cấu hình hệ thống DocuGuard thành công.',
       });
     } catch (err) {
       toast.error('Lưu cấu hình thất bại', normalizeApiError(err));
@@ -233,42 +232,49 @@ export default function SettingsPage() {
     }
   };
 
-  const handleTestWebhook = async () => {
-    setTestingWebhook(true);
-    setBanner(null);
-
+  const loadAutomationRules = async () => {
+    setRulesLoading(true);
     try {
-      await fetch(settings.n8nHealthScanWebhook, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ event: 'docuguard.webhook_test' }),
+      const res = await apiClient.get<AutomationWorkflow[]>('/automation', {
+        mockFallback: false,
       });
-      toast.success('Webhook n8n phản hồi thành công');
-      setBanner({
-        type: 'success',
-        text: `Kết nối thành công tới n8n Webhook (${settings.n8nHealthScanWebhook}).`,
-      });
+      setAutomationRules(Array.isArray(res.data) ? res.data : []);
     } catch {
-      toast.info(
-        'Đã gửi gói tin kiểm tra Webhook',
-        'n8n local chưa bật hoặc CORS chặn phản hồi từ trình duyệt.',
-      );
-      setBanner({
-        type: 'info',
-        text: `Đã gửi gói tin kiểm tra tới ${settings.n8nHealthScanWebhook} (n8n local chưa bật hoặc CORS chặn trình duyệt).`,
-      });
+      // Bỏ qua nếu chưa có dữ liệu quy tắc
     } finally {
-      setTestingWebhook(false);
+      setRulesLoading(false);
     }
   };
 
-  const handleCopyApiUrl = async () => {
+  useEffect(() => {
+    if (activeTab === 'integrations' && automationRules.length === 0) {
+      void loadAutomationRules();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab]);
+
+  const handleToggleRule = async (rule: AutomationWorkflow) => {
+    const nextActive = !rule.isActive;
+    setTogglingRuleId(rule._id);
     try {
-      await navigator.clipboard.writeText(resolvedApiUrl);
-      setCopiedApiUrl(true);
-      setTimeout(() => setCopiedApiUrl(false), 1800);
-    } catch {
-      // Bỏ qua nếu clipboard bị chặn
+      await apiClient.patch(
+        `/automation/${rule._id}`,
+        { isActive: nextActive },
+        { mockFallback: false },
+      );
+      setAutomationRules((prev) =>
+        prev.map((item) =>
+          item._id === rule._id ? { ...item, isActive: nextActive } : item,
+        ),
+      );
+      toast.success(
+        nextActive ? 'Đã bật quy tắc tự động' : 'Đã tạm dừng quy tắc',
+        rule.workflowName,
+      );
+    } catch (err) {
+      toast.error('Không thể thay đổi trạng thái', normalizeApiError(err));
+    } finally {
+      setTogglingRuleId(null);
     }
   };
 
@@ -314,30 +320,30 @@ export default function SettingsPage() {
         { mockFallback: false },
       );
       setApiKeys(nextKeys);
-      toast.warning('Đã thu hồi API Key', 'Key này đã bị xóa khỏi MongoDB.');
+      toast.warning('Đã thu hồi khóa API', 'Khóa này không còn hiệu lực trên hệ thống.');
       setBanner({
         type: 'info',
-        text: 'Đã thu hồi API Key khỏi hệ thống.',
+        text: 'Đã thu hồi khóa API khỏi hệ thống.',
       });
     } catch (err) {
-      toast.error('Không thể thu hồi API Key', normalizeApiError(err));
+      toast.error('Không thể thu hồi khóa API', normalizeApiError(err));
     }
   };
 
   const tabs: { id: SettingsTab; label: string; icon: React.ReactNode }[] = [
     {
       id: 'general',
-      label: 'General',
+      label: 'Thông tin chung',
       icon: <Building2 className="h-4 w-4" />,
     },
     {
       id: 'security',
-      label: 'Security & Thresholds',
+      label: 'Bảo mật & Ngưỡng',
       icon: <Shield className="h-4 w-4" />,
     },
     {
       id: 'integrations',
-      label: 'API & Integrations',
+      label: 'Quy tắc tự động & API',
       icon: <KeyRound className="h-4 w-4" />,
     },
     {
@@ -353,10 +359,10 @@ export default function SettingsPage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-            System Settings
+            Cài đặt hệ thống
           </h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Cấu hình thông tin tổ chức, ngưỡng bảo mật tự động cách ly, 2FA và tích hợp API / n8n.
+            Cấu hình thông tin tổ chức, ngưỡng bảo mật, quy tắc xử lý tự động và phân quyền thành viên.
           </p>
         </div>
       </div>
@@ -594,7 +600,7 @@ export default function SettingsPage() {
                 {
                   key: 'autoCreateIncidentOnTamper' as const,
                   title: 'Tự động tạo Incident khi sai lệch SHA-256',
-                  desc: 'Khởi tạo sự cố Critical ngay lập tức và kích hoạt webhook n8n khi phát hiện file bị sửa trái phép.',
+                  desc: 'Tự động tạo cảnh báo khẩn cấp và gửi email thông báo ngay khi phát hiện tệp bị chỉnh sửa trái phép.',
                 },
               ].map((toggle) => {
                 const checked = settings[toggle.key];
@@ -643,95 +649,70 @@ export default function SettingsPage() {
           </section>
         )}
 
-        {/* TAB 3: API & INTEGRATIONS */}
+        {/* TAB 3: AUTOMATION RULES & API KEYS */}
         {activeTab === 'integrations' && (
           <div className="space-y-6">
-            {/* Environment & n8n Webhooks */}
+            {/* Native Automation Rules Toggle Panel */}
             <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-6 shadow-xs space-y-5">
-              <div>
-                <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-                  Kết nối Backend &amp; n8n Webhook
-                </h2>
-                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                  Cấu hình endpoint API công khai và webhook điều phối tự động hóa n8n.
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-white">
+                    <Sparkles className="h-4 w-4 text-cyan-500" />
+                    Quy tắc bảo vệ &amp; xử lý tự động
+                  </h2>
+                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                    Bật hoặc tắt các tác vụ thông minh chạy nền giúp giám sát tài liệu, cảnh báo sự cố và nhắc hạn hợp đồng.
+                  </p>
+                </div>
+              </div>
+
+              {rulesLoading ? (
+                <p className="py-4 text-xs text-slate-500">Đang tải danh sách quy tắc...</p>
+              ) : automationRules.length === 0 ? (
+                <p className="py-4 text-xs text-slate-500">
+                  Các quy tắc bảo vệ mặc định đang hoạt động ổn định.
                 </p>
-              </div>
-
-              {/* NEXT_PUBLIC_API_URL */}
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                      NEXT_PUBLIC_API_URL
-                    </p>
-                    <p className="mt-1 font-mono text-sm font-semibold text-cyan-600 dark:text-cyan-400">
-                      {resolvedApiUrl}
-                    </p>
-                  </div>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => void handleCopyApiUrl()}
-                    leftIcon={
-                      copiedApiUrl ? (
-                        <Check className="h-3.5 w-3.5 text-emerald-500" />
-                      ) : (
-                        <Copy className="h-3.5 w-3.5" />
-                      )
-                    }
-                  >
-                    {copiedApiUrl ? 'Đã chép' : 'Sao chép URL'}
-                  </Button>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-4">
-                <div>
-                  <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    <Webhook className="h-3.5 w-3.5 text-cyan-500" />
-                    n8n Health Scan Webhook URL
-                  </label>
-                  <div className="flex flex-col gap-2 sm:flex-row">
-                    <input
-                      type="url"
-                      value={settings.n8nHealthScanWebhook}
-                      onChange={(e) =>
-                        setSettings((s) => ({
-                          ...s,
-                          n8nHealthScanWebhook: e.target.value,
-                        }))
-                      }
-                      className="h-10 flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 font-mono text-xs text-slate-900 dark:text-white focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
-                    />
-                    <Button
-                      variant="secondary"
-                      size="md"
-                      loading={testingWebhook}
-                      onClick={() => void handleTestWebhook()}
+              ) : (
+                <div className="divide-y divide-slate-100 dark:divide-slate-800 rounded-xl border border-slate-200 dark:border-slate-800">
+                  {automationRules.map((rule) => (
+                    <div
+                      key={rule._id}
+                      className="flex items-center justify-between gap-4 px-4 py-3.5"
                     >
-                      Test Webhook
-                    </Button>
-                  </div>
-                </div>
+                      <div className="min-w-0 space-y-0.5">
+                        <p className="text-sm font-medium text-slate-900 dark:text-white">
+                          {rule.workflowName.replace(/^DocuGuard\s*[—-]\s*/i, '')}
+                        </p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          {rule.description || 'Vận hành tự động theo chính sách an toàn tài liệu.'}
+                        </p>
+                      </div>
 
-                <div>
-                  <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    <Webhook className="h-3.5 w-3.5 text-rose-500" />
-                    n8n Auto-Remediation Webhook URL
-                  </label>
-                  <input
-                    type="url"
-                    value={settings.n8nIncidentWebhook}
-                    onChange={(e) =>
-                      setSettings((s) => ({
-                        ...s,
-                        n8nIncidentWebhook: e.target.value,
-                      }))
-                    }
-                    className="h-10 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 font-mono text-xs text-slate-900 dark:text-white focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
-                  />
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={rule.isActive}
+                        disabled={togglingRuleId === rule._id}
+                        aria-label={`Bật hoặc tắt ${rule.workflowName}`}
+                        onClick={() => void handleToggleRule(rule)}
+                        className={[
+                          'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50',
+                          rule.isActive
+                            ? 'bg-cyan-600'
+                            : 'bg-slate-300 dark:bg-slate-700',
+                        ].join(' ')}
+                      >
+                        <span
+                          className={[
+                            'inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform',
+                            rule.isActive ? 'translate-x-6' : 'translate-x-1',
+                          ].join(' ')}
+                        />
+                      </button>
+                    </div>
+                  ))}
                 </div>
-              </div>
+              )}
             </section>
 
             {/* API Keys Management */}
@@ -739,10 +720,10 @@ export default function SettingsPage() {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-                    Quản lý API Keys
+                    Quản lý khóa API (API Keys)
                   </h2>
                   <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                    Cấp phát và thu hồi Bearer API Keys cho n8n, CI/CD và dịch vụ tích hợp ngoài.
+                    Cấp phát và thu hồi khóa xác thực cho tiện ích mở rộng hoặc ứng dụng nội bộ kết nối vào kho tài liệu.
                   </p>
                 </div>
 
