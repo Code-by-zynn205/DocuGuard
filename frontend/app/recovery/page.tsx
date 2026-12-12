@@ -88,6 +88,10 @@ export default function RecoveryPage() {
   const [pipelineStage, setPipelineStage] = useState<number>(-1);
   const [banner, setBanner] = useState<string | null>(null);
 
+  const [snapshotFilter, setSnapshotFilter] = useState<
+    'all' | 'verified' | 'pending_approval' | 'completed'
+  >('all');
+
   const snapshots = useMemo(() => {
     const base = fetchedRecoveries ?? [];
     return base
@@ -97,6 +101,17 @@ export default function RecoveryPage() {
           new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
       );
   }, [fetchedRecoveries, recoveryOverrides]);
+
+  const filteredSnapshots = useMemo(() => {
+    if (snapshotFilter === 'all') return snapshots;
+    if (snapshotFilter === 'verified') {
+      return snapshots.filter((s) => Boolean(s.sourceBackupHash));
+    }
+    if (snapshotFilter === 'pending_approval') {
+      return snapshots.filter((s) => s.status === 'pending_approval');
+    }
+    return snapshots.filter((s) => s.status === 'completed');
+  }, [snapshots, snapshotFilter]);
 
   const stats = useMemo(() => {
     const total = snapshots.length;
@@ -232,15 +247,18 @@ export default function RecoveryPage() {
         </div>
       )}
 
-      {/* Stat Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-y border-slate-200/80 dark:border-white/[0.07] divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-white/[0.07]">
+      {/* Stat Cards (Interactive — click to filter recovery snapshots) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 overflow-hidden rounded-2xl border border-[#DFDCD3] dark:border-[#323741] bg-[#FAF9F5] dark:bg-[#23262C] divide-y sm:divide-y-0 sm:divide-x divide-[#E5E2D9] dark:divide-[#323741]">
         <StatCard
           title="Tổng điểm khôi phục"
           value={stats.total}
           tone="cyan"
           loading={loading}
           icon={<History className="h-5 w-5" />}
-          subtitle="Snapshots khả dụng"
+          subtitle="Bản sao lưu khả dụng"
+          active={snapshotFilter === 'all'}
+          actionLabel="Xem tất cả"
+          onClick={() => setSnapshotFilter('all')}
         />
         <StatCard
           title="Toàn vẹn SHA-256"
@@ -249,6 +267,11 @@ export default function RecoveryPage() {
           loading={loading}
           icon={<ShieldCheck className="h-5 w-5" />}
           subtitle="Bản sao lưu sạch 100%"
+          active={snapshotFilter === 'verified'}
+          actionLabel="Lọc toàn vẹn"
+          onClick={() =>
+            setSnapshotFilter((prev) => (prev === 'verified' ? 'all' : 'verified'))
+          }
         />
         <StatCard
           title="Chờ phê duyệt"
@@ -257,6 +280,13 @@ export default function RecoveryPage() {
           loading={loading}
           icon={<FileLock2 className="h-5 w-5" />}
           subtitle="Tài liệu tối mật"
+          active={snapshotFilter === 'pending_approval'}
+          actionLabel="Lọc chờ duyệt"
+          onClick={() =>
+            setSnapshotFilter((prev) =>
+              prev === 'pending_approval' ? 'all' : 'pending_approval',
+            )
+          }
         />
         <StatCard
           title="Đã khôi phục thành công"
@@ -265,21 +295,37 @@ export default function RecoveryPage() {
           loading={loading}
           icon={<DatabaseBackup className="h-5 w-5" />}
           subtitle="Đã hậu kiểm hash"
+          active={snapshotFilter === 'completed'}
+          actionLabel="Lọc hoàn tất"
+          onClick={() =>
+            setSnapshotFilter((prev) => (prev === 'completed' ? 'all' : 'completed'))
+          }
         />
       </div>
 
       {/* Snapshots Timeline */}
-      <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 sm:p-6 shadow-xs">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-4">
+      <section className="rounded-2xl border border-[#DFDCD3] dark:border-[#323741] bg-[#FAF9F5] dark:bg-[#23262C] p-5 sm:p-6">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E2D9] dark:border-[#323741] pb-4">
           <div className="flex items-center gap-2">
-            <Clock className="h-4 w-4 text-cyan-500" />
-            <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-              Dòng thời gian điểm khôi phục (Recovery Snapshots)
+            <Clock className="h-4 w-4 text-[#36537E] dark:text-[#8FB3E6]" />
+            <h2 className="text-base font-semibold text-[#24231F] dark:text-[#EAE8E3]">
+              Dòng thời gian điểm khôi phục ({filteredSnapshots.length})
             </h2>
           </div>
-          <span className="text-xs text-slate-500 dark:text-slate-400">
-            Sắp xếp từ mới nhất đến cũ nhất
-          </span>
+          <div className="flex items-center gap-3">
+            {snapshotFilter !== 'all' && (
+              <button
+                type="button"
+                onClick={() => setSnapshotFilter('all')}
+                className="text-xs font-semibold text-[#36537E] dark:text-[#8FB3E6] hover:underline cursor-pointer"
+              >
+                Hiện tất cả ({snapshots.length})
+              </button>
+            )}
+            <span className="text-xs text-[#6B665E] dark:text-[#969288]">
+              Sắp xếp từ mới nhất đến cũ nhất
+            </span>
+          </div>
         </div>
 
         {loading ? (
@@ -287,17 +333,19 @@ export default function RecoveryPage() {
             {Array.from({ length: 3 }).map((_, i) => (
               <div
                 key={i}
-                className="h-28 animate-pulse rounded-xl bg-slate-100 dark:bg-slate-800"
+                className="h-28 animate-pulse rounded-xl bg-[#EAE7E0] dark:bg-[#2A2E36]"
               />
             ))}
           </div>
-        ) : snapshots.length === 0 ? (
-          <div className="py-12 text-center text-sm text-slate-500">
-            Chưa có điểm khôi phục nào được ghi nhận.
+        ) : filteredSnapshots.length === 0 ? (
+          <div className="py-12 text-center text-sm text-[#57534E] dark:text-[#A8A49B]">
+            {snapshotFilter !== 'all'
+              ? 'Không có điểm khôi phục nào khớp với nhóm đang chọn.'
+              : 'Chưa có điểm khôi phục nào được ghi nhận.'}
           </div>
         ) : (
-          <ol className="relative ml-3 space-y-6 border-l-2 border-slate-200 dark:border-slate-800 pl-6">
-            {snapshots.map((point) => {
+          <ol className="relative ml-3 space-y-6 border-l-2 border-[#DFDCD3] dark:border-[#323741] pl-6">
+            {filteredSnapshots.map((point) => {
               const isCompleted = point.status === 'completed';
 
               return (

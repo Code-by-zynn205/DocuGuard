@@ -137,6 +137,19 @@ export default function IncidentsPage() {
   const [statusFilter, setStatusFilter] = useState<"all" | IncidentStatus>(
     "all",
   );
+
+  // Đồng bộ bộ lọc trạng thái khi điều hướng từ Dashboard (?status=open)
+  useEffect(() => {
+    const param = new URLSearchParams(window.location.search).get("status");
+    if (
+      param === "open" ||
+      param === "in_progress" ||
+      param === "resolved" ||
+      param === "closed"
+    ) {
+      setStatusFilter(param);
+    }
+  }, []);
   const [incidentOverrides, setIncidentOverrides] = useState<
     Record<string, Incident>
   >({});
@@ -416,7 +429,7 @@ export default function IncidentsPage() {
         </div>
       )}
 
-      {/* Stat Cards */}
+      {/* Stat Cards (Interactive — click to filter table immediately) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 overflow-hidden rounded-2xl border border-[#DFDCD3] dark:border-[#323741] bg-[#FAF9F5] dark:bg-[#23262C] divide-y sm:divide-y-0 sm:divide-x divide-[#E5E2D9] dark:divide-[#323741]">
         <StatCard
           title="Tổng sự cố"
@@ -425,6 +438,12 @@ export default function IncidentsPage() {
           loading={loading}
           icon={<ShieldAlert className="h-5 w-5" />}
           subtitle="Tất cả mức độ"
+          active={statusFilter === "all" && severityFilter === "all"}
+          actionLabel="Xem tất cả"
+          onClick={() => {
+            setStatusFilter("all");
+            setSeverityFilter("all");
+          }}
         />
         <StatCard
           title="Open (Chưa tiếp nhận)"
@@ -432,7 +451,13 @@ export default function IncidentsPage() {
           tone={summary.open > 0 ? "amber" : "default"}
           loading={loading}
           icon={<AlertTriangle className="h-5 w-5" />}
-          subtitle="Cần Acknowledge ngay"
+          subtitle="Cần tiếp nhận ngay"
+          active={statusFilter === "open"}
+          actionLabel="Lọc đang mở"
+          onClick={() => {
+            setSeverityFilter("all");
+            setStatusFilter((prev) => (prev === "open" ? "all" : "open"));
+          }}
         />
         <StatCard
           title="Investigating"
@@ -441,6 +466,14 @@ export default function IncidentsPage() {
           loading={loading}
           icon={<SearchCheck className="h-5 w-5" />}
           subtitle="Đang điều tra nguyên nhân"
+          active={statusFilter === "in_progress"}
+          actionLabel="Lọc đang xử lý"
+          onClick={() => {
+            setSeverityFilter("all");
+            setStatusFilter((prev) =>
+              prev === "in_progress" ? "all" : "in_progress",
+            );
+          }}
         />
         <StatCard
           title="Critical đang hoạt động"
@@ -449,6 +482,14 @@ export default function IncidentsPage() {
           loading={loading}
           icon={<FileWarning className="h-5 w-5" />}
           subtitle={`${summary.resolved} sự cố đã xử lý`}
+          active={severityFilter === "critical"}
+          actionLabel="Lọc nghiêm trọng"
+          onClick={() => {
+            setStatusFilter("all");
+            setSeverityFilter((prev) =>
+              prev === "critical" ? "all" : "critical",
+            );
+          }}
         />
       </div>
 

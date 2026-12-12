@@ -288,9 +288,11 @@ export default function DocumentsPage() {
   const [editResealBaseline, setEditResealBaseline] = useState(false);
   const [editSaving, setEditSaving] = useState(false);
 
-  // State cho Thư mục thông minh & Tự động sắp xếp
+  // State cho Thư mục thông minh, bộ lọc KPI & Tự động sắp xếp
   const [selectedFolder, setSelectedFolder] = useState<string>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | VaultStatus>('all');
   const [organizingAll, setOrganizingAll] = useState(false);
+  const tableSectionRef = useRef<HTMLDivElement | null>(null);
 
   // State cho Modal xác nhận Xóa tài liệu (chỉ Admin)
   const [deleteTargetDoc, setDeleteTargetDoc] = useState<Document | null>(null);
@@ -375,6 +377,26 @@ export default function DocumentsPage() {
       (doc) => (doc.folderPath?.trim() || 'Tài liệu chung') === selectedFolder,
     );
   }, [documents, selectedFolder]);
+
+  const statusFilteredDocs = useMemo(() => {
+    if (statusFilter === 'all') return displayedDocuments;
+    return displayedDocuments.filter((doc) => getVaultStatus(doc) === statusFilter);
+  }, [displayedDocuments, statusFilter]);
+
+  const handleSelectStatusCard = (target: 'all' | VaultStatus) => {
+    if (target === 'all') {
+      setStatusFilter('all');
+      setSelectedFolder('all');
+    } else {
+      setStatusFilter((prev) => (prev === target ? 'all' : target));
+    }
+    window.requestAnimationFrame(() => {
+      tableSectionRef.current?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'nearest',
+      });
+    });
+  };
 
   const handleOrganizeAll = async () => {
     if (!canEdit || organizingAll) return;
@@ -1255,7 +1277,7 @@ export default function DocumentsPage() {
         </div>
       )}
 
-      {/* Vault Summary Strip (Soft Warm Matte Card) */}
+      {/* Vault Summary Strip (Interactive Soft Warm Matte Cards — click to filter directly) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 overflow-hidden rounded-2xl border border-[#DFDCD3] dark:border-[#323741] bg-[#FAF9F5] dark:bg-[#23262C] divide-y sm:divide-y-0 sm:divide-x divide-[#E5E2D9] dark:divide-[#323741]">
         <StatCard
           title="Tổng tệp trong Kho"
@@ -1264,6 +1286,9 @@ export default function DocumentsPage() {
           loading={loading}
           icon={<HardDrive className="h-5 w-5" />}
           subtitle="Bảo vệ SHA-256"
+          active={statusFilter === 'all' && selectedFolder === 'all'}
+          actionLabel="Xem tất cả"
+          onClick={() => handleSelectStatusCard('all')}
         />
         <StatCard
           title="Đã xác minh"
@@ -1272,6 +1297,9 @@ export default function DocumentsPage() {
           loading={loading}
           icon={<ShieldCheck className="h-5 w-5" />}
           subtitle="Nguyên vẹn & an toàn"
+          active={statusFilter === 'verified'}
+          actionLabel="Lọc an toàn"
+          onClick={() => handleSelectStatusCard('verified')}
         />
         <StatCard
           title="Cần rà soát"
@@ -1280,6 +1308,9 @@ export default function DocumentsPage() {
           loading={loading}
           icon={<Sparkles className="h-5 w-5" />}
           subtitle="Chờ quét / cảnh báo"
+          active={statusFilter === 'pending_scan'}
+          actionLabel="Xem cảnh báo"
+          onClick={() => handleSelectStatusCard('pending_scan')}
         />
         <StatCard
           title="Đã cách ly"
@@ -1288,6 +1319,9 @@ export default function DocumentsPage() {
           loading={loading}
           icon={<ShieldAlert className="h-5 w-5" />}
           subtitle="Vùng kiểm dịch"
+          active={statusFilter === 'quarantined'}
+          actionLabel="Xem kiểm dịch"
+          onClick={() => handleSelectStatusCard('quarantined')}
         />
       </div>
 
@@ -1377,61 +1411,158 @@ export default function DocumentsPage() {
         </div>
       </section>
 
-      {/* Document Vault DataTable */}
-      <DataTable
-        data={displayedDocuments}
-        columns={columns}
-        loading={loading}
-        searchable
-        searchPlaceholder="Tìm kiếm tên file, tiêu đề, thư mục hoặc mã SHA-256..."
-        searchPredicate={(doc, query) =>
-          doc.originalFileName.toLowerCase().includes(query) ||
-          doc.title.toLowerCase().includes(query) ||
-          doc.department.toLowerCase().includes(query) ||
-          (doc.folderPath ?? '').toLowerCase().includes(query) ||
-          doc.fileHash.toLowerCase().includes(query)
-        }
-        filterLabel="Trạng thái"
-        filterOptions={[
-          { label: 'Đã xác minh', value: 'verified' },
-          { label: 'Đã cách ly', value: 'quarantined' },
-          { label: 'Cần rà soát', value: 'pending_scan' },
-        ]}
-        filterPredicate={(doc, filterValue) =>
-          getVaultStatus(doc) === filterValue
-        }
-        toolbarRight={
-          selectedFolder !== 'all' ? (
-            <button
-              type="button"
-              onClick={() => setSelectedFolder('all')}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 dark:border-blue-500/30 bg-blue-50 dark:bg-blue-500/15 px-3 py-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300 hover:bg-blue-100 cursor-pointer"
-            >
-              <FolderOpen className="h-3.5 w-3.5" />
-              {selectedFolder} ×
-            </button>
-          ) : undefined
-        }
-        emptyTitle={
-          selectedFolder !== 'all'
-            ? `Thư mục "${selectedFolder}" chưa có tài liệu`
-            : 'Không tìm thấy tài liệu nào trong Kho'
-        }
-        emptyDescription="Tải lên tài liệu mới hoặc bấm Tự động sắp xếp để phân loại tài liệu."
-        emptyAction={
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => {
-              resetUploadModal();
-              setUploadModalOpen(true);
-            }}
-            leftIcon={<Upload className="h-4 w-4" />}
+      {/* Contextual KPI Filter Detail Strip + Document Vault DataTable */}
+      <div ref={tableSectionRef} className="space-y-3 scroll-mt-20">
+        {statusFilter !== 'all' && (
+          <div
+            className={[
+              'flex flex-col gap-3 rounded-xl border px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between',
+              statusFilter === 'pending_scan'
+                ? 'border-[#E6D4B2] dark:border-[#4F402A] bg-[#F7EFE0] dark:bg-[#332A1D] text-[#7D470E] dark:text-[#EBC288]'
+                : statusFilter === 'verified'
+                  ? 'border-[#C2DFD0] dark:border-[#2E4D40] bg-[#E6F2EC] dark:bg-[#1E332A] text-[#1D5740] dark:text-[#96DABF]'
+                  : 'border-[#E5C2C7] dark:border-[#523238] bg-[#F7E7E9] dark:bg-[#362125] text-[#8E2F3B] dark:text-[#EBA3AC]',
+            ].join(' ')}
           >
-            Tải tài liệu lên
-          </Button>
-        }
-      />
+            <div className="space-y-1">
+              <p className="text-sm font-bold">
+                {statusFilter === 'pending_scan' &&
+                  `Đang lọc ${statusFilteredDocs.length} tài liệu Cần rà soát (điểm sức khỏe < 80 hoặc chưa quét)`}
+                {statusFilter === 'verified' &&
+                  `Đang lọc ${statusFilteredDocs.length} tài liệu Đã xác minh toàn vẹn SHA-256`}
+                {statusFilter === 'quarantined' &&
+                  `Vùng kiểm dịch: ${statusFilteredDocs.length} tài liệu đang bị cách ly`}
+              </p>
+              {statusFilter === 'pending_scan' && statusFilteredDocs.length > 0 && (
+                <p className="text-xs opacity-90">
+                  Lý do phát hiện:{' '}
+                  {Array.from(
+                    new Set(
+                      statusFilteredDocs.flatMap((d) =>
+                        d.healthDeductions?.length
+                          ? d.healthDeductions.map((h) => h.reason)
+                          : ['Chưa hoàn tất kiểm tra định kỳ'],
+                      ),
+                    ),
+                  )
+                    .slice(0, 3)
+                    .join(' • ')}
+                </p>
+              )}
+              {statusFilter === 'quarantined' && statusFilteredDocs.length === 0 && (
+                <p className="text-xs opacity-90">
+                  Không có tệp nào bị chỉnh sửa trái phép hoặc cách ly — toàn bộ kho đang an toàn.
+                </p>
+              )}
+            </div>
+
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              {statusFilter === 'pending_scan' && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => router.push('/health-scanner')}
+                >
+                  Mở Kiểm tra an toàn
+                </Button>
+              )}
+              {statusFilter === 'quarantined' && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => router.push('/recovery')}
+                >
+                  Mở Khôi phục dữ liệu
+                </Button>
+              )}
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setStatusFilter('all')}
+              >
+                Hiện tất cả ({documents.length})
+              </Button>
+            </div>
+          </div>
+        )}
+
+        <DataTable
+          data={displayedDocuments}
+          columns={columns}
+          loading={loading}
+          searchable
+          searchPlaceholder="Tìm kiếm tên file, tiêu đề, thư mục hoặc mã SHA-256..."
+          searchPredicate={(doc, query) =>
+            doc.originalFileName.toLowerCase().includes(query) ||
+            doc.title.toLowerCase().includes(query) ||
+            doc.department.toLowerCase().includes(query) ||
+            (doc.folderPath ?? '').toLowerCase().includes(query) ||
+            doc.fileHash.toLowerCase().includes(query)
+          }
+          filterLabel="Trạng thái"
+          filterValue={statusFilter}
+          onFilterChange={(val) =>
+            setStatusFilter(val as 'all' | VaultStatus)
+          }
+          filterOptions={[
+            { label: 'Đã xác minh', value: 'verified' },
+            { label: 'Cần rà soát', value: 'pending_scan' },
+            { label: 'Đã cách ly', value: 'quarantined' },
+          ]}
+          filterPredicate={(doc, filterValue) =>
+            getVaultStatus(doc) === filterValue
+          }
+          toolbarRight={
+            selectedFolder !== 'all' ? (
+              <button
+                type="button"
+                onClick={() => setSelectedFolder('all')}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#C6D6E8] dark:border-[#33445C] bg-[#E6EEF6] dark:bg-[#222D3D] px-3 py-1.5 text-xs font-semibold text-[#2E4A73] dark:text-[#96B8E5] hover:opacity-90 cursor-pointer"
+              >
+                <FolderOpen className="h-3.5 w-3.5" />
+                {selectedFolder} ×
+              </button>
+            ) : undefined
+          }
+          emptyTitle={
+            statusFilter === 'quarantined'
+              ? 'Không có tài liệu nào đang bị cách ly'
+              : statusFilter === 'pending_scan'
+                ? 'Không có tài liệu nào cần rà soát'
+                : selectedFolder !== 'all'
+                  ? `Thư mục "${selectedFolder}" chưa có tài liệu`
+                  : 'Không tìm thấy tài liệu nào trong Kho'
+          }
+          emptyDescription={
+            statusFilter === 'quarantined'
+              ? 'Toàn bộ tài liệu đều đang nguyên vẹn và chưa có tệp nào bị đưa vào vùng kiểm dịch.'
+              : 'Tải lên tài liệu mới hoặc bấm Tự động sắp xếp để phân loại tài liệu.'
+          }
+          emptyAction={
+            statusFilter !== 'all' ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setStatusFilter('all')}
+              >
+                Xem toàn bộ Kho tài liệu
+              </Button>
+            ) : canEdit ? (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => {
+                  resetUploadModal();
+                  setUploadModalOpen(true);
+                }}
+                leftIcon={<Upload className="h-4 w-4" />}
+              >
+                Tải tài liệu lên
+              </Button>
+            ) : undefined
+          }
+        />
+      </div>
 
       {/* Upload Document Modal (Drag & Drop + Simulated SHA-256 & Risk Scan) */}
       <Modal

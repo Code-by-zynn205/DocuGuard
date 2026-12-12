@@ -100,8 +100,24 @@ export default function HealthScannerPage() {
   const [progressPct, setProgressPct] = useState<number>(0);
   const [fixingId, setFixingId] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [healthFilter, setHealthFilter] = useState<
+    'all' | 'healthy' | 'warning' | 'critical'
+  >('all');
 
   const scanLockRef = useRef(false);
+  const scanTableRef = useRef<HTMLElement | null>(null);
+
+  const handleSelectHealthCard = (
+    target: 'healthy' | 'warning' | 'critical',
+  ) => {
+    setHealthFilter((prev) => (prev === target ? 'all' : target));
+    window.requestAnimationFrame(() => {
+      scanTableRef.current?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'nearest',
+      });
+    });
+  };
 
   // Chuẩn hóa danh sách từ API để khớp 100% với Kho tài liệu (Document Vault)
   const scanResults: NormalizedHealthScanRow[] = useMemo(() => {
@@ -565,7 +581,7 @@ export default function HealthScannerPage() {
 
         {/* Summary Metrics + Clean Issue List */}
         <div className="lg:col-span-8 flex flex-col gap-5 lg:pl-8">
-          <div className="grid grid-cols-1 sm:grid-cols-3 border-b border-slate-200/80 dark:border-white/[0.07] pb-2 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-white/[0.07]">
+          <div className="grid grid-cols-1 sm:grid-cols-3 overflow-hidden rounded-2xl border border-[#DFDCD3] dark:border-[#323741] bg-[#FAF9F5] dark:bg-[#23262C] divide-y sm:divide-y-0 sm:divide-x divide-[#E5E2D9] dark:divide-[#323741]">
             <StatCard
               title="Đạt chuẩn (Healthy)"
               value={stats.passCount}
@@ -573,6 +589,9 @@ export default function HealthScannerPage() {
               loading={loading}
               icon={<ShieldCheck className="h-4 w-4" />}
               subtitle={`Trên tổng ${stats.total} tài liệu`}
+              active={healthFilter === 'healthy'}
+              actionLabel="Lọc đạt chuẩn"
+              onClick={() => handleSelectHealthCard('healthy')}
             />
             <StatCard
               title="Cảnh báo (Warning)"
@@ -581,6 +600,9 @@ export default function HealthScannerPage() {
               loading={loading}
               icon={<AlertTriangle className="h-4 w-4" />}
               subtitle="Sắp hết hạn / thiếu metadata"
+              active={healthFilter === 'warning'}
+              actionLabel="Lọc cảnh báo"
+              onClick={() => handleSelectHealthCard('warning')}
             />
             <StatCard
               title="Nghiêm trọng (Critical)"
@@ -589,6 +611,9 @@ export default function HealthScannerPage() {
               loading={loading}
               icon={<ShieldAlert className="h-4 w-4" />}
               subtitle="Sai lệch SHA-256 / rủi ro cao"
+              active={healthFilter === 'critical'}
+              actionLabel="Lọc nghiêm trọng"
+              onClick={() => handleSelectHealthCard('critical')}
             />
           </div>
 
@@ -679,13 +704,13 @@ export default function HealthScannerPage() {
       </section>
 
       {/* Per-Document Scan Logs Table (Synced 1-to-1 with Document Vault) */}
-      <section className="space-y-3">
+      <section ref={scanTableRef} className="space-y-3 scroll-mt-20">
         <div>
-          <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+          <h2 className="text-base font-semibold text-[#24231F] dark:text-[#EAE8E3]">
             Chi tiết kết quả quét từng tài liệu ({scanResults.length})
           </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Đồng bộ 1-1 theo thứ tự mới nhất với Kho tài liệu (Document Vault).
+          <p className="text-[13px] text-[#57534E] dark:text-[#A8A49B]">
+            Đồng bộ 1-1 theo thứ tự mới nhất với Kho tài liệu. Bấm vào các thẻ phía trên hoặc bộ lọc bên dưới để xem từng nhóm.
           </p>
         </div>
 
@@ -702,10 +727,14 @@ export default function HealthScannerPage() {
           }
           filterLabel="Sức khỏe"
           filterKey="healthStatus"
+          filterValue={healthFilter}
+          onFilterChange={(val) =>
+            setHealthFilter(val as 'all' | 'healthy' | 'warning' | 'critical')
+          }
           filterOptions={[
-            { label: 'Healthy', value: 'healthy' },
-            { label: 'Warning', value: 'warning' },
-            { label: 'Critical', value: 'critical' },
+            { label: 'Đạt chuẩn', value: 'healthy' },
+            { label: 'Cảnh báo', value: 'warning' },
+            { label: 'Nghiêm trọng', value: 'critical' },
           ]}
           emptyTitle="Chưa có dữ liệu quét"
           emptyDescription="Nhấn Run Full System Scan để bắt đầu đợt quét kiểm tra toàn diện."

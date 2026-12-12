@@ -87,6 +87,9 @@ export default function AuditLogsPage() {
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [secondsLeft, setSecondsLeft] = useState(30);
   const [actionFilter, setActionFilter] = useState<ActionCategory>('ALL');
+  const [kpiFilter, setKpiFilter] = useState<
+    'all' | 'success' | 'failure' | 'security'
+  >('all');
   const [selectedLog, setSelectedLog] = useState<AuditLog | null>(null);
   const [copiedPayload, setCopiedPayload] = useState(false);
 
@@ -106,11 +109,22 @@ export default function AuditLogsPage() {
 
   const filteredLogs = useMemo(() => {
     const list = logs ?? [];
-    if (actionFilter === 'ALL') return list;
-    return list.filter(
-      (log) => classifyAuditAction(log.action) === actionFilter,
-    );
-  }, [logs, actionFilter]);
+    return list.filter((log) => {
+      if (actionFilter !== 'ALL' && classifyAuditAction(log.action) !== actionFilter) {
+        return false;
+      }
+      if (kpiFilter === 'success' && log.status !== 'success') return false;
+      if (kpiFilter === 'failure' && log.status !== 'failure') return false;
+      if (
+        kpiFilter === 'security' &&
+        log.severity !== 'critical' &&
+        log.severity !== 'warning'
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [logs, actionFilter, kpiFilter]);
 
   const stats = useMemo(() => {
     const list = logs ?? [];
@@ -340,8 +354,8 @@ export default function AuditLogsPage() {
         </div>
       </div>
 
-      {/* Stat Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-y border-slate-200/80 dark:border-white/[0.07] divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-white/[0.07]">
+      {/* Stat Cards (Interactive — click to filter audit logs) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 overflow-hidden rounded-2xl border border-[#DFDCD3] dark:border-[#323741] bg-[#FAF9F5] dark:bg-[#23262C] divide-y sm:divide-y-0 sm:divide-x divide-[#E5E2D9] dark:divide-[#323741]">
         <StatCard
           title="Tổng bản ghi nhật ký"
           value={stats.total}
@@ -349,6 +363,12 @@ export default function AuditLogsPage() {
           loading={loading}
           icon={<History className="h-5 w-5" />}
           subtitle="Lưu trữ bất biến"
+          active={kpiFilter === 'all' && actionFilter === 'ALL'}
+          actionLabel="Xem tất cả"
+          onClick={() => {
+            setKpiFilter('all');
+            setActionFilter('ALL');
+          }}
         />
         <StatCard
           title="Thao tác thành công"
@@ -356,7 +376,12 @@ export default function AuditLogsPage() {
           tone="emerald"
           loading={loading}
           icon={<ShieldCheck className="h-5 w-5" />}
-          subtitle="Verified operations"
+          subtitle="Hoạt động hợp lệ"
+          active={kpiFilter === 'success'}
+          actionLabel="Lọc thành công"
+          onClick={() =>
+            setKpiFilter((prev) => (prev === 'success' ? 'all' : 'success'))
+          }
         />
         <StatCard
           title="Lỗi / Bất thường"
@@ -364,7 +389,12 @@ export default function AuditLogsPage() {
           tone={stats.failure > 0 ? 'rose' : 'default'}
           loading={loading}
           icon={<ShieldAlert className="h-5 w-5" />}
-          subtitle="Cần điều tra SOC"
+          subtitle="Cần điều tra"
+          active={kpiFilter === 'failure'}
+          actionLabel="Lọc lỗi"
+          onClick={() =>
+            setKpiFilter((prev) => (prev === 'failure' ? 'all' : 'failure'))
+          }
         />
         <StatCard
           title="Cảnh báo bảo mật"
@@ -372,7 +402,12 @@ export default function AuditLogsPage() {
           tone="amber"
           loading={loading}
           icon={<Terminal className="h-5 w-5" />}
-          subtitle="Warning & Critical"
+          subtitle="Cảnh báo & Nghiêm trọng"
+          active={kpiFilter === 'security'}
+          actionLabel="Lọc cảnh báo"
+          onClick={() =>
+            setKpiFilter((prev) => (prev === 'security' ? 'all' : 'security'))
+          }
         />
       </div>
 
