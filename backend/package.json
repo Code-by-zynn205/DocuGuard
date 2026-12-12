@@ -55,7 +55,7 @@
     "@types/supertest": "^7.0.0",
     "@vitest/coverage-v8": "^4.1.2",
     "mongodb-memory-server-core": "^11.4.0",
-    "oxlint": "^1.58.0",
+    "oxlint": "^1.97.0",
     "oxlint-tsgolint": "^7.0.2001",
     "prettier": "^3.4.2",
     "source-map-support": "^0.5.21",
