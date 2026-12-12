@@ -16,57 +16,56 @@ import {
   ShieldAlert,
   ShieldCheck,
   Sparkles,
-  Workflow,
   Zap,
 } from 'lucide-react';
 import { IntegrityPlayground } from '@/components/landing/IntegrityPlayground';
 import { ROUTES } from '@/constants';
 
 const TRUST_STACK = [
-  'SHA-256 Cryptographic Seal',
-  'NestJS 12 API',
-  'Next.js 16 App Router',
-  'Groq Llama 3.3 70B',
-  'n8n Workflow Engine',
-  'Google Workspace OAuth2',
+  'Mã hóa toàn vẹn SHA-256',
+  'Giám sát tự động 24/7',
+  'Phân loại & Kiểm toán AI',
+  'Trợ lý hỏi đáp tài liệu',
+  'Đồng bộ Google Drive',
+  'Khôi phục 1-Click qua Email',
 ];
 
 const PIPELINE_STEPS = [
   {
     step: '01',
-    node: 'Webhook / Cron Trigger',
-    category: 'INGEST',
-    latency: '12ms',
+    node: 'Niêm phong khi tải lên',
+    category: 'BẢO VỆ',
+    latency: 'Tức thì',
     accent: 'from-cyan-400 to-sky-500',
     badgeClass: 'text-cyan-300 bg-cyan-500/15 border-cyan-400/30',
-    detail: 'Xác thực header X-DocuGuard-Secret hoặc lịch quét tự động 02:00 AM mỗi ngày.',
+    detail: 'Mỗi tệp tải lên hoặc đồng bộ từ Google Drive tự động tạo dấu vân tay SHA-256 và bản sao lưu an toàn.',
   },
   {
     step: '02',
-    node: 'SHA-256 & Groq AI Engine',
-    category: 'VERIFY',
-    latency: '340ms',
+    node: 'Phân loại & Kiểm toán AI',
+    category: 'PHÂN TÍCH',
+    latency: 'Tự động',
     accent: 'from-indigo-400 to-violet-500',
     badgeClass: 'text-indigo-300 bg-indigo-500/15 border-indigo-400/30',
-    detail: 'Đối chiếu chữ ký số từng phiên bản, bóc tách metadata hợp đồng & hóa đơn VAT.',
+    detail: 'Chuẩn hóa tên tài liệu PDF, trích xuất hạn hợp đồng và phát hiện bất thường trên hóa đơn VAT.',
   },
   {
     step: '03',
-    node: 'Risk Router (IF / Switch)',
-    category: 'DECIDE',
-    latency: '8ms',
+    node: 'Cảnh báo & Cách ly tức thì',
+    category: 'PHÁT HIỆN',
+    latency: '24/7',
     accent: 'from-amber-400 to-orange-500',
     badgeClass: 'text-amber-300 bg-amber-500/15 border-amber-400/30',
-    detail: 'Phân luồng Healthy / Expiring / Tampered theo ngưỡng SLA và cấp độ bảo mật.',
+    detail: 'Tự động rà soát mỗi ngày, phát hiện chỉnh sửa trái phép hoặc hợp đồng sắp hết hạn và gửi cảnh báo ngay.',
   },
   {
     step: '04',
-    node: 'Safe Recovery + Error Guard',
-    category: 'RESPOND',
-    latency: '1.2s',
+    node: 'Khôi phục 1-Click qua Email',
+    category: 'PHỤC HỒI',
+    latency: '1 chạm',
     accent: 'from-emerald-400 to-teal-500',
     badgeClass: 'text-emerald-300 bg-emerald-500/15 border-emerald-400/30',
-    detail: 'Gửi Gmail phê duyệt khôi phục 1-Click & ghi nhận Global Dead-Letter Error Trigger.',
+    detail: 'Phê duyệt khôi phục tài liệu mật ngay trong email xác nhận và hoàn nguyên bản gốc sạch 100%.',
   },
 ];
 
@@ -95,13 +94,13 @@ export default function ProductLandingPage() {
               Tính năng
             </a>
             <a href="#playground" className="hover:text-white transition-colors">
-              Sandbox SHA-256
+              Kiểm chứng trực tiếp
             </a>
-            <a href="#automation" className="hover:text-white transition-colors">
-              n8n Pipeline
+            <a href="#protection" className="hover:text-white transition-colors">
+              Cơ chế bảo vệ
             </a>
-            <a href="#architecture" className="hover:text-white transition-colors">
-              Kiến trúc
+            <a href="#security" className="hover:text-white transition-colors">
+              Bảo mật
             </a>
           </nav>
 
@@ -140,20 +139,20 @@ export default function ProductLandingPage() {
                   <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
                   <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
                 </span>
-                <span>Zero-Trust Document Integrity &amp; n8n Automation</span>
+                <span>Nền tảng Quản trị &amp; Bảo vệ Toàn vẹn Tài liệu Thông minh</span>
               </div>
 
               <h1 className="text-4xl font-bold tracking-tight text-white sm:text-5xl lg:text-[52px] leading-[1.08]">
                 Bảo vệ toàn vẹn tài liệu.{' '}
                 <span className="text-gradient-brand">
-                  Phản ứng sự cố trong tích tắc.
+                  Phát hiện &amp; khôi phục tức thì.
                 </span>
               </h1>
 
               <p className="max-w-xl text-base leading-relaxed text-slate-400">
-                DocuGuard giám sát chữ ký <strong className="text-slate-200 font-semibold">SHA-256</strong> liên tục,
-                chấm điểm rủi ro kho tài liệu theo thời gian thực, điều phối{' '}
-                <strong className="text-slate-200 font-semibold">8 workflow n8n + Groq AI</strong> và khôi phục an toàn 1-Click qua Gmail.
+                DocuGuard tự động niêm phong <strong className="text-slate-200 font-semibold">SHA-256</strong> cho từng tệp tin,
+                phân loại &amp; kiểm toán tài liệu bằng{' '}
+                <strong className="text-slate-200 font-semibold">Trợ lý AI</strong>, cảnh báo chỉnh sửa trái phép tức thì và khôi phục an toàn chỉ với 1 lần nhấn qua Email.
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -162,17 +161,16 @@ export default function ProductLandingPage() {
                   prefetch={false}
                   className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-cyan-500/25 hover:from-cyan-400 hover:to-indigo-500 hover:-translate-y-0.5 transition-all"
                 >
-                  Khởi chạy Workspace
+                  Bắt đầu sử dụng
                   <ArrowRight className="h-4 w-4" />
                 </Link>
-                <Link
-                  href={`${ROUTES.LOGIN}?redirect=${encodeURIComponent(ROUTES.AUTOMATION)}`}
-                  prefetch={false}
+                <a
+                  href="#capabilities"
                   className="inline-flex items-center gap-2 rounded-xl border border-white/12 bg-white/[0.04] px-5 py-3 text-sm font-semibold text-slate-200 hover:bg-white/[0.08] hover:border-cyan-400/40 transition-all"
                 >
-                  <Workflow className="h-4 w-4 text-cyan-400" />
-                  Xem n8n Studio
-                </Link>
+                  <Sparkles className="h-4 w-4 text-cyan-400" />
+                  Khám phá tính năng
+                </a>
               </div>
 
               {/* Proof Metrics */}
@@ -187,10 +185,10 @@ export default function ProductLandingPage() {
                 </div>
                 <div>
                   <p className="font-mono text-2xl font-bold text-cyan-300 tabular-nums">
-                    8 Flows
+                    24/7 AI
                   </p>
                   <p className="mt-1 text-xs text-slate-400">
-                    Tự động hóa n8n &amp; Groq AI
+                    Giám sát, phân loại &amp; hỏi đáp
                   </p>
                 </div>
                 <div>
@@ -198,7 +196,7 @@ export default function ProductLandingPage() {
                     1-Click
                   </p>
                   <p className="mt-1 text-xs text-slate-400">
-                    Safe Recovery qua Gmail
+                    Khôi phục an toàn qua Email
                   </p>
                 </div>
               </div>
@@ -400,7 +398,7 @@ export default function ProductLandingPage() {
                   <Bot className="h-5 w-5" />
                 </div>
                 <h3 className="text-lg font-bold text-white">
-                  PDF Classifier &amp; Invoice Audit AI (Groq Llama 3.3 70B)
+                  Phân loại PDF &amp; Kiểm toán Hóa đơn bằng AI
                 </h3>
                 <p className="text-xs leading-relaxed text-slate-400">
                   Tự động đọc nội dung PDF, chuẩn hóa tên tệp theo quy ước doanh nghiệp, đối chiếu VAT &amp; tài khoản thụ hưởng để chặn gian lận hóa đơn.
@@ -408,7 +406,7 @@ export default function ProductLandingPage() {
               </div>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-400/30 bg-indigo-500/15 px-2.5 py-1 font-mono text-[11px] font-semibold text-indigo-300">
                 <Cpu className="h-3 w-3" />
-                llama-3.3-70b
+                Smart AI
               </span>
             </div>
 
@@ -450,7 +448,7 @@ export default function ProductLandingPage() {
                   Google Drive Sync &amp; Smart Web Clipper Extension
                 </h3>
                 <p className="max-w-2xl text-xs leading-relaxed text-slate-400">
-                  Đồng bộ 2 chiều với Google Drive cá nhân/doanh nghiệp và bôi đen dữ liệu trực tiếp trên Google Search hoặc Facebook bằng Chrome Extension để Groq AI phân loại và niêm phong vào kho.
+                  Đồng bộ 2 chiều với Google Drive cá nhân/doanh nghiệp và bôi đen dữ liệu trực tiếp trên trình duyệt bằng tiện ích mở rộng để tự động phân loại và lưu trữ an toàn vào kho.
                 </p>
               </div>
             </div>
@@ -459,16 +457,16 @@ export default function ProductLandingPage() {
               prefetch={false}
               className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/12 bg-white/[0.05] px-4 py-2.5 text-xs font-semibold text-white hover:border-cyan-400/40 hover:bg-white/[0.09] transition-all"
             >
-              Mở Drive &amp; Clipper
+              Mở Drive &amp; Lưu web
               <ChevronRight className="h-3.5 w-3.5 text-cyan-400" />
             </Link>
           </div>
         </div>
       </section>
 
-      {/* Visual n8n Orchestration Pipeline */}
+      {/* 4-Layer Automatic Protection Flow */}
       <section
-        id="automation"
+        id="protection"
         className="relative border-y border-white/8 bg-[#090d16] overflow-hidden"
       >
         <div
@@ -480,27 +478,27 @@ export default function ProductLandingPage() {
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div className="max-w-2xl space-y-3">
               <div className="inline-flex items-center gap-2 rounded-full border border-cyan-400/25 bg-cyan-500/10 px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-cyan-300">
-                <Workflow className="h-3.5 w-3.5" />
-                n8n Orchestration Canvas
+                <ShieldCheck className="h-3.5 w-3.5" />
+                Cơ chế vận hành tự động
               </div>
               <h2 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">
-                Điều phối 8 luồng tự động hóa chuẩn Enterprise
+                Quy trình bảo vệ khép kín 4 lớp, vận hành hoàn toàn tự động
               </h2>
               <p className="text-sm text-slate-400">
-                Sẵn sàng import vào n8n: Quét sức khỏe, Xử lý sự cố, Safe Recovery, Web Clipper AI, Phân loại PDF, Kiểm toán hóa đơn, Giám sát hết hạn hợp đồng và Global Error Guard.
+                Từ lúc tải lên tài liệu, phân loại AI, kiểm tra hóa đơn, nhắc hạn hợp đồng đến cảnh báo sự cố và khôi phục 1-Click — tất cả diễn ra âm thầm và liền mạch.
               </p>
             </div>
             <Link
-              href={`${ROUTES.LOGIN}?redirect=${encodeURIComponent(ROUTES.AUTOMATION)}`}
+              href={`${ROUTES.LOGIN}?redirect=${encodeURIComponent(ROUTES.DOCUMENTS)}`}
               prefetch={false}
               className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/30 bg-cyan-500/10 px-4 py-2.5 text-xs font-semibold text-cyan-300 hover:bg-cyan-500/20 transition-all shrink-0"
             >
-              Mở Automation Studio
+              Mở Kho tài liệu
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
 
-          {/* Connected Workflow Nodes */}
+          {/* Connected Protection Steps */}
           <div className="relative mt-12 grid grid-cols-1 gap-5 md:grid-cols-4">
             {/* Horizontal glowing beam connector on desktop */}
             <div
@@ -541,9 +539,9 @@ export default function ProductLandingPage() {
                 <div className="flex items-center justify-between border-t border-white/8 pt-3 font-mono text-[10px] text-slate-500">
                   <span className="inline-flex items-center gap-1.5 text-emerald-400">
                     <Activity className="h-3 w-3" />
-                    ACTIVE
+                    HOẠT ĐỘNG 24/7
                   </span>
-                  <span>retry: 3x</span>
+                  <span>Tự động</span>
                 </div>
               </div>
             ))}
@@ -551,8 +549,8 @@ export default function ProductLandingPage() {
         </div>
       </section>
 
-      {/* Architecture & High-Impact Final CTA */}
-      <section id="architecture" className="mx-auto max-w-6xl px-4 py-24 sm:px-6">
+      {/* Security & High-Impact Final CTA */}
+      <section id="security" className="mx-auto max-w-6xl px-4 py-24 sm:px-6">
         <div className="relative overflow-hidden rounded-3xl border border-white/12 bg-gradient-to-br from-[#0e1628] via-[#0b101d] to-[#08121f] p-8 sm:p-12 shadow-2xl">
           <div
             aria-hidden="true"
@@ -566,30 +564,30 @@ export default function ProductLandingPage() {
           <div className="relative grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-center">
             <div className="lg:col-span-7 space-y-4">
               <p className="font-mono text-xs font-semibold uppercase tracking-widest text-cyan-400">
-                Production-Ready Architecture
+                Enterprise-Grade Security
               </p>
               <h2 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
-                Sẵn sàng triển khai lên hạ tầng cloud &amp; tên miền doanh nghiệp
+                An toàn chuẩn doanh nghiệp, đơn giản cho mọi thành viên
               </h2>
               <p className="text-sm leading-relaxed text-slate-400">
-                Kiến trúc tách biệt Next.js 16 Frontend, NestJS 12 API, MongoDB và n8n Orchestrator giúp bạn vận hành an toàn với HTTPS tự động, kiểm toán đầy đủ và phân quyền RBAC chi tiết.
+                Quản lý tài liệu tập trung với phân quyền chặt chẽ, theo dõi lịch sử truy cập minh bạch và khôi phục dữ liệu tức thì mỗi khi xảy ra sự cố.
               </p>
               <ul className="grid grid-cols-1 gap-2.5 pt-2 text-xs text-slate-300 sm:grid-cols-2">
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
-                  RBAC phân quyền Admin / Auditor / Viewer
+                  Phân quyền chi tiết Admin / Reviewer / Viewer
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
-                  Google OAuth2 + Gmail API + Drive Sync
+                  Đồng bộ Google Drive &amp; xác nhận qua Email
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
-                  Nhật ký kiểm toán AuditLog bất biến
+                  Nhật ký kiểm toán hoạt động bất biến
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
-                  Global Error Trigger &amp; Execution Replay
+                  Trợ lý AI hỏi đáp trực tiếp trên từng tài liệu
                 </li>
               </ul>
             </div>
@@ -601,7 +599,7 @@ export default function ProductLandingPage() {
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-cyan-500/25 hover:from-cyan-400 hover:to-indigo-500 transition-all"
               >
                 <ShieldCheck className="h-4 w-4" />
-                Đăng nhập vào DocuGuard SOC
+                Đăng nhập DocuGuard
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
@@ -623,17 +621,17 @@ export default function ProductLandingPage() {
           <div className="flex items-center gap-2">
             <Shield className="h-4 w-4 text-cyan-400" />
             <span className="font-semibold text-slate-200">DocuGuard</span>
-            <span>— Zero-Trust Document Security &amp; Automation Suite</span>
+            <span>— Nền tảng Bảo vệ &amp; Quản trị Tài liệu Thông minh</span>
           </div>
           <div className="flex items-center gap-6">
             <a href="#capabilities" className="hover:text-white transition-colors">
               Tính năng
             </a>
             <a href="#playground" className="hover:text-white transition-colors">
-              Sandbox SHA-256
+              Kiểm chứng
             </a>
-            <a href="#automation" className="hover:text-white transition-colors">
-              n8n Pipeline
+            <a href="#protection" className="hover:text-white transition-colors">
+              Cơ chế bảo vệ
             </a>
             <Link href={ROUTES.LOGIN} prefetch={false} className="hover:text-white transition-colors">
               Đăng nhập
