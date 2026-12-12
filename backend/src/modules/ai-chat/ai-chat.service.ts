@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  ForbiddenException,
   GatewayTimeoutException,
   Injectable,
   Logger,
@@ -20,6 +21,14 @@ import {
   ChatSession,
   type ChatTurnLease,
 } from '../../database/schemas/chat-session.schema.js';
+import { Document } from '../../database/schemas/document.schema.js';
+import { User } from '../../database/schemas/user.schema.js';
+import type { AuthenticatedUser } from '../auth/decorators/current-user.decorator.js';
+import {
+  canUserEditDocument,
+  canUserManageDocument,
+  type DocumentViewer,
+} from '../documents/document-visibility.util.js';
 import { AnswerBuilder } from './answer-builder.js';
 import {
   DocumentContextService,
@@ -27,6 +36,7 @@ import {
 } from './document-context.service.js';
 import type { CreateChatSessionDto } from './dto/create-chat-session.dto.js';
 import type { ListChatQueryDto } from './dto/list-chat-query.dto.js';
+import type { RetrieveRagDto, SaveRagChunksDto } from './dto/rag.dto.js';
 import type { SendChatMessageDto } from './dto/send-chat-message.dto.js';
 import { GeminiService } from './gemini.service.js';
 
@@ -66,6 +76,10 @@ export class AiChatService implements OnModuleInit, OnModuleDestroy {
     private readonly sessions: Model<ChatSession>,
     @InjectModel(ChatMessage.name)
     private readonly messages: Model<ChatMessage>,
+    @InjectModel(Document.name)
+    private readonly documentsModel: Model<Document>,
+    @InjectModel(User.name)
+    private readonly users: Model<User>,
     private readonly documentContext: DocumentContextService,
     private readonly gemini: GeminiService,
   ) {}
@@ -75,6 +89,7 @@ export class AiChatService implements OnModuleInit, OnModuleDestroy {
     await Promise.all([
       this.sessions.createIndexes(),
       this.messages.createIndexes(),
+      this.documentContext.ensureIndexes(),
     ]);
     this.maintenanceTimer = setInterval(() => {
       this.maintenance ??= this.cleanUp()
@@ -93,14 +108,14 @@ export class AiChatService implements OnModuleInit, OnModuleDestroy {
     await this.maintenance;
   }
 
-  async createSession(userId: string, dto: CreateChatSessionDto) {
+  async createSession(user: AuthenticatedUser, dto: CreateChatSessionDto) {
     const documentId = dto.documentId
       ? new Types.ObjectId(dto.documentId)
       : undefined;
     if (documentId)
-      await this.documentContext.getAuthorizedDocument(userId, documentId);
+      await this.documentContext.getAuthorizedDocument(user, documentId);
     const session = await this.sessions.create({
-      userId: new Types.ObjectId(userId),
+      userId: new Types.ObjectId(user.id),
       documentId,
       title:
         dto.title ?? (documentId ? 'Hỏi đáp tài liệu' : 'Cuộc trò chuyện mới'),
@@ -108,11 +123,11 @@ export class AiChatService implements OnModuleInit, OnModuleDestroy {
     return this.sessionView(session);
   }
 
-  async listSessions(userId: string, query: ListChatQueryDto) {
+  async listSessions(user: AuthenticatedUser, query: ListChatQueryDto) {
     const limit = query.limit ?? 20;
     const rows = await this.sessions
       .find({
-        userId: new Types.ObjectId(userId),
+        userId: new Types.ObjectId(user.id),
         deletedAt: null,
         ...this.cursorFilter('lastMessageAt', query.cursor),
       })
@@ -125,7 +140,7 @@ export class AiChatService implements OnModuleInit, OnModuleDestroy {
       row.documentId ? [row.documentId] : [],
     );
     const allowed = await this.documentContext.getAuthorizedDocumentIds(
-      userId,
+      user,
       documentIds,
     );
     return {
@@ -140,14 +155,14 @@ export class AiChatService implements OnModuleInit, OnModuleDestroy {
   }
 
   async listMessages(
-    userId: string,
+    user: AuthenticatedUser,
     sessionId: string,
     query: ListChatQueryDto,
   ) {
-    const session = await this.getSession(userId, sessionId);
+    const session = await this.getSession(user.id, sessionId);
     if (session.documentId)
       await this.documentContext.getAuthorizedDocument(
-        userId,
+        user,
         session.documentId,
       );
     await this.expireTurn(session);
@@ -168,10 +183,10 @@ export class AiChatService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
-  async deleteSession(userId: string, sessionId: string) {
+  async deleteSession(user: AuthenticatedUser, sessionId: string) {
     const key = {
       _id: new Types.ObjectId(sessionId),
-      userId: new Types.ObjectId(userId),
+      userId: new Types.ObjectId(user.id),
     };
     const session =
       (await this.sessions
@@ -190,12 +205,115 @@ export class AiChatService implements OnModuleInit, OnModuleDestroy {
     return { deleted: true, id: String(session._id) };
   }
 
-  async send(userId: string, dto: SendChatMessageDto, options: SendOptions) {
-    const session = await this.getSession(userId, dto.sessionId);
+  async saveRagChunks(user: AuthenticatedUser, dto: SaveRagChunksDto) {
+    if (user.id !== 'n8n-service' && user.role !== 'admin') {
+      const targetDoc = await this.documentsModel
+        .findById(dto.documentId)
+        .lean()
+        .exec();
+      if (!targetDoc) {
+        throw new NotFoundException(
+          'Không tìm thấy tài liệu để lưu chỉ mục RAG.',
+        );
+      }
+      if (
+        !canUserEditDocument(targetDoc, user) &&
+        !canUserManageDocument(targetDoc, user)
+      ) {
+        throw new ForbiddenException(
+          'Bạn không có quyền cập nhật chỉ mục tri thức cho tài liệu này.',
+        );
+      }
+    }
+    return this.documentContext.saveDocumentChunks(dto);
+  }
+
+  async retrieveRag(
+    user: AuthenticatedUser,
+    dto: RetrieveRagDto,
+    signal?: AbortSignal,
+  ) {
+    let effectiveViewer: DocumentViewer = user;
+    const isPrivilegedCaller =
+      user.id === 'n8n-service' || user.role === 'admin';
+    const hasTargetOverride = Boolean(
+      dto.targetUserId?.trim() || dto.targetEmail?.trim(),
+    );
+
+    if (isPrivilegedCaller && hasTargetOverride) {
+      const targetId = dto.targetUserId?.trim();
+      const targetEmail = dto.targetEmail?.trim().toLowerCase();
+      let foundUser: { _id: Types.ObjectId; email: string; role: string } | null =
+        null;
+
+      if (targetId && Types.ObjectId.isValid(targetId)) {
+        foundUser = await this.users
+          .findById(targetId)
+          .select('_id email role')
+          .lean()
+          .exec();
+      }
+      if (!foundUser && targetEmail) {
+        foundUser = await this.users
+          .findOne({ email: targetEmail })
+          .select('_id email role')
+          .lean()
+          .exec();
+      }
+
+      if (foundUser) {
+        effectiveViewer = {
+          id: String(foundUser._id),
+          email: foundUser.email,
+          role: foundUser.role,
+        };
+      } else {
+        effectiveViewer = {
+          id: targetId && Types.ObjectId.isValid(targetId) ? targetId : undefined,
+          email: targetEmail || undefined,
+          role: dto.targetRole?.trim() || 'viewer',
+        };
+      }
+    }
+
+    const chunks = await this.documentContext.retrieveChunksForRag(
+      effectiveViewer,
+      {
+        query: dto.query,
+        documentId: dto.documentId,
+        topK: dto.topK,
+      },
+      signal,
+    );
+
+    return {
+      query: dto.query,
+      retrievedCount: chunks.length,
+      chunks: chunks.map((chunk) => ({
+        ...chunk,
+        documentId: String(chunk.documentId),
+      })),
+    };
+  }
+
+  async getRagStatus(user: AuthenticatedUser) {
+    return this.documentContext.getRagStatus(user);
+  }
+
+  async reindexRagVault(user: AuthenticatedUser, signal?: AbortSignal) {
+    return this.documentContext.reindexViewerVault(user, signal);
+  }
+
+  async send(
+    user: AuthenticatedUser,
+    dto: SendChatMessageDto,
+    options: SendOptions,
+  ) {
+    const session = await this.getSession(user.id, dto.sessionId);
     const document =
       session.documentId &&
       (await this.documentContext.getAuthorizedDocument(
-        userId,
+        user,
         session.documentId,
       ));
     await this.expireTurn(session);
@@ -226,7 +344,7 @@ export class AiChatService implements OnModuleInit, OnModuleDestroy {
         dto.clientMessageId,
       );
       if (concurrent) return this.replay(concurrent, requestHash);
-      await this.getSession(userId, dto.sessionId);
+      await this.getSession(user.id, dto.sessionId);
       throw new ConflictException('Phiên chat đang xử lý một câu hỏi.');
     }
 
@@ -275,17 +393,27 @@ export class AiChatService implements OnModuleInit, OnModuleDestroy {
         document || undefined,
       );
       const lastQuestion = history.at(-2)?.parts?.[0]?.text ?? '';
-      const excerpts = document
-        ? await this.documentContext.getExcerpts(
-            document,
-            `${dto.content}\n${lastQuestion}`,
-            signal,
-          )
-        : [];
+      let excerpts: DocumentExcerpt[] = [];
+      if (document) {
+        excerpts = await this.documentContext.getExcerpts(
+          document,
+          `${dto.content}\n${lastQuestion}`,
+          signal,
+        );
+      } else if (this.gemini.isDocumentContextAvailable()) {
+        const ragResults = await this.documentContext.retrieveChunksForRag(
+          user,
+          { query: `${dto.content}\n${lastQuestion}` },
+          signal,
+        );
+        excerpts = ragResults.map(({ score: _score, ...excerpt }) => excerpt);
+      }
+
+      const useDocumentContext = Boolean(document) || excerpts.length > 0;
       await this.checkTurn(
         session,
         lease,
-        userId,
+        user,
         document || undefined,
         signal,
       );
@@ -307,7 +435,7 @@ export class AiChatService implements OnModuleInit, OnModuleDestroy {
       };
       const result = await this.gemini.generate(
         [...history, this.userContent(dto.content, excerpts)],
-        Boolean(document),
+        useDocumentContext,
         signal,
         async (text) => {
           signal.throwIfAborted();
@@ -318,13 +446,13 @@ export class AiChatService implements OnModuleInit, OnModuleDestroy {
       const { content, citations, tail } = answer.finish();
       if (!content)
         throw new UnprocessableEntityException(
-          'Gemini không tạo được câu trả lời.',
+          'AI không tạo được câu trả lời.',
         );
       await emit(tail);
       await this.checkTurn(
         session,
         lease,
-        userId,
+        user,
         document || undefined,
         signal,
       );
@@ -357,7 +485,7 @@ export class AiChatService implements OnModuleInit, OnModuleDestroy {
       await this.checkTurn(
         session,
         lease,
-        userId,
+        user,
         document || undefined,
         signal,
       );
@@ -569,8 +697,9 @@ export class AiChatService implements OnModuleInit, OnModuleDestroy {
       ? [
           {
             text: JSON.stringify({
-              excerpts: excerpts.map(({ chunkId, text }) => ({
+              excerpts: excerpts.map(({ chunkId, documentTitle, text }) => ({
                 id: chunkId,
+                ...(documentTitle ? { title: documentTitle } : {}),
                 text,
               })),
             }),
@@ -584,14 +713,14 @@ export class AiChatService implements OnModuleInit, OnModuleDestroy {
   private async checkTurn(
     session: StoredSession,
     lease: ChatTurnLease,
-    userId: string,
+    user: AuthenticatedUser,
     document: AuthorizedDocument | undefined,
     signal: AbortSignal,
   ) {
     signal.throwIfAborted();
     if (document) {
       const current = await this.documentContext.getAuthorizedDocument(
-        userId,
+        user,
         document._id,
       );
       if (

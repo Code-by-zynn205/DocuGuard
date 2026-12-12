@@ -1,6 +1,7 @@
 export * from './user.schema.js';
 export * from './document.schema.js';
 export * from './document-version.schema.js';
+export * from './document-chunk.schema.js';
 export * from './incident.schema.js';
 export * from './recovery.schema.js';
 export * from './audit-log.schema.js';

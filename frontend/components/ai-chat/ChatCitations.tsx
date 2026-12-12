@@ -10,9 +10,10 @@ interface Props {
   messageId: string;
   citations: ChatCitation[];
   document?: Document;
+  documents?: Document[];
 }
 
-export function ChatCitations({ messageId, citations, document }: Props) {
+export function ChatCitations({ messageId, citations, document, documents }: Props) {
   if (!citations.length) return null;
 
   return (
@@ -21,7 +22,11 @@ export function ChatCitations({ messageId, citations, document }: Props) {
       <ul className="space-y-2">
         {citations.map((citation) => {
           const { chunkId, documentId, versionNumber, startLine, endLine } = citation;
-          const source = document?._id === documentId ? document : undefined;
+          const source =
+            document?._id === documentId
+              ? document
+              : documents?.find(({ _id }) => _id === documentId);
+          const displayTitle = citation.documentTitle ?? source?.title;
           const changed = source && !citationMatchesDocument(citation, source);
           return (
             <li key={chunkId} id={citationAnchor(messageId, chunkId)}
@@ -29,7 +34,7 @@ export function ChatCitations({ messageId, citations, document }: Props) {
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <FileText className="size-3.5 text-cyber-accent" aria-hidden />
                 <span className="font-mono font-semibold text-cyber-accent">[{chunkId}]</span>
-                {source && <span className="break-words font-semibold">{source.title}</span>}
+                {displayTitle && <span className="break-words font-semibold">{displayTitle}</span>}
                 <span className="text-slate-500 dark:text-slate-400">
                   Phiên bản {versionNumber}{startLine !== undefined && ` · dòng ${startLine}${endLine && endLine !== startLine ? `–${endLine}` : ''}`}
                 </span>

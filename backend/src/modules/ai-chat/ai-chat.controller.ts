@@ -15,69 +15,127 @@ import {
   UsePipes,
   ValidationPipe,
 } from '@nestjs/common';
-import { AuthGuard } from '@nestjs/passport';
 import { once } from 'node:events';
 import type { Request, Response } from 'express';
 import {
   CurrentUser,
   type AuthenticatedUser,
 } from '../auth/decorators/current-user.decorator.js';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { AiChatService } from './ai-chat.service.js';
 import { CreateChatSessionDto } from './dto/create-chat-session.dto.js';
 import {
   ChatSessionParamsDto,
   ListChatQueryDto,
 } from './dto/list-chat-query.dto.js';
+import { RetrieveRagDto, SaveRagChunksDto } from './dto/rag.dto.js';
 import { SendChatMessageDto } from './dto/send-chat-message.dto.js';
 import { GeminiRateLimitException } from './gemini.service.js';
 
+const strictChatValidationPipe = new ValidationPipe({
+  transform: true,
+  whitelist: true,
+  forbidNonWhitelisted: true,
+});
+
+const ragValidationPipe = new ValidationPipe({
+  transform: true,
+  whitelist: true,
+  forbidNonWhitelisted: false,
+});
+
 @Controller('ai-chat')
-@UseGuards(AuthGuard('jwt'))
-@UsePipes(
-  new ValidationPipe({
-    transform: true,
-    whitelist: true,
-    forbidNonWhitelisted: true,
-  }),
-)
+@UseGuards(JwtAuthGuard)
 export class AiChatController {
   constructor(private readonly chat: AiChatService) {}
 
   @Post('sessions')
+  @UsePipes(strictChatValidationPipe)
   createSession(
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: CreateChatSessionDto,
   ) {
-    return this.chat.createSession(user.id, dto);
+    return this.chat.createSession(user, dto);
   }
 
   @Get('sessions')
+  @UsePipes(strictChatValidationPipe)
   listSessions(
     @CurrentUser() user: AuthenticatedUser,
     @Query() query: ListChatQueryDto,
   ) {
-    return this.chat.listSessions(user.id, query);
+    return this.chat.listSessions(user, query);
   }
 
   @Get('sessions/:sessionId/messages')
+  @UsePipes(strictChatValidationPipe)
   listMessages(
     @CurrentUser() user: AuthenticatedUser,
     @Param() params: ChatSessionParamsDto,
     @Query() query: ListChatQueryDto,
   ) {
-    return this.chat.listMessages(user.id, params.sessionId, query);
+    return this.chat.listMessages(user, params.sessionId, query);
   }
 
   @Delete('sessions/:sessionId')
+  @UsePipes(strictChatValidationPipe)
   deleteSession(
     @CurrentUser() user: AuthenticatedUser,
     @Param() params: ChatSessionParamsDto,
   ) {
-    return this.chat.deleteSession(user.id, params.sessionId);
+    return this.chat.deleteSession(user, params.sessionId);
+  }
+
+  @Post('rag/chunks')
+  @HttpCode(200)
+  @UsePipes(ragValidationPipe)
+  saveRagChunks(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: SaveRagChunksDto,
+  ) {
+    return this.chat.saveRagChunks(user, dto);
+  }
+
+  @Post('rag/retrieve')
+  @HttpCode(200)
+  @UsePipes(ragValidationPipe)
+  async retrieveRag(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: RetrieveRagDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { signal, dispose } = this.observeDisconnect(req, res);
+    try {
+      return await this.chat.retrieveRag(user, dto, signal);
+    } finally {
+      dispose();
+    }
+  }
+
+  @Get('rag/status')
+  getRagStatus(@CurrentUser() user: AuthenticatedUser) {
+    return this.chat.getRagStatus(user);
+  }
+
+  @Post('rag/reindex')
+  @HttpCode(200)
+  async reindexRagVault(
+    @CurrentUser() user: AuthenticatedUser,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { signal, dispose } = this.observeDisconnect(req, res);
+    try {
+      return await this.chat.reindexRagVault(user, signal);
+    } finally {
+      dispose();
+    }
   }
 
   @Post('messages')
   @HttpCode(200)
+  @UsePipes(strictChatValidationPipe)
   async sendMessage(
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: SendChatMessageDto,
@@ -86,7 +144,7 @@ export class AiChatController {
   ) {
     const { signal, dispose } = this.observeDisconnect(req, res);
     try {
-      return await this.chat.send(user.id, dto, { signal });
+      return await this.chat.send(user, dto, { signal });
     } catch (error) {
       this.setRetryAfter(res, error);
       throw error;
@@ -96,6 +154,7 @@ export class AiChatController {
   }
 
   @Post('messages/stream')
+  @UsePipes(strictChatValidationPipe)
   async streamMessage(
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: SendChatMessageDto,
@@ -114,7 +173,7 @@ export class AiChatController {
       res.write(this.event('meta', data));
     };
     try {
-      const result = await this.chat.send(user.id, dto, {
+      const result = await this.chat.send(user, dto, {
         signal,
         stream: {
           start,

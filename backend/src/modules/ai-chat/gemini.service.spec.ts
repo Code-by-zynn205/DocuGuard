@@ -93,4 +93,57 @@ describe('GeminiService', () => {
     ).toThrow(HttpException);
     expect(() => makeService().assertAvailable(true)).toThrow(HttpException);
   });
+
+  it('falls back to Groq for both non-streaming and streaming document context when GROQ_API_KEY is configured', async () => {
+    const originalFetch = globalThis.fetch;
+    try {
+      const encoder = new TextEncoder();
+      const ssePayload = [
+        'data: {"choices":[{"delta":{"content":"<think>suy luận nội bộ</think>\\nTheo tài liệu "}}]}\n\n',
+        'data: {"choices":[{"delta":{"content":"giá trị là 15 triệu [S1]."}}],"x_groq":{"usage":{"prompt_tokens":42,"completion_tokens":12,"total_tokens":54}}}\n\n',
+        'data: [DONE]\n\n',
+      ].join('');
+
+      const fetchMock = vi.fn().mockResolvedValueOnce(
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(encoder.encode(ssePayload));
+              controller.close();
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        ),
+      );
+      globalThis.fetch = fetchMock as typeof fetch;
+
+      const groqService = new GeminiService(
+        new ConfigService({
+          GROQ_API_KEY: 'test-groq-placeholder',
+          GROQ_MODEL: 'qwen/qwen3.8-27b',
+        }),
+      );
+
+      expect(groqService.assertAvailable(true)).toBe('groq');
+      const chunks: string[] = [];
+      const result = await groqService.generate(
+        [{ role: 'user', parts: [{ text: 'Tổng giá trị hợp đồng là bao nhiêu?' }] }],
+        true,
+        new AbortController().signal,
+        (delta) => {
+          chunks.push(delta);
+        },
+        true,
+      );
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(chunks.join('')).toBe('Theo tài liệu giá trị là 15 triệu [S1].');
+      expect(result).toEqual({
+        model: 'qwen/qwen3.8-27b',
+        usage: { inputTokens: 42, outputTokens: 12, totalTokens: 54 },
+      });
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
 });

@@ -13,12 +13,19 @@ export interface ChatSession {
 
 export interface ChatCitation {
   documentId: string;
+  documentTitle?: string;
   versionNumber: number;
   fileHash: string;
   chunkId: string;
   excerpt: string;
   startLine?: number;
   endLine?: number;
+}
+
+export interface RagStatus {
+  totalEligibleDocs: number;
+  indexedDocs: number;
+  totalChunks: number;
 }
 
 export interface ChatMessage {
