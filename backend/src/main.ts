@@ -15,6 +15,7 @@
  */
 
 import { NestFactory } from '@nestjs/core';
+import { json, urlencoded } from 'express';
 import { AppModule } from './app.module.js';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter.js';
 import { ResponseInterceptor } from './common/interceptors/response.interceptor.js';
@@ -31,6 +32,9 @@ async function bootstrap() {
   const expressApp = app.getHttpAdapter().getInstance();
   expressApp.disable('x-powered-by');
   expressApp.set('trust proxy', 1);
+  // Nâng giới hạn payload JSON/Form lên 25MB (tránh lỗi 413 Request Entity Too Large khi sửa tệp CSV/văn bản lớn)
+  app.use(json({ limit: '25mb' }));
+  app.use(urlencoded({ extended: true, limit: '25mb' }));
   app.enableShutdownHooks();
 
   // Enterprise Runtime Security: OWASP Headers + Sliding/Fixed-Window Rate Limiting
