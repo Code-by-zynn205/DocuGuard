@@ -120,7 +120,6 @@ function LoginFormContent() {
       const res = await apiClient.post<LoginApiResponse>(
         '/auth/login',
         { email: normalizedEmail, password },
-        { mockFallback: false },
       );
 
       const token = res.data?.accessToken ?? res.data?.token;
@@ -199,31 +198,39 @@ function LoginFormContent() {
             </p>
           </div>
 
-          {/* Security Posture Card */}
+          {/* Security Principles Card */}
           <div className="rounded-2xl border border-[#D8D4CA] bg-[#FAF9F5] p-5 space-y-4">
             <div className="flex items-center justify-between">
               <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[#57534E]">
-                Trạng thái kho tài liệu
+                Tiêu chuẩn bảo mật DocuGuard
               </span>
               <span className="font-mono text-xs font-bold text-[#21634A]">
-                NGUYÊN VẸN 100%
+                SHA-256 · RBAC
               </span>
             </div>
 
-            <div className="space-y-2.5 font-mono text-xs">
+            <div className="space-y-2.5 text-xs">
               {[
-                { name: 'HopDong_NDA_2026.pdf', hash: '8f4b2c...91e0a4' },
-                { name: 'BaoCao_KiemToan_Q4.pdf', hash: '3a9d11...c74f02' },
-              ].map((doc) => (
+                {
+                  title: 'Riêng tư mặc định (Private-by-Default)',
+                  detail: 'Tài liệu mới chỉ chủ sở hữu thấy cho đến khi chủ động chia sẻ.',
+                },
+                {
+                  title: 'Niêm phong toàn vẹn SHA-256 & Khôi phục 1-Click',
+                  detail: 'Phát hiện chỉnh sửa trái phép theo thời gian thực từ bản sao lưu gốc.',
+                },
+              ].map((item) => (
                 <div
-                  key={doc.name}
-                  className="flex items-center justify-between rounded-lg border border-[#E5E2D9] bg-[#F2F0EB] px-3.5 py-2.5"
+                  key={item.title}
+                  className="rounded-lg border border-[#E5E2D9] bg-[#F2F0EB] px-3.5 py-2.5 space-y-0.5"
                 >
-                  <span className="inline-flex items-center gap-2 font-semibold text-[#24231F] truncate">
+                  <p className="inline-flex items-center gap-2 font-semibold text-[#24231F]">
                     <Fingerprint className="h-4 w-4 text-[#36537E] shrink-0" />
-                    <span className="truncate">{doc.name}</span>
-                  </span>
-                  <span className="text-[#21634A] font-semibold shrink-0">{doc.hash}</span>
+                    <span>{item.title}</span>
+                  </p>
+                  <p className="pl-6 text-[#57534E] leading-relaxed">
+                    {item.detail}
+                  </p>
                 </div>
               ))}
             </div>

@@ -38,7 +38,7 @@ const TONE_STYLES: Record<
   StatCardTone,
   {
     dot: string;
-    icon: string;
+    iconBox: string;
     value: string;
     activeBg: string;
     activeBar: string;
@@ -47,48 +47,48 @@ const TONE_STYLES: Record<
 > = {
   default: {
     dot: 'bg-ink-muted',
-    icon: 'text-ink-muted',
+    iconBox: 'bg-surface-muted text-ink-secondary',
     value: 'text-ink',
     activeBg: 'bg-surface-muted',
     activeBar: 'bg-ink-muted',
-    activeChip: 'bg-surface/80 text-ink border border-border-strong',
+    activeChip: 'bg-surface text-ink border border-border-strong',
   },
   cyan: {
     dot: 'bg-brand',
-    icon: 'text-brand-text',
+    iconBox: 'bg-brand-soft text-brand',
     value: 'text-ink',
     activeBg: 'bg-brand-soft',
     activeBar: 'bg-brand',
-    activeChip: 'bg-surface/80 text-brand-text border border-brand-border',
+    activeChip: 'bg-surface text-brand-text border border-brand-border',
   },
   emerald: {
     dot: 'bg-success-dot',
-    icon: 'text-success-text',
+    iconBox: 'bg-success-soft text-success-text',
     value: 'text-success-text',
     activeBg: 'bg-success-soft',
     activeBar: 'bg-success-dot',
-    activeChip: 'bg-surface/80 text-success-text border border-success-border',
+    activeChip: 'bg-surface text-success-text border border-success-border',
   },
   amber: {
     dot: 'bg-warning-dot',
-    icon: 'text-warning-text',
+    iconBox: 'bg-warning-soft text-warning-text',
     value: 'text-warning-text',
     activeBg: 'bg-warning-soft',
     activeBar: 'bg-warning-dot',
-    activeChip: 'bg-surface/80 text-warning-text border border-warning-border',
+    activeChip: 'bg-surface text-warning-text border border-warning-border',
   },
   rose: {
     dot: 'bg-danger-dot',
-    icon: 'text-danger-text',
+    iconBox: 'bg-danger-soft text-danger-text',
     value: 'text-danger-text',
     activeBg: 'bg-danger-soft',
     activeBar: 'bg-danger-dot',
-    activeChip: 'bg-surface/80 text-danger-text border border-danger-border',
+    activeChip: 'bg-surface text-danger-text border border-danger-border',
   },
 };
 
 /**
- * Interactive Soft Matte StatCard — dịu mắt, bấm vào để lọc / điều hướng trực tiếp, không phải dữ liệu chết.
+ * Clean Minimal StatCard — gọn chữ, chỉ tập trung 1 tiêu đề ngắn + 1 con số lớn + 1 dòng phụ tinh gọn.
  */
 export function StatCard({
   title,
@@ -108,14 +108,14 @@ export function StatCard({
   const isInteractive = Boolean(onClick || href);
 
   const sharedClasses = [
-    'group relative flex w-full flex-col justify-between p-5 text-left transition-all duration-150',
+    'group relative flex w-full flex-col justify-between p-4 sm:p-5 text-left transition-all duration-150',
     isInteractive
       ? 'cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand'
       : '',
     active
       ? styles.activeBg
       : isInteractive
-        ? 'hover:bg-surface-hover'
+        ? 'hover:bg-surface-hover/65'
         : '',
     className,
   ]
@@ -124,51 +124,48 @@ export function StatCard({
 
   const content = (
     <>
-      {/* Top active indicator line */}
       {isInteractive && (
         <span
           aria-hidden="true"
           className={[
             'pointer-events-none absolute inset-x-0 top-0 h-[3px] transition-opacity duration-150',
             styles.activeBar,
-            active ? 'opacity-100' : 'opacity-0 group-hover:opacity-40',
+            active ? 'opacity-100' : 'opacity-0 group-hover:opacity-60',
           ].join(' ')}
         />
       )}
 
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <span
-            aria-hidden="true"
-            className={`h-2 w-2 shrink-0 rounded-full ${styles.dot}`}
-          />
-          <p className="text-sm font-semibold text-ink-secondary truncate">
-            {title}
-          </p>
-        </div>
+        <p className="text-[13.5px] font-medium text-ink-secondary truncate">
+          {title}
+        </p>
         {icon && (
-          <span className={`shrink-0 opacity-85 ${styles.icon}`}>{icon}</span>
+          <span
+            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${styles.iconBox}`}
+          >
+            {icon}
+          </span>
         )}
       </div>
 
       {loading ? (
-        <Skeleton className="mt-3 h-9 w-24" />
+        <Skeleton className="mt-3 h-8 w-20" />
       ) : (
-        <div className="mt-2.5 flex flex-wrap items-baseline gap-2.5">
+        <div className="mt-2.5 flex items-baseline gap-2">
           <span
-            className={`text-3xl font-bold tracking-tight tabular-nums leading-none ${styles.value}`}
+            className={`text-[28px] font-bold tracking-tight tabular-nums leading-none ${styles.value}`}
           >
             {value}
           </span>
           {trend && (
             <span
               className={[
-                'inline-flex items-center gap-0.5 text-[13px] font-medium',
+                'inline-flex items-center gap-0.5 text-xs font-semibold',
                 trend.direction === 'up'
                   ? 'text-success-text'
                   : trend.direction === 'down'
                     ? 'text-danger-text'
-                    : 'text-ink-secondary',
+                    : 'text-ink-muted',
               ].join(' ')}
             >
               {trend.direction === 'up' && (
@@ -186,32 +183,33 @@ export function StatCard({
         </div>
       )}
 
-      <div className="mt-2.5 flex items-center justify-between gap-2">
-        {subtitle || trend?.label ? (
-          <p className="text-[13px] text-ink-muted truncate">
-            {subtitle ?? trend?.label}
+      {(subtitle || trend?.label || active || isInteractive) && (
+        <div className="mt-2.5 flex items-center justify-between gap-2">
+          <p className="text-xs text-ink-muted truncate">
+            {subtitle ?? trend?.label ?? ''}
           </p>
-        ) : (
-          <span />
-        )}
 
-        {isInteractive && (
-          <span
-            className={[
-              'inline-flex shrink-0 items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[11px] font-semibold transition-all',
-              active
-                ? styles.activeChip
-                : 'text-brand-text opacity-80 group-hover:opacity-100',
-            ].join(' ')}
-          >
-            <span>{active ? 'Đang lọc' : actionLabel ?? 'Xem'}</span>
-            <ChevronRight
-              className="h-3 w-3 transition-transform group-hover:translate-x-0.5"
-              aria-hidden="true"
-            />
-          </span>
-        )}
-      </div>
+          {isInteractive && (
+            <span
+              className={[
+                'inline-flex shrink-0 items-center gap-0.5 text-xs font-semibold transition-all',
+                active
+                  ? `rounded-md px-1.5 py-0.5 text-[11px] ${styles.activeChip}`
+                  : 'text-ink-muted group-hover:text-brand',
+              ].join(' ')}
+            >
+              {active && <span>Đang lọc</span>}
+              {!active && actionLabel && (
+                <span className="sr-only">{actionLabel}</span>
+              )}
+              <ChevronRight
+                className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5"
+                aria-hidden="true"
+              />
+            </span>
+          )}
+        </div>
+      )}
     </>
   );
 
