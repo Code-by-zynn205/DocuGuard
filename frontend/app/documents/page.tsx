@@ -79,7 +79,6 @@ export default function DocumentsPage() {
   const {
     data: fetchedDocuments,
     loading,
-    isMock,
     refetch,
   } = useApi<Document[]>('/documents', {
     params: { scope: vaultScope },
@@ -272,7 +271,7 @@ export default function DocumentsPage() {
     >
       <Suspense fallback={null}>
         <CitationPreviewRoute
-          documents={isMock ? null : fetchedDocuments}
+          documents={fetchedDocuments}
           loading={loading}
           userId={userId}
           onOpen={handleCitationOpen}

@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle,
-  Bot,
   CheckCircle2,
   Clock,
   ExternalLink,
@@ -64,56 +63,16 @@ function formatCompactDateTime(value?: string): string {
   return `${dd}/${mm} ${hh}:${min}`;
 }
 
-function buildAiAuditSummary(incident: Incident): {
-  confidence: number;
-  rootCause: string;
-  impact: string;
-  recommendation: string;
-} {
-  switch (incident.type) {
-    case "integrity_violation":
-      return {
-        confidence: 96,
-        rootCause:
-          "Phát hiện thay đổi nội dung tệp trực tiếp trên vùng lưu trữ mà không đi qua quy trình cập nhật phiên bản (DocumentVersion). Mã băm SHA-256 thực tế lệch hoàn toàn so với bản sao lưu gốc.",
-        impact:
-          "Nguy cơ giả mạo chứng từ kiểm toán hoặc bị mã độc/nhân sự trái phép chỉnh sửa nội dung nhạy cảm.",
-        recommendation:
-          "Cách ly tệp ngay lập tức, kích hoạt Safe Recovery 1-Click để khôi phục từ bản sao lưu gốc và rà soát Audit Log theo IP truy cập gần nhất.",
-      };
-    case "missing_file":
-      return {
-        confidence: 98,
-        rootCause:
-          "Tệp vật lý không còn tồn tại tại đường dẫn được chỉ định trong Document Vault.",
-        impact:
-          "Gián đoạn truy cập tài liệu vận hành và vi phạm chính sách lưu trữ liên tục.",
-        recommendation:
-          "Thực hiện khôi phục từ Recovery Point gần nhất và kiểm tra nhật ký hệ thống tệp.",
-      };
-    case "expiring_soon":
-    case "expired":
-      return {
-        confidence: 94,
-        rootCause:
-          "Tài liệu đã tới ngưỡng cảnh báo hết hạn hiệu lực theo lịch theo dõi tự động của hệ thống.",
-        impact:
-          "Rủi ro pháp lý và gián đoạn tuân thủ nội bộ nếu không gia hạn đúng hạn SLA.",
-        recommendation:
-          "Gửi thông báo tới phòng ban sở hữu để gia hạn hợp đồng/chính sách và tải lên phiên bản mới.",
-      };
-    default:
-      return {
-        confidence: 90,
-        rootCause:
-          "Hệ thống giám sát phát hiện bất thường về điểm sức khỏe hoặc cấu trúc phụ lục tài liệu.",
-        impact:
-          "Ảnh hưởng đến điểm sức khỏe tổng thể của kho tài liệu doanh nghiệp.",
-        recommendation:
-          "Kiểm tra chi tiết metadata và sử dụng công cụ Health Scanner để khắc phục tự động.",
-      };
-  }
-}
+const INCIDENT_TYPE_LABELS: Record<string, string> = {
+  integrity_violation: "Vi phạm toàn vẹn SHA-256",
+  missing_file: "Thiếu tệp vật lý",
+  expiring_soon: "Tài liệu sắp hết hạn",
+  expired: "Tài liệu đã quá hạn",
+  duplicate: "Tài liệu trùng lặp",
+  missing_appendix: "Thiếu phụ lục bắt buộc",
+  low_health_score: "Điểm sức khỏe tài liệu thấp",
+  workflow_failure: "Lỗi tác vụ tự động",
+};
 
 function resolveDocumentInfo(docRef?: string | Document): Document | null {
   if (!docRef || typeof docRef === "string") return null;
@@ -477,9 +436,6 @@ export default function IncidentsPage() {
     },
   ];
 
-  const aiSummary = selectedIncident
-    ? buildAiAuditSummary(selectedIncident)
-    : null;
   const relatedDoc = selectedIncident
     ? resolveDocumentInfo(selectedIncident.documentId)
     : null;
@@ -791,7 +747,7 @@ export default function IncidentsPage() {
           )
         }
       >
-        {selectedIncident && aiSummary && (
+        {selectedIncident && (
           <div className="space-y-5">
             {/* Badges Row */}
             <div className="flex flex-wrap items-center gap-2">
@@ -799,6 +755,9 @@ export default function IncidentsPage() {
               <Badge status={selectedIncident.status} showDot>
                 {STATUS_UI_LABELS[selectedIncident.status]}
               </Badge>
+              <span className="inline-flex items-center rounded-full border border-border-subtle bg-surface-muted px-2.5 py-0.5 text-[11px] font-medium text-ink-secondary">
+                {INCIDENT_TYPE_LABELS[selectedIncident.type] ?? selectedIncident.type}
+              </span>
               {selectedIncident.slaDeadline && (
                 <span className="inline-flex items-center gap-1 rounded-full border border-warning-border bg-warning-soft px-2.5 py-0.5 font-mono text-[11px] font-medium text-warning-text">
                   <Clock className="h-3 w-3" />
@@ -807,46 +766,56 @@ export default function IncidentsPage() {
               )}
             </div>
 
-            {/* AI Audit Summary */}
-            <div className="rounded-xl border border-brand-border bg-brand-soft p-4 space-y-3">
+            {/* Real Incident Details & Evidence from Database */}
+            <div className="rounded-xl border border-brand-border bg-brand-soft/60 p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Bot className="h-4 w-4 text-brand-text" />
+                  <ShieldAlert className="h-4 w-4 text-brand-text" />
                   <h3 className="text-xs font-bold uppercase tracking-wider text-brand-text">
-                    Phân tích nguyên nhân bằng AI
+                    Chi tiết &amp; Bằng chứng phát hiện
                   </h3>
                 </div>
-                <span className="rounded-full border border-brand-border bg-surface px-2.5 py-0.5 font-mono text-[11px] font-semibold text-brand-text">
-                  Độ tin cậy: {aiSummary.confidence}%
-                </span>
+                {selectedIncident.resolvedAt && (
+                  <span className="font-mono text-[11px] text-success-text">
+                    Đã xử lý lúc {formatDateTime(selectedIncident.resolvedAt)}
+                  </span>
+                )}
               </div>
 
-              <div className="grid grid-cols-1 gap-3 text-xs md:grid-cols-3">
-                <div className="rounded-lg border border-border-subtle bg-surface p-3">
-                  <p className="font-semibold text-ink">
-                    Nguyên nhân gốc rễ
-                  </p>
-                  <p className="mt-1 leading-relaxed text-ink-secondary">
-                    {aiSummary.rootCause}
-                  </p>
-                </div>
-                <div className="rounded-lg border border-border-subtle bg-surface p-3">
-                  <p className="font-semibold text-ink">
-                    Phạm vi ảnh hưởng
-                  </p>
-                  <p className="mt-1 leading-relaxed text-ink-secondary">
-                    {aiSummary.impact}
-                  </p>
-                </div>
-                <div className="rounded-lg border border-border-subtle bg-surface p-3">
-                  <p className="font-semibold text-ink">
-                    Khuyến nghị khắc phục
-                  </p>
-                  <p className="mt-1 leading-relaxed text-ink-secondary">
-                    {aiSummary.recommendation}
-                  </p>
-                </div>
+              <div className="rounded-lg border border-border-subtle bg-surface p-3 text-xs space-y-1.5">
+                <p className="font-semibold text-ink">Mô tả ghi nhận từ hệ thống</p>
+                <p className="leading-relaxed text-ink-secondary">
+                  {selectedIncident.description}
+                </p>
               </div>
+
+              {relatedDoc?.healthDeductions && relatedDoc.healthDeductions.length > 0 && (
+                <div className="rounded-lg border border-border-subtle bg-surface p-3 text-xs space-y-1.5">
+                  <p className="font-semibold text-ink">Các hạng mục trừ điểm thực tế</p>
+                  <ul className="space-y-1">
+                    {relatedDoc.healthDeductions.map((item, idx) => (
+                      <li
+                        key={`${item.rule}-${idx}`}
+                        className="flex items-center justify-between gap-2 text-ink-secondary"
+                      >
+                        <span>{item.reason}</span>
+                        <span className="font-mono font-semibold text-danger-text shrink-0">
+                          -{item.pointsDeducted}đ
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {selectedIncident.resolutionNotes && (
+                <div className="rounded-lg border border-success-border bg-success-soft p-3 text-xs space-y-1">
+                  <p className="font-semibold text-success-text">Ghi chú khắc phục</p>
+                  <p className="leading-relaxed text-success-text/90">
+                    {selectedIncident.resolutionNotes}
+                  </p>
+                </div>
+              )}
             </div>
 
             {/* Related Document */}

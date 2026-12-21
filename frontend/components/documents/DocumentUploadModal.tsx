@@ -134,9 +134,7 @@ export function DocumentUploadModal({
       formData.append('category', docCategory);
       formData.append('isConfidential', String(docConfidential));
 
-      const res = await apiClient.upload<Document>('/documents', formData, {
-        mockFallback: false,
-      });
+      const res = await apiClient.upload<Document>('/documents', formData);
 
       emitDataSync('document-uploaded');
       toast.success(

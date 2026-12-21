@@ -368,7 +368,7 @@ export async function organizeAllDocuments(fallbackTotal: number) {
   }>(
     '/documents/organize-all',
     { triggerSource: 'manual' },
-    { timeoutMs: 60_000, mockFallback: false },
+    { timeoutMs: 60_000 },
   );
   emitDataSync('documents-organized');
   const total = res.data?.totalProcessed ?? fallbackTotal;

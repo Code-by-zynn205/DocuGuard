@@ -23,14 +23,14 @@ export function AiChatWorkspace({ initialDocumentId }: { initialDocumentId?: str
   const [deleteTarget, setDeleteTarget] = useState<ChatSession>();
   const [deleting, setDeleting] = useState(false);
   const [reindexing, setReindexing] = useState(false);
-  const { data, isMock, loading: documentsLoading, error: documentsError, refetch } = useApi<Document[]>('/documents');
+  const { data, loading: documentsLoading, error: documentsError, refetch } = useApi<Document[]>('/documents');
   const {
     data: ragStatus,
     loading: ragStatusLoading,
     refetch: refetchRagStatus,
-  } = useApi<RagStatus>('/ai-chat/rag/status', { mockFallback: false });
+  } = useApi<RagStatus>('/ai-chat/rag/status');
   const userId = getAuthUser()?._id;
-  const accessibleDocuments = (isMock ? [] : data ?? []).filter((document) => canChatWithDocument(document, userId));
+  const accessibleDocuments = (data ?? []).filter((document) => canChatWithDocument(document, userId));
   const eligibleDocuments = accessibleDocuments.filter(isChatDocumentReady);
   const currentDocument = accessibleDocuments.find(({ _id }) => _id === chat.documentId);
   const isDraft = !chat.session;
@@ -46,7 +46,7 @@ export function AiChatWorkspace({ initialDocumentId }: { initialDocumentId?: str
     try {
       const res = await apiClient.post<
         RagStatus & { processedCount?: number; failedCount?: number }
-      >('/ai-chat/rag/reindex', {}, { mockFallback: false, timeoutMs: 60_000 });
+      >('/ai-chat/rag/reindex', {}, { timeoutMs: 60_000 });
       await refetchRagStatus();
       const indexed = res.data?.indexedDocs ?? 0;
       const total = res.data?.totalEligibleDocs ?? 0;

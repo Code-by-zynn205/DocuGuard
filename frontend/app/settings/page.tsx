@@ -62,29 +62,35 @@ interface DocuGuardSettings {
   apiKeys?: ApiKeyEntry[];
 }
 
-const SETTINGS_STORAGE_KEY = 'docuguard_frontend_settings';
-
-const DEFAULT_SETTINGS: DocuGuardSettings = {
-  organizationName: 'DocuGuard Enterprise Security',
-  organizationCode: 'DG-SOC-VN01',
+const EMPTY_SETTINGS: DocuGuardSettings = {
+  organizationName: '',
+  organizationCode: '',
   timezone: 'Asia/Ho_Chi_Minh',
   auditRetentionDays: 365,
   autoQuarantineRiskThreshold: 60,
-  require2FA: true,
-  requireCisoApproval: true,
+  require2FA: false,
+  requireCisoApproval: false,
   autoCreateIncidentOnTamper: true,
   autoRecoverOnTamper: false,
   sessionTimeoutMinutes: 60,
-  n8nHealthScanWebhook: 'http://localhost:5678/webhook/document-health-scan',
-  n8nIncidentWebhook: 'http://localhost:5678/webhook/incident-resolution',
+  n8nHealthScanWebhook: '',
+  n8nIncidentWebhook: '',
   apiKeys: [],
 };
+
+function generateSecureHex(byteCount: number): string {
+  const bytes = new Uint8Array(byteCount);
+  if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
+    window.crypto.getRandomValues(bytes);
+  }
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
 
 export default function SettingsPage() {
   const toast = useToast();
   const [activeTab, setActiveTab] = useState<SettingsTab>('general');
-  const [settings, setSettings] =
-    useState<DocuGuardSettings>(DEFAULT_SETTINGS);
+  const [settings, setSettings] = useState<DocuGuardSettings>(EMPTY_SETTINGS);
+  const [settingsLoading, setSettingsLoading] = useState(true);
   const [apiKeys, setApiKeys] = useState<ApiKeyEntry[]>([]);
 
   const [saving, setSaving] = useState(false);
@@ -112,9 +118,7 @@ export default function SettingsPage() {
   const loadUsers = async () => {
     setUsersLoading(true);
     try {
-      const res = await apiClient.get<ManagedUser[]>('/auth/users', {
-        mockFallback: false,
-      });
+      const res = await apiClient.get<ManagedUser[]>('/auth/users');
       setUsers(Array.isArray(res.data) ? res.data : []);
     } catch (err) {
       toast.error('Không tải được danh sách tài khoản', normalizeApiError(err));
@@ -126,11 +130,7 @@ export default function SettingsPage() {
   const handleChangeUserRole = async (userId: string, role: UserRole) => {
     setUpdatingUserId(userId);
     try {
-      await apiClient.patch(
-        `/auth/users/${userId}/role`,
-        { role },
-        { mockFallback: false },
-      );
+      await apiClient.patch(`/auth/users/${userId}/role`, { role });
       setUsers((prev) =>
         prev.map((u) => (u.id === userId ? { ...u, role } : u)),
       );
@@ -148,7 +148,6 @@ export default function SettingsPage() {
       const res = await apiClient.patch<{ isActive: boolean; message: string }>(
         `/auth/users/${userId}/toggle`,
         {},
-        { mockFallback: false },
       );
       setUsers((prev) =>
         prev.map((u) =>
@@ -166,37 +165,22 @@ export default function SettingsPage() {
   useEffect(() => {
     let mounted = true;
     const loadSettings = async () => {
-      if (typeof window !== 'undefined') {
-        const saved = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
-        if (saved && mounted) {
-          try {
-            const parsed = JSON.parse(saved) as Partial<DocuGuardSettings>;
-            setSettings((prev) => ({ ...prev, ...parsed }));
-          } catch {
-            // Bỏ qua nếu JSON lưu cục bộ không hợp lệ
-          }
-        }
-      }
-
+      setSettingsLoading(true);
       try {
-        const res = await apiClient.get<Partial<DocuGuardSettings>>('/settings', {
-          mockFallback: false,
-        });
+        const res = await apiClient.get<Partial<DocuGuardSettings>>('/settings');
         if (mounted && res.data && typeof res.data === 'object') {
           if (Array.isArray(res.data.apiKeys)) {
             setApiKeys(res.data.apiKeys);
           }
-          setSettings((prev) => {
-            const next = { ...prev, ...res.data };
-            if (typeof window !== 'undefined') {
-              window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(next));
-            }
-            return next;
-          });
+          setSettings((prev) => ({ ...prev, ...res.data }));
         }
       } catch (err) {
         if (mounted) {
           toast.error('Không tải được cấu hình hệ thống', normalizeApiError(err));
+        }
+      } finally {
+        if (mounted) {
+          setSettingsLoading(false);
         }
       }
     };
@@ -215,10 +199,7 @@ export default function SettingsPage() {
 
     try {
       const payload = { ...settings, apiKeys };
-      await apiClient.put('/settings', payload, { mockFallback: false });
-      if (typeof window !== 'undefined') {
-        window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(payload));
-      }
+      await apiClient.put('/settings', payload);
       toast.success(
         'Đã lưu cấu hình hệ thống',
         'Các thiết lập bảo mật và quy tắc vận hành đã được áp dụng.',
@@ -237,9 +218,7 @@ export default function SettingsPage() {
   const loadAutomationRules = async () => {
     setRulesLoading(true);
     try {
-      const res = await apiClient.get<AutomationWorkflow[]>('/automation', {
-        mockFallback: false,
-      });
+      const res = await apiClient.get<AutomationWorkflow[]>('/automation');
       setAutomationRules(Array.isArray(res.data) ? res.data : []);
     } catch {
       // Bỏ qua nếu chưa có dữ liệu quy tắc
@@ -252,11 +231,7 @@ export default function SettingsPage() {
     const nextActive = !rule.isActive;
     setTogglingRuleId(rule._id);
     try {
-      await apiClient.patch(
-        `/automation/${rule._id}`,
-        { isActive: nextActive },
-        { mockFallback: false },
-      );
+      await apiClient.patch(`/automation/${rule._id}`, { isActive: nextActive });
       setAutomationRules((prev) =>
         prev.map((item) =>
           item._id === rule._id ? { ...item, isActive: nextActive } : item,
@@ -277,9 +252,9 @@ export default function SettingsPage() {
     e.preventDefault();
     if (!newKeyName.trim()) return;
 
-    const randomHex = Math.random().toString(16).slice(2, 10);
-    const tailHex = Math.random().toString(16).slice(2, 6);
-    const rawKey = `dg_live_${randomHex}${tailHex}`;
+    const randomHex = generateSecureHex(12);
+    const tailHex = randomHex.slice(-4);
+    const rawKey = `dg_live_${randomHex}`;
 
     const newEntry: ApiKeyEntry = {
       id: `key_${Date.now()}`,
@@ -292,11 +267,7 @@ export default function SettingsPage() {
 
     const nextKeys = [newEntry, ...apiKeys];
     try {
-      await apiClient.put(
-        '/settings',
-        { apiKeys: nextKeys },
-        { mockFallback: false },
-      );
+      await apiClient.put('/settings', { apiKeys: nextKeys });
       setApiKeys(nextKeys);
       setGeneratedRawKey(rawKey);
       setNewKeyName('');
@@ -309,11 +280,7 @@ export default function SettingsPage() {
   const handleRevokeKey = async (id: string) => {
     const nextKeys = apiKeys.filter((k) => k.id !== id);
     try {
-      await apiClient.put(
-        '/settings',
-        { apiKeys: nextKeys },
-        { mockFallback: false },
-      );
+      await apiClient.put('/settings', { apiKeys: nextKeys });
       setApiKeys(nextKeys);
       toast.warning('Đã thu hồi khóa API', 'Khóa này không còn hiệu lực trên hệ thống.');
       setBanner({
@@ -433,13 +400,18 @@ export default function SettingsPage() {
         {/* TAB 1: GENERAL */}
         {activeTab === 'general' && (
           <section className="rounded-xl border border-border-subtle bg-surface p-6 space-y-5">
-            <div>
-              <h2 className="text-base font-semibold text-ink">
-                Thông tin tổ chức &amp; Vận hành
-              </h2>
-              <p className="mt-0.5 text-xs text-ink-secondary">
-                Thiết lập định danh đơn vị, múi giờ chuẩn hóa nhật ký và chính sách lưu trữ.
-              </p>
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold text-ink">
+                  Thông tin tổ chức &amp; Vận hành
+                </h2>
+                <p className="mt-0.5 text-xs text-ink-secondary">
+                  Thiết lập định danh đơn vị, múi giờ chuẩn hóa nhật ký và chính sách lưu trữ.
+                </p>
+              </div>
+              {settingsLoading && (
+                <span className="text-xs text-ink-muted">Đang tải cấu hình...</span>
+              )}
             </div>
 
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">

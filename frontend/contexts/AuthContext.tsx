@@ -117,9 +117,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       const task = (async () => {
         try {
-          const res = await apiClient.get<ProfileResponse>('/auth/profile', {
-            mockFallback: false,
-          });
+          const res = await apiClient.get<ProfileResponse>('/auth/profile');
           if (!mountedRef.current || requestEpochRef.current !== epoch) return;
 
           const profile = res.data;
