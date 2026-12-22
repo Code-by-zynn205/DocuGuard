@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 # Multi-stage Hardened Production Dockerfile — DocuGuard Frontend (Next.js 16)
 
-FROM node:22-alpine AS builder
+FROM node:25-alpine AS builder
 WORKDIR /app
 
 ARG NEXT_PUBLIC_API_URL=http://localhost:3001
@@ -14,7 +14,7 @@ RUN npm ci
 COPY . .
 RUN npm run build
 
-FROM node:22-alpine AS runner
+FROM node:25-alpine AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production
