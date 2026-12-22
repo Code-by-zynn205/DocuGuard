@@ -69,6 +69,10 @@ export class AuditService {
     const rawEntityType = (meta.rawEntityType as string | undefined) ?? plain.entityType;
     const mappedEntityType = rawEntityType === 'workflow' ? 'automation' : rawEntityType;
 
+    const resolvedEmail =
+      (meta.actorEmail as string | undefined) ?? plain.userEmail ?? undefined;
+    const resolvedRole = plain.userRole ?? plain.actorRole ?? undefined;
+
     return {
       _id: String(plain._id),
       action: (meta.rawAction as string | undefined) ?? plain.action,
@@ -84,9 +88,11 @@ export class AuditService {
         plain.actorName ??
         plain.userEmail ??
         'Hệ thống DocuGuard',
-      actorEmail:
-        (meta.actorEmail as string | undefined) ?? plain.userEmail ?? undefined,
-      actorRole: plain.userRole ?? plain.actorRole,
+      actorEmail: resolvedEmail,
+      actorRole: resolvedRole,
+      userEmail: resolvedEmail,
+      userRole: resolvedRole,
+      status: plain.status === 'failure' ? 'failure' : 'success',
       severity:
         (meta.severity as 'info' | 'warning' | 'critical' | undefined) ??
         this.inferSeverity(String(plain.action || '')),

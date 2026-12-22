@@ -185,7 +185,7 @@ export class IncidentsService {
 
     return this.incidentModel
       .find(filter)
-      .populate('documentId', 'title originalFileName department isConfidential healthScore healthStatus integrityStatus uploadedBy ownerEmail visibility sharedWith')
+      .populate('documentId', 'title originalFileName department isConfidential fileHash healthScore healthStatus healthDeductions integrityStatus uploadedBy ownerEmail visibility sharedWith')
       .populate('assignedTo', 'fullName email')
       .sort({ createdAt: -1 })
       .exec();

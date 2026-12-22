@@ -29,7 +29,7 @@ export class DashboardService {
       { $match: activeBaseFilter },
       { $group: { _id: null, avgScore: { $avg: '$healthScore' } } },
     ]);
-    const averageHealthScore = healthAggregate.length > 0 ? Math.round(healthAggregate[0].avgScore) : 100;
+    const averageHealthScore = healthAggregate.length > 0 ? Math.round(healthAggregate[0].avgScore) : 0;
 
     // Lọc sự cố theo tập tài liệu người dùng có quyền truy cập (người dùng thường KHÔNG thấy sự cố hệ thống không gắn tài liệu của họ)
     let incidentScopeFilter: Record<string, unknown> = {};
