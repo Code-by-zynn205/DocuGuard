@@ -41,4 +41,20 @@ export class HealthScannerController {
   ) {
     return this.healthScannerService.runFullScan(triggerSource || 'manual', user);
   }
+
+  @Post('watch')
+  async runContinuousWatch(
+    @Body()
+    body?: {
+      triggerSource?: string;
+      dispatchViaN8n?: boolean;
+      includeDriveDiscovery?: boolean;
+    },
+  ) {
+    return this.healthScannerService.runContinuousIntegrityWatch({
+      triggerSource: body?.triggerSource || 'n8n_continuous_watch',
+      dispatchViaN8n: body?.dispatchViaN8n ?? true,
+      includeDriveDiscovery: body?.includeDriveDiscovery ?? true,
+    });
+  }
 }

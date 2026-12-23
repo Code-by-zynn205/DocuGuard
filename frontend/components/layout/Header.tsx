@@ -23,6 +23,7 @@ import {
   AUTH_CHANGE_EVENT,
   clearAuthSession,
   DOCUGUARD_SYNC_EVENT,
+  emitDataSync,
   getAuthUser,
   getUserInitials,
   type AuthSessionUser,
@@ -66,10 +67,10 @@ export function Header({ onMenuClick }: HeaderProps) {
 
   const notificationsRef = useRef<HTMLDivElement | null>(null);
   const profileRef = useRef<HTMLDivElement | null>(null);
+  const seenOpenIncidentIdsRef = useRef<Set<string> | null>(null);
 
   const {
     data: healthData,
-    isMock: isMockHealth,
     refetch: refetchHealth,
   } = useApi<SystemHealthCheck>('/health');
   const { data: incidentsData, refetch: refetchIncidents } =
@@ -112,22 +113,43 @@ export function Header({ onMenuClick }: HeaderProps) {
 
   const currentUser = authUser ?? fallbackUser;
 
-  // Đồng bộ tức thì khi có thao tác sửa/khôi phục/quét tài liệu + kiểm tra định kỳ mỗi 30 giây
+  // Đồng bộ tức thì khi có thao tác sửa/khôi phục/quét tài liệu, khi chuyển tab về DocuGuard và định kỳ mỗi 10 giây
   useEffect(() => {
     const handleDataSync = () => {
       void refetchIncidents();
       void refetchHealth();
     };
-    window.addEventListener(DOCUGUARD_SYNC_EVENT, handleDataSync);
-
-    const interval = setInterval(() => {
-      void refetchHealth();
+    const handleTabReturn = () => {
+      if (document.visibilityState === 'visible') {
+        void refetchIncidents();
+      }
+    };
+    const handleWindowFocus = () => {
       void refetchIncidents();
+    };
+
+    window.addEventListener(DOCUGUARD_SYNC_EVENT, handleDataSync);
+    window.addEventListener('focus', handleWindowFocus);
+    document.addEventListener('visibilitychange', handleTabReturn);
+
+    const incidentsInterval = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void refetchIncidents();
+      }
+    }, 10_000);
+
+    const healthInterval = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void refetchHealth();
+      }
     }, 30_000);
 
     return () => {
       window.removeEventListener(DOCUGUARD_SYNC_EVENT, handleDataSync);
-      clearInterval(interval);
+      window.removeEventListener('focus', handleWindowFocus);
+      document.removeEventListener('visibilitychange', handleTabReturn);
+      clearInterval(incidentsInterval);
+      clearInterval(healthInterval);
     };
   }, [refetchHealth, refetchIncidents]);
 
@@ -204,16 +226,35 @@ export function Header({ onMenuClick }: HeaderProps) {
     [incidentsData],
   );
 
+  // Phát hiện sự cố mới từ luồng giám sát tự động 24/7 (Drive / Ổ đĩa) -> bật cảnh báo Toast + đồng bộ toàn trang tức thì
+  useEffect(() => {
+    if (!incidentsData) return;
+    const currentOpenIds = new Set(openIncidents.map((inc) => inc._id));
+
+    if (seenOpenIncidentIdsRef.current === null) {
+      seenOpenIncidentIdsRef.current = currentOpenIds;
+      return;
+    }
+
+    const newlyOpened = openIncidents.filter(
+      (inc) => !seenOpenIncidentIdsRef.current?.has(inc._id),
+    );
+    seenOpenIncidentIdsRef.current = currentOpenIds;
+
+    if (newlyOpened.length > 0) {
+      const first = newlyOpened[0];
+      toast.warning(
+        newlyOpened.length === 1
+          ? `Phát hiện cảnh báo mới (${first.incidentCode})`
+          : `Phát hiện ${newlyOpened.length} cảnh báo toàn vẹn mới`,
+        first.title,
+      );
+      emitDataSync('remote-incident-detected');
+    }
+  }, [incidentsData, openIncidents, toast]);
+
   const systemStatus = useMemo(() => {
     if (healthData?.status === 'ok') {
-      if (isMockHealth) {
-        return {
-          fullLabel: 'Chế độ thử',
-          compactLabel: 'Chế độ thử',
-          dotClass: 'bg-brand',
-          pillClass: 'bg-brand-soft border-brand-border text-brand-text',
-        };
-      }
       return {
         fullLabel: 'Hệ thống ổn định',
         compactLabel: 'Ổn định',
@@ -237,11 +278,11 @@ export function Header({ onMenuClick }: HeaderProps) {
       dotClass: 'bg-ink-muted',
       pillClass: 'bg-surface-muted border-border-subtle text-ink-secondary',
     };
-  }, [healthData?.status, isMockHealth]);
+  }, [healthData?.status]);
 
   return (
     <>
-      <header className="sticky top-0 z-20 flex h-16 w-full shrink-0 items-center justify-between gap-2.5 border-b border-border-subtle bg-surface-subtle/95 px-4 xl:px-6 backdrop-blur-md transition-colors">
+      <header className="sticky top-0 z-20 flex h-16 w-full shrink-0 items-center justify-between gap-2.5 border-b border-border-subtle bg-surface/95 px-4 xl:px-6 backdrop-blur-md transition-colors">
         {/* Bên trái: Nút mở menu di động + Đường dẫn trang */}
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
           {onMenuClick && (
@@ -299,7 +340,7 @@ export function Header({ onMenuClick }: HeaderProps) {
             type="button"
             onClick={() => setCommandOpen(true)}
             aria-label="Mở Tìm kiếm nhanh (Ctrl+K)"
-            className="hidden md:flex h-9 w-44 xl:w-56 items-center justify-between rounded-lg border border-border-strong bg-surface-hover px-2.5 text-[13px] text-ink-secondary hover:border-border-strong hover:bg-surface-muted transition-colors cursor-pointer"
+            className="hidden md:flex h-9 w-44 xl:w-56 items-center justify-between rounded-lg border border-border-subtle bg-surface-subtle px-2.5 text-[13px] text-ink-secondary hover:border-border-strong hover:bg-surface-hover transition-colors cursor-pointer"
           >
             <span className="flex items-center gap-2 truncate">
               <Search className="h-3.5 w-3.5 shrink-0 text-ink-muted" />

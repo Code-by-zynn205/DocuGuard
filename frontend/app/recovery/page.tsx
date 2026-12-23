@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -22,7 +22,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { useApi } from '@/hooks/useApi';
 import { useToast } from '@/hooks/useToast';
 import { apiClient, normalizeApiError } from '@/lib/api';
-import { emitDataSync } from '@/lib/auth';
+import { DOCUGUARD_SYNC_EVENT, emitDataSync } from '@/lib/auth';
 import type { Document, RecoveryPoint } from '@/types';
 
 const RESTORE_PIPELINE_STEPS = [
@@ -71,13 +71,15 @@ export default function RecoveryPage() {
   const {
     data: fetchedRecoveries,
     loading,
-    isMock,
     refetch,
   } = useApi<RecoveryPoint[]>('/recovery');
 
-  const [recoveryOverrides, setRecoveryOverrides] = useState<
-    Record<string, RecoveryPoint>
-  >({});
+  useEffect(() => {
+    const onSync = () => void refetch();
+    window.addEventListener(DOCUGUARD_SYNC_EVENT, onSync);
+    return () => window.removeEventListener(DOCUGUARD_SYNC_EVENT, onSync);
+  }, [refetch]);
+
   const [activeSnapshot, setActiveSnapshot] = useState<RecoveryPoint | null>(
     null,
   );
@@ -96,13 +98,11 @@ export default function RecoveryPage() {
 
   const snapshots = useMemo(() => {
     const base = fetchedRecoveries ?? [];
-    return base
-      .map((item) => recoveryOverrides[item._id] ?? item)
-      .sort(
-        (a, b) =>
-          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-      );
-  }, [fetchedRecoveries, recoveryOverrides]);
+    return [...base].sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    );
+  }, [fetchedRecoveries]);
 
   const filteredSnapshots = useMemo(() => {
     if (snapshotFilter === 'all') return snapshots;
@@ -145,25 +145,18 @@ export default function RecoveryPage() {
     setModalStep('executing');
     setPipelineStage(0);
 
-    await new Promise((r) => setTimeout(r, 550));
-    setPipelineStage(1);
-
-    await new Promise((r) => setTimeout(r, 550));
-    setPipelineStage(2);
-
     const docId = getDocumentId(activeSnapshot.documentId);
     try {
+      setPipelineStage(1);
       if (activeSnapshot.status === 'pending_approval') {
         await apiClient.post(
           `/recovery/${activeSnapshot._id}/approve`,
           { approvalNotes: restoreReason },
-          { mockFallback: false },
         );
       } else {
         await apiClient.post(
           `/documents/${docId}/recover`,
           { reason: restoreReason },
-          { mockFallback: false },
         );
       }
     } catch (err) {
@@ -175,29 +168,15 @@ export default function RecoveryPage() {
       return;
     }
 
-    await new Promise((r) => setTimeout(r, 350));
-    setPipelineStage(3);
-
-    await new Promise((r) => setTimeout(r, 300));
+    setPipelineStage(2);
+    const freshList = await refetch();
+    emitDataSync('recovery-completed');
     setPipelineStage(4);
 
-    await refetch();
-    emitDataSync('recovery-completed');
+    const updatedSnapshot =
+      freshList?.find((item) => item._id === activeSnapshot._id) ??
+      activeSnapshot;
 
-    const now = new Date().toISOString();
-    const updatedSnapshot: RecoveryPoint = {
-      ...activeSnapshot,
-      status: 'completed',
-      reason: restoreReason,
-      restoredAt: now,
-      verifiedAfterRestore: true,
-      updatedAt: now,
-    };
-
-    setRecoveryOverrides((prev) => ({
-      ...prev,
-      [activeSnapshot._id]: updatedSnapshot,
-    }));
     setActiveSnapshot(updatedSnapshot);
     setModalStep('done');
     toast.success(
@@ -218,11 +197,6 @@ export default function RecoveryPage() {
             <h1 className="text-2xl font-bold tracking-tight text-ink">
               Khôi phục dữ liệu
             </h1>
-            {isMock && (
-              <Badge status="active" showDot>
-                Chế độ thử
-              </Badge>
-            )}
           </div>
           <p className="mt-1 text-sm text-ink-secondary">
             Quản lý các điểm khôi phục theo mốc thời gian với xác thực 2 bước và hậu kiểm SHA-256.
@@ -365,9 +339,11 @@ export default function RecoveryPage() {
                           <span className="font-mono text-xs font-bold text-brand-text">
                             {point.recoveryCode ?? point._id}
                           </span>
-                          <Badge status="intact" showDot>
-                            Đã xác minh SHA-256
-                          </Badge>
+                          {Boolean(point.sourceBackupHash) && (
+                            <Badge status="intact" showDot>
+                              Đã xác minh SHA-256
+                            </Badge>
+                          )}
                           <Badge
                             status={point.status}
                             showDot
@@ -406,7 +382,7 @@ export default function RecoveryPage() {
                           <div>
                             <span className="text-ink-muted">Phòng ban: </span>
                             <span className="font-medium text-ink">
-                              {point.department ?? 'Hệ thống'}
+                              {point.department || '—'}
                             </span>
                           </div>
                         </div>
