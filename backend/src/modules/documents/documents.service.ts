@@ -25,6 +25,8 @@ import { N8nClient } from '../../integrations/n8n/n8n.client.js';
 import { AuditService } from '../audit/audit.service.js';
 import { GoogleWorkspaceService } from '../google/google-workspace.service.js';
 import { CreateDocumentDto, UpdateDocumentHealthDto } from './dto/create-document.dto.js';
+import { OcrService } from './ocr.service.js';
+import { extractTextFromPdfBuffer } from './pdf-intelligence.service.js';
 import {
   classifyDocumentByRules,
   classifyDocumentSmart,
@@ -56,6 +58,7 @@ export class DocumentsService {
     @Optional() private readonly auditService?: AuditService,
     @Optional() private readonly googleWorkspace?: GoogleWorkspaceService,
     @Optional() @InjectConnection() private readonly connection?: Connection,
+    @Optional() private readonly ocrService?: OcrService,
   ) {
     this.storageDir = path.resolve(process.cwd(), appConfig.documentStoragePath);
     this.backupDir = path.resolve(this.storageDir, '..', 'backups');
@@ -908,9 +911,10 @@ export class DocumentsService {
 
     let backupHash = doc.backupHash || doc.fileHash;
     let restoredSize = doc.fileSize;
+    let backupBuffer: Buffer | null = null;
 
     if (fs.existsSync(localBackupPath)) {
-      const backupBuffer = fs.readFileSync(localBackupPath);
+      backupBuffer = fs.readFileSync(localBackupPath);
       backupHash = crypto.createHash('sha256').update(backupBuffer).digest('hex');
       const targetPath = doc.filePath.startsWith('/app/')
         ? path.resolve(this.storageDir, path.basename(doc.filePath))
@@ -922,14 +926,43 @@ export class DocumentsService {
       throw new BadRequestException('Không tìm thấy bản sao lưu an toàn của tài liệu này trên máy chủ');
     } else {
       this.logger.warn(
-        `Không tìm thấy file backup vật lý (${localBackupPath}), khôi phục trạng thái bản ghi seeded cho ${doc.title}`,
+        `Không tìm thấy file backup vật lý (${localBackupPath}), đồng bộ trạng thái tệp từ siêu dữ liệu sao lưu cho ${doc.title}`,
       );
+    }
+
+    const nextMeta: Record<string, unknown> = {
+      ...((doc.metadata ?? {}) as Record<string, unknown>),
+      lastAlertedTamperMarker: undefined,
+      lastTamperSource: undefined,
+    };
+
+    // Nếu tài liệu đồng bộ từ Google Drive và có bản sao lưu sạch -> ghi đè bản gốc sạch trở lại Google Drive luôn!
+    if (doc.driveFileId && backupBuffer && this.googleWorkspace) {
+      const driveRestore = await this.googleWorkspace.restoreFileContentToDrive(
+        doc.driveFileId,
+        backupBuffer,
+        doc.mimeType,
+        {
+          userId: doc.uploadedBy ? String(doc.uploadedBy) : undefined,
+          email: doc.ownerEmail,
+        },
+      );
+      if (driveRestore.updated) {
+        if (driveRestore.modifiedTime) nextMeta.driveModifiedTime = driveRestore.modifiedTime;
+        if (driveRestore.md5Checksum) nextMeta.driveMd5Checksum = driveRestore.md5Checksum;
+        if (driveRestore.headRevisionId) nextMeta.driveHeadRevisionId = driveRestore.headRevisionId;
+        this.logger.log(`Đã khôi phục bản gốc sạch cho "${doc.title}" lên cả Google Drive.`);
+      } else {
+        this.logger.debug(`Không thể ghi đè trực tiếp Google Drive cho "${doc.title}": ${driveRestore.reason}`);
+      }
     }
 
     doc.fileHash = backupHash;
     doc.fileSize = restoredSize;
     doc.integrityStatus = IntegrityStatus.INTACT;
     doc.isMissing = false;
+    doc.metadata = nextMeta;
+    doc.markModified('metadata');
 
     const health = this.calculateHealthScore({
       description: doc.description,
@@ -1061,8 +1094,34 @@ export class DocumentsService {
 
     let newHash = doc.fileHash;
     let newSize = doc.fileSize;
+    const nextMeta: Record<string, unknown> = {
+      ...((doc.metadata ?? {}) as Record<string, unknown>),
+      lastAlertedTamperMarker: undefined,
+      lastTamperSource: undefined,
+    };
 
-    if (fs.existsSync(localFilePath)) {
+    // Nếu tài liệu liên kết Google Drive -> ưu tiên kéo bản mới nhất từ Google Drive để niêm phong đồng bộ 100%
+    let resealedFromDrive = false;
+    if (doc.driveFileId && this.googleWorkspace) {
+      const latestDrive = await this.googleWorkspace.pullLatestDriveFile(doc.driveFileId, {
+        userId: doc.uploadedBy ? String(doc.uploadedBy) : undefined,
+        email: doc.ownerEmail,
+      });
+      if (latestDrive) {
+        newHash = crypto.createHash('sha256').update(latestDrive.buffer).digest('hex');
+        newSize = latestDrive.buffer.length;
+        fs.mkdirSync(path.dirname(localFilePath), { recursive: true });
+        fs.writeFileSync(localFilePath, latestDrive.buffer);
+        fs.mkdirSync(path.dirname(backupFilePath), { recursive: true });
+        fs.writeFileSync(backupFilePath, latestDrive.buffer);
+        if (latestDrive.modifiedTime) nextMeta.driveModifiedTime = latestDrive.modifiedTime;
+        if (latestDrive.md5Checksum) nextMeta.driveMd5Checksum = latestDrive.md5Checksum;
+        if (latestDrive.headRevisionId) nextMeta.driveHeadRevisionId = latestDrive.headRevisionId;
+        resealedFromDrive = true;
+      }
+    }
+
+    if (!resealedFromDrive && fs.existsSync(localFilePath)) {
       const currentBuffer = fs.readFileSync(localFilePath);
       newHash = crypto.createHash('sha256').update(currentBuffer).digest('hex');
       newSize = currentBuffer.length;
@@ -1077,6 +1136,8 @@ export class DocumentsService {
     doc.currentVersion = (doc.currentVersion || 1) + 1;
     doc.integrityStatus = IntegrityStatus.INTACT;
     doc.isMissing = false;
+    doc.metadata = nextMeta;
+    doc.markModified('metadata');
 
     const health = this.calculateHealthScore({
       description: doc.description,
@@ -1398,6 +1459,12 @@ export class DocumentsService {
         doc.healthScore = health.score;
         doc.healthStatus = health.status;
         doc.healthDeductions = health.deductions;
+        doc.metadata = {
+          ...((doc.metadata ?? {}) as Record<string, unknown>),
+          lastAlertedTamperMarker: newHash,
+          lastTamperSource: 'web_edit',
+        };
+        doc.markModified('metadata');
         changes.push('thay đổi nội dung (lệch SHA-256 so với bản gốc)');
 
         const incident = await this.upsertOpenIntegrityIncident({
@@ -1446,6 +1513,7 @@ export class DocumentsService {
             incidentCode,
             recoveryId,
             recoveryCode,
+            approvalToken: recovery.approvalToken,
             documentId: doc._id.toString(),
             title: doc.title,
             originalFileName: doc.originalFileName,
@@ -1454,6 +1522,7 @@ export class DocumentsService {
             actorEmail,
             ownerEmail: alertRecipient,
             severity: 'critical',
+            source: 'web_edit',
             autoRecover,
           })
           .then((delivered) => {
@@ -1576,26 +1645,118 @@ export class DocumentsService {
   }
 
   private readSnippetSafe(doc: DocumentDocument): string {
+    const parts: string[] = [];
     const mime = (doc.mimeType || '').toLowerCase();
     const isTextLike =
       mime.startsWith('text/') ||
       mime.includes('json') ||
       /\.(txt|md|csv|json)$/i.test(doc.originalFileName || '');
-    if (!isTextLike) return '';
 
+    if (isTextLike) {
+      const candidates = [
+        doc.filePath,
+        path.resolve(this.storageDir, path.basename(doc.filePath || '')),
+      ].filter((p): p is string => Boolean(p));
+
+      const localPath = candidates.find((p) => fs.existsSync(p));
+      if (localPath) {
+        try {
+          const textContent = fs.readFileSync(localPath, 'utf-8').slice(0, 800).trim();
+          if (textContent) parts.push(textContent);
+        } catch {
+          // ignore read error
+        }
+      }
+    }
+
+    const ocrText =
+      typeof doc.metadata?.ocrText === 'string' ? doc.metadata.ocrText.trim() : '';
+    if (ocrText) {
+      parts.push(ocrText.slice(0, 1200));
+    }
+
+    return parts.join('\n').slice(0, 1500);
+  }
+
+  /**
+   * Chạy OCR cục bộ (Tesseract) cho tài liệu ảnh chụp hoặc PDF scan, lưu kết quả vào metadata.ocrText
+   */
+  async runOcrForDocument(
+    id: string,
+    user?: DocumentViewer,
+    options?: { force?: boolean },
+  ) {
+    const doc = await this.findOne(id, user);
     const candidates = [
       doc.filePath,
       path.resolve(this.storageDir, path.basename(doc.filePath || '')),
+      doc.backupFilePath,
+      path.resolve(this.backupDir, path.basename(doc.backupFilePath || '')),
     ].filter((p): p is string => Boolean(p));
 
     const localPath = candidates.find((p) => fs.existsSync(p));
-    if (!localPath) return '';
-
-    try {
-      return fs.readFileSync(localPath, 'utf-8').slice(0, 800);
-    } catch {
-      return '';
+    if (!localPath) {
+      throw new NotFoundException('Tệp vật lý không tồn tại trên hệ thống để chạy OCR');
     }
+
+    const isPdf =
+      (doc.mimeType || '').toLowerCase().includes('pdf') ||
+      /\.pdf$/i.test(doc.originalFileName || '');
+
+    if (isPdf && !options?.force) {
+      try {
+        const buffer = fs.readFileSync(localPath);
+        const nativeText = extractTextFromPdfBuffer(buffer).trim();
+        if (nativeText.length >= 40) {
+          const ocrAvailable = this.ocrService ? await this.ocrService.isAvailable() : false;
+          return {
+            documentId: doc._id.toString(),
+            ocrText: nativeText,
+            charCount: nativeText.length,
+            engine: 'pdf-native',
+            pagesProcessed: 1,
+            usedOcr: false,
+            ocrAvailable,
+          };
+        }
+      } catch {
+        // fallback sang OCR
+      }
+    }
+
+    if (!this.ocrService) {
+      return {
+        documentId: doc._id.toString(),
+        ocrText: '',
+        charCount: 0,
+        engine: 'unavailable',
+        pagesProcessed: 0,
+        usedOcr: false,
+        ocrAvailable: false,
+      };
+    }
+
+    const res = await this.ocrService.extractTextForFile(localPath, doc.mimeType);
+    if (res.text) {
+      doc.metadata = {
+        ...(doc.metadata || {}),
+        ocrText: res.text.slice(0, 12000),
+        ocrAt: new Date().toISOString(),
+        ocrEngine: res.engine,
+      };
+      doc.markModified('metadata');
+      await doc.save();
+    }
+
+    return {
+      documentId: doc._id.toString(),
+      ocrText: res.text,
+      charCount: res.text.length,
+      engine: res.engine,
+      pagesProcessed: res.pagesProcessed,
+      usedOcr: res.usedOcr,
+      ocrAvailable: res.ocrAvailable,
+    };
   }
 
   /**

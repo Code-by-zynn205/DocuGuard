@@ -16,8 +16,11 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3001
 
-# Tạo thư mục lưu trữ tài liệu thuộc quyền non-root user 'node'
-RUN mkdir -p /app/storage/documents && chown -R node:node /app
+# Cài đặt công cụ OCR cục bộ (Tesseract tiếng Việt + Anh) và Poppler chuyển PDF sang ảnh
+RUN apk add --no-cache tesseract-ocr tesseract-ocr-data-vie tesseract-ocr-data-eng poppler-utils
+
+# Tạo thư mục lưu trữ tài liệu & sao lưu thuộc quyền non-root user 'node'
+RUN mkdir -p /app/storage/documents /app/storage/backups && chown -R node:node /app
 
 COPY --from=builder --chown=node:node /app/package*.json ./
 COPY --from=builder --chown=node:node /app/node_modules ./node_modules

@@ -78,6 +78,18 @@ export class DocumentsController {
   }
 
   /**
+   * Trích xuất văn bản OCR cục bộ (Tesseract) cho tài liệu ảnh chụp hoặc PDF scan
+   */
+  @Post(':id/ocr')
+  async runOcr(
+    @Param('id') id: string,
+    @Body('force') force?: boolean,
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
+    return this.documentsService.runOcrForDocument(id, user, { force: Boolean(force) });
+  }
+
+  /**
    * Endpoint cho n8n WF-01 (IDRAS-style Auto-Organize): đọc metadata + snippet để n8n phân nhánh AI/Switch
    */
   @Get(':id/classify-context')
