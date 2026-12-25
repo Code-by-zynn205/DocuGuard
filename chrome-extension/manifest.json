@@ -1,17 +1,21 @@
 {
   "manifest_version": 3,
   "name": "DocuGuard Smart Web Clipper AI",
-  "version": "1.0.0",
-  "description": "Bôi đen đoạn dữ liệu khi lướt Google hoặc Facebook để AI tự động phân loại, niêm phong SHA-256 và lưu vào DocuGuard + Google Drive.",
+  "version": "2.0.0",
+  "description": "Bôi đen đoạn dữ liệu khi lướt Facebook, Google hoặc bất kỳ trang web nào để AI tự động phân loại, niêm phong SHA-256 và lưu vào DocuGuard + Google Drive.",
   "permissions": [
     "contextMenus",
     "storage",
     "activeTab",
-    "scripting"
+    "scripting",
+    "tabs"
   ],
   "host_permissions": [
+    "http://localhost:3000/*",
     "http://localhost:3001/*",
-    "http://localhost:5678/*",
+    "http://localhost:8080/*",
+    "http://127.0.0.1:3000/*",
+    "http://127.0.0.1:3001/*",
     "https://*/*"
   ],
   "background": {
@@ -26,7 +30,6 @@
   ],
   "action": {
     "default_popup": "popup.html",
-    "default_title": "DocuGuard Web Clipper AI"
+    "default_title": "DocuGuard Smart Web Clipper AI"
   }
 }
-

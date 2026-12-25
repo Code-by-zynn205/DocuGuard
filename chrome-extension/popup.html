@@ -2,98 +2,508 @@
 <html lang="vi">
   <head>
     <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>DocuGuard Web Clipper AI</title>
     <style>
-      body {
-        width: 340px;
-        margin: 0;
-        padding: 16px;
-        background: #0f172a;
-        color: #f8fafc;
-        font-family: system-ui, -apple-system, sans-serif;
+      :root {
+        --bg: #f8fafc;
+        --surface: #ffffff;
+        --surface-muted: #f1f5f9;
+        --border: #e2e8f0;
+        --border-strong: #cbd5e1;
+        --ink: #0f172a;
+        --ink-secondary: #475569;
+        --ink-muted: #64748b;
+        --brand: #0284c7;
+        --brand-hover: #0369a1;
+        --brand-soft: #e0f2fe;
+        --success-bg: #ecfdf5;
+        --success-border: #a7f3d0;
+        --success-text: #047857;
+        --warning-bg: #fffbeb;
+        --warning-border: #fde68a;
+        --warning-text: #b45309;
+        --danger-bg: #fef2f2;
+        --danger-border: #fecaca;
+        --danger-text: #b91c1c;
       }
-      h1 {
-        font-size: 15px;
-        margin: 0 0 4px;
-        color: #38bdf8;
-      }
-      p.sub {
-        font-size: 11px;
-        color: #94a3b8;
-        margin: 0 0 12px;
-      }
-      label {
-        display: block;
-        font-size: 11px;
-        font-weight: 600;
-        margin: 8px 0 4px;
-        color: #cbd5e1;
-      }
-      input[type="text"],
-      input[type="email"] {
-        width: 100%;
+
+      * {
         box-sizing: border-box;
-        padding: 8px 10px;
-        border-radius: 8px;
-        border: 1px solid #334155;
-        background: #020617;
-        color: #f8fafc;
-        font-size: 12px;
       }
-      .row {
+
+      body {
+        width: 364px;
+        margin: 0;
+        padding: 14px;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        font-size: 13px;
+        line-height: 1.4;
+      }
+
+      .header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 12px;
+      }
+
+      .brand {
         display: flex;
         align-items: center;
         gap: 8px;
-        margin-top: 10px;
-        font-size: 12px;
       }
-      button {
-        width: 100%;
-        margin-top: 12px;
-        padding: 9px 12px;
-        border: none;
-        border-radius: 8px;
-        background: linear-gradient(135deg, #0284c7, #06b6d4);
-        color: #fff;
+
+      .brand-icon {
+        width: 32px;
+        height: 32px;
+        border-radius: 9px;
+        background: linear-gradient(135deg, #0284c7, #0ea5e9);
+        color: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 16px;
+        box-shadow: 0 2px 6px rgba(2, 132, 199, 0.25);
+      }
+
+      .brand h1 {
+        margin: 0;
+        font-size: 14px;
         font-weight: 700;
+        color: var(--ink);
+      }
+
+      .brand p {
+        margin: 1px 0 0;
+        font-size: 11px;
+        color: var(--ink-muted);
+      }
+
+      .version-pill {
+        font-size: 10px;
+        font-weight: 600;
+        color: var(--ink-muted);
+        background: var(--surface-muted);
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: 2px 7px;
+      }
+
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 12px;
+        margin-bottom: 10px;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+      }
+
+      .status-card {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .status-info {
+        min-width: 0;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .dot {
+        width: 9px;
+        height: 9px;
+        border-radius: 999px;
+        flex-shrink: 0;
+      }
+
+      .dot.connected {
+        background: #10b981;
+        box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+      }
+
+      .dot.disconnected {
+        background: #f59e0b;
+        box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.2);
+      }
+
+      .status-title {
         font-size: 12px;
+        font-weight: 700;
+        color: var(--ink);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 215px;
+      }
+
+      .status-sub {
+        font-size: 11px;
+        color: var(--ink-muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 215px;
+      }
+
+      .section-title {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--ink-muted);
+        margin: 0 0 8px;
+      }
+
+      .divider {
+        height: 1px;
+        background: var(--border);
+        margin: 10px 0;
+      }
+
+      label.field-label {
+        display: block;
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--ink-secondary);
+        margin: 0 0 4px;
+      }
+
+      input[type='text'],
+      input[type='email'],
+      input[type='password'] {
+        width: 100%;
+        padding: 8px 10px;
+        border-radius: 8px;
+        border: 1px solid var(--border-strong);
+        background: var(--surface);
+        color: var(--ink);
+        font-size: 12px;
+        outline: none;
+        transition: border-color 0.15s, box-shadow 0.15s;
+      }
+
+      input:focus {
+        border-color: var(--brand);
+        box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.12);
+      }
+
+      .input-row {
+        display: flex;
+        gap: 6px;
+        align-items: stretch;
+      }
+
+      .input-row input {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 8px 12px;
+        border-radius: 8px;
+        border: 1px solid transparent;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 0.15s, border-color 0.15s, opacity 0.15s;
+      }
+
+      .btn:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+
+      .btn-full {
+        width: 100%;
+      }
+
+      .btn-primary {
+        background: linear-gradient(135deg, #0284c7, #0ea5e9);
+        color: #ffffff;
+        box-shadow: 0 2px 6px rgba(2, 132, 199, 0.22);
+      }
+
+      .btn-primary:hover:not(:disabled) {
+        background: linear-gradient(135deg, #0369a1, #0284c7);
+      }
+
+      .btn-clip {
+        background: linear-gradient(135deg, #0f172a, #1e293b);
+        color: #ffffff;
+        padding: 10px 14px;
+        font-size: 12.5px;
+      }
+
+      .btn-clip:hover:not(:disabled) {
+        background: linear-gradient(135deg, #1e293b, #334155);
+      }
+
+      .btn-secondary {
+        background: var(--surface-muted);
+        color: var(--ink);
+        border-color: var(--border-strong);
+      }
+
+      .btn-secondary:hover:not(:disabled) {
+        background: #e2e8f0;
+      }
+
+      .btn-ghost-danger {
+        background: var(--danger-bg);
+        color: var(--danger-text);
+        border-color: var(--danger-border);
+        padding: 5px 9px;
+        font-size: 11px;
+        flex-shrink: 0;
+      }
+
+      .btn-ghost-danger:hover:not(:disabled) {
+        background: #fee2e2;
+      }
+
+      .btn-sm {
+        padding: 6px 10px;
+        font-size: 11.5px;
+        white-space: nowrap;
+      }
+
+      .hint {
+        margin: 5px 0 0;
+        font-size: 11px;
+        color: var(--ink-muted);
+      }
+
+      .check-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 8px;
+        font-size: 12px;
+        color: var(--ink-secondary);
+        cursor: pointer;
+        user-select: none;
+      }
+
+      .check-row input[type='checkbox'] {
+        width: 15px;
+        height: 15px;
+        accent-color: var(--brand);
         cursor: pointer;
       }
-      button.secondary {
-        background: #1e293b;
-        border: 1px solid #334155;
+
+      details.auth-details {
+        margin-top: 8px;
+        border: 1px solid var(--border);
+        border-radius: 9px;
+        padding: 8px 10px;
+        background: var(--bg);
       }
-      #status {
-        margin-top: 10px;
+
+      details.auth-details summary {
+        font-size: 11.5px;
+        font-weight: 600;
+        color: var(--ink-secondary);
+        cursor: pointer;
+        user-select: none;
+      }
+
+      .login-form {
+        margin-top: 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+      }
+
+      .toggle-auth-link {
+        margin-top: 6px;
+        background: none;
+        border: none;
+        padding: 0;
         font-size: 11px;
-        color: #34d399;
+        font-weight: 600;
+        color: var(--brand);
+        cursor: pointer;
+      }
+
+      .toggle-auth-link:hover {
+        text-decoration: underline;
+      }
+
+      .hidden {
+        display: none !important;
+      }
+
+      #status {
+        margin-top: 8px;
+        padding: 8px 10px;
+        border-radius: 9px;
+        font-size: 11.5px;
+        font-weight: 500;
+        line-height: 1.4;
+        display: none;
+      }
+
+      #status.visible {
+        display: block;
+      }
+
+      #status.info {
+        background: var(--brand-soft);
+        border: 1px solid #bae6fd;
+        color: #0369a1;
+      }
+
+      #status.success {
+        background: var(--success-bg);
+        border: 1px solid var(--success-border);
+        color: var(--success-text);
+      }
+
+      #status.warning {
+        background: var(--warning-bg);
+        border: 1px solid var(--warning-border);
+        color: var(--warning-text);
+      }
+
+      #status.error {
+        background: var(--danger-bg);
+        border: 1px solid var(--danger-border);
+        color: var(--danger-text);
       }
     </style>
   </head>
   <body>
-    <h1>🛡️ DocuGuard Web Clipper AI</h1>
-    <p class="sub">Bôi đen văn bản trên Google / Facebook để phân loại &amp; lưu tự động.</p>
-
-    <label for="userEmail">Gmail nhận &amp; đồng bộ Drive</label>
-    <input id="userEmail" type="email" placeholder="example@gmail.com" />
-
-    <label for="apiBaseUrl">DocuGuard Backend URL</label>
-    <input id="apiBaseUrl" type="text" value="http://localhost:3001" />
-
-    <div class="row">
-      <input id="saveToDrive" type="checkbox" checked />
-      <span>Tự động lưu vào Google Drive</span>
-    </div>
-    <div class="row">
-      <input id="notifyGmail" type="checkbox" />
-      <span>Luôn gửi Gmail tóm tắt khi lưu</span>
+    <div class="header">
+      <div class="brand">
+        <div class="brand-icon">🛡️</div>
+        <div>
+          <h1>DocuGuard Web Clipper AI</h1>
+          <p>Lưu nhanh nội dung từ Facebook, Google &amp; Web</p>
+        </div>
+      </div>
+      <span class="version-pill">v2.0</span>
     </div>
 
-    <button id="saveSettingsBtn" class="secondary">Lưu cấu hình</button>
-    <button id="clipActiveBtn">Phân loại &amp; Lưu đoạn đang bôi đen</button>
-    <div id="status"></div>
+    <!-- Trạng thái kết nối tài khoản -->
+    <div class="card">
+      <div class="status-card">
+        <div class="status-info">
+          <span id="statusDot" class="dot disconnected"></span>
+          <div style="min-width: 0">
+            <div id="connectionTitle" class="status-title">Chưa đăng nhập</div>
+            <div id="connectionSub" class="status-sub">
+              Kết nối tài khoản DocuGuard để bắt đầu lưu
+            </div>
+          </div>
+        </div>
+        <button id="logoutBtn" type="button" class="btn btn-ghost-danger hidden">
+          Đăng xuất
+        </button>
+      </div>
+      <button id="toggleAuthPanelBtn" type="button" class="toggle-auth-link hidden">
+        Đổi tài khoản hoặc đồng bộ lại
+      </button>
+    </div>
+
+    <!-- 3 cách kết nối tài khoản -->
+    <div id="authSection" class="card">
+      <p class="section-title">Kết nối tài khoản DocuGuard</p>
+
+      <!-- Cách 1: 1-Click đồng bộ từ tab đang mở -->
+      <button id="syncTabBtn" type="button" class="btn btn-primary btn-full">
+        ⚡ Tự động đồng bộ từ tab DocuGuard
+      </button>
+      <p class="hint">
+        Hỗ trợ cả đăng nhập Google lẫn Email/Mật khẩu nếu bạn đang mở DocuGuard trên trình duyệt.
+      </p>
+
+      <div class="divider"></div>
+
+      <!-- Cách 2: Dán mã kết nối nhanh -->
+      <label class="field-label" for="connectCodeInput">Dán mã kết nối nhanh</label>
+      <div class="input-row">
+        <input
+          id="connectCodeInput"
+          type="text"
+          placeholder="Dán mã từ mục Drive & Lưu web..."
+          autocomplete="off"
+        />
+        <button id="connectCodeBtn" type="button" class="btn btn-secondary btn-sm">
+          Kết nối bằng mã
+        </button>
+      </div>
+
+      <!-- Cách 3: Đăng nhập Email & Mật khẩu -->
+      <details class="auth-details" id="passwordLoginDetails">
+        <summary>Hoặc đăng nhập bằng Email &amp; Mật khẩu</summary>
+        <form id="loginForm" class="login-form">
+          <input
+            id="loginEmail"
+            type="email"
+            placeholder="Email tài khoản DocuGuard"
+            required
+            autocomplete="username"
+          />
+          <input
+            id="loginPassword"
+            type="password"
+            placeholder="Mật khẩu"
+            required
+            autocomplete="current-password"
+          />
+          <button id="loginSubmitBtn" type="submit" class="btn btn-secondary btn-full">
+            Đăng nhập trực tiếp
+          </button>
+        </form>
+      </details>
+    </div>
+
+    <!-- Nút lưu nhanh đoạn đang bôi đen -->
+    <div class="card">
+      <button id="clipActiveBtn" type="button" class="btn btn-clip btn-full">
+        ✨ Phân loại &amp; Lưu đoạn đang bôi đen
+      </button>
+      <div id="status" role="status"></div>
+    </div>
+
+    <!-- Cài đặt tiện ích -->
+    <div class="card" style="margin-bottom: 0">
+      <p class="section-title">Cài đặt lưu trữ</p>
+
+      <label class="field-label" for="apiBaseUrl">Địa chỉ máy chủ DocuGuard</label>
+      <div class="input-row">
+        <input
+          id="apiBaseUrl"
+          type="text"
+          value="http://localhost:3001"
+          placeholder="http://localhost:3001"
+        />
+        <button id="saveSettingsBtn" type="button" class="btn btn-secondary btn-sm">
+          Lưu
+        </button>
+      </div>
+
+      <label class="check-row">
+        <input id="saveToDrive" type="checkbox" checked />
+        <span>Tự động lưu vào Google Drive</span>
+      </label>
+
+      <label class="check-row">
+        <input id="notifyGmail" type="checkbox" />
+        <span>Luôn gửi Gmail tóm tắt khi lưu</span>
+      </label>
+    </div>
 
     <script src="popup.js"></script>
   </body>
 </html>
-

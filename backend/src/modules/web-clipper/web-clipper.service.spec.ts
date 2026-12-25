@@ -62,6 +62,9 @@ describe('WebClipperService - Unit Tests', () => {
       expect.objectContaining({
         sourcePlatform: 'n8n-callback',
         selectedText: expect.stringContaining('Hợp đồng dịch vụ phần mềm'),
+        isConfidential: true,
+        hasSensitivePii: true,
+        fileHash: expect.stringMatching(/^[a-f0-9]{64}$/),
       }),
     );
   });

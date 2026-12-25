@@ -58,13 +58,19 @@ async function bootstrap() {
   ]);
   const dynamicDomainPattern =
     /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.(trycloudflare\.com|duckdns\.org|ngrok-free\.app)$/i;
+  const chromeExtensionPattern = /^chrome-extension:\/\/[a-z0-9]+$/i;
 
   app.enableCors({
     origin: (
       origin: string | undefined,
       callback: (err: Error | null, allow?: boolean) => void,
     ) => {
-      if (!origin || allowedOrigins.has(origin) || dynamicDomainPattern.test(origin)) {
+      if (
+        !origin ||
+        allowedOrigins.has(origin) ||
+        dynamicDomainPattern.test(origin) ||
+        chromeExtensionPattern.test(origin)
+      ) {
         callback(null, true);
         return;
       }
