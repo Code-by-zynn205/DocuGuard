@@ -16,6 +16,8 @@ const jetbrainsMono = JetBrains_Mono({
   display: 'swap',
 });
 
+const THEME_INIT_SCRIPT = `(function(){try{if(window.localStorage.getItem('docuguard_theme_v2')==='dark'){document.documentElement.classList.add('dark');}else{document.documentElement.classList.remove('dark');}}catch(e){}})();`;
+
 export const metadata: Metadata = {
   title: 'DocuGuard — Quản trị & Bảo vệ Toàn vẹn Tài liệu Thông minh',
   description:
@@ -30,10 +32,14 @@ export default function RootLayout({
   return (
     <html
       lang="vi"
+      suppressHydrationWarning
       className={`${inter.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-[#F2F0EB] dark:bg-[#1C1E22] font-sans text-[15px] leading-relaxed text-[#24231F] dark:text-[#E6E4DF]">
-        <Suspense fallback={<div className="min-h-screen bg-[#F2F0EB]" />}>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body className="min-h-full bg-canvas font-sans text-[15px] leading-relaxed text-ink">
+        <Suspense fallback={<div className="min-h-screen bg-canvas" />}>
           <AppShell>{children}</AppShell>
         </Suspense>
       </body>

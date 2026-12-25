@@ -17,6 +17,13 @@ export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
   size?: 'sm' | 'md';
 }
 
+const SEVERITY_DOT_COLORS: Record<IncidentSeverity, string> = {
+  critical: 'bg-danger-dot',
+  high: 'bg-high-dot',
+  medium: 'bg-warning-dot',
+  low: 'bg-brand',
+};
+
 export function Badge({
   status,
   severity,
@@ -28,20 +35,13 @@ export function Badge({
   ...props
 }: BadgeProps) {
   let colorClasses =
-    'bg-slate-500/10 text-slate-600 dark:text-slate-300 border border-slate-500/25';
-  let dotClasses = 'bg-slate-400';
+    'bg-surface-muted text-ink-secondary border border-border-subtle';
+  let dotClasses = 'bg-ink-muted';
   let defaultLabel: string | undefined;
 
   if (severity) {
     colorClasses = SEVERITY_COLORS[severity];
-    dotClasses =
-      severity === 'critical'
-        ? 'bg-rose-500'
-        : severity === 'high'
-          ? 'bg-orange-500'
-          : severity === 'medium'
-            ? 'bg-amber-500'
-            : 'bg-sky-500';
+    dotClasses = SEVERITY_DOT_COLORS[severity];
     defaultLabel = SEVERITY_LABELS[severity];
   } else if (status) {
     colorClasses = STATUS_COLORS[status];

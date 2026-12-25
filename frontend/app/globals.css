@@ -3,38 +3,179 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * DocuGuard Design System — Warm Matte Paper & Soft Charcoal (Claude / Notion / Linear Soft Neutral)
+ * DocuGuard Design System — Warm Matte Paper & Soft Charcoal
  * Dịu mắt tuyệt đối, KHÔNG nền trắng chói #FFFFFF, KHÔNG màu neon gắt, cỡ chữ lớn dễ đọc tiếng Việt.
  */
 :root {
+  color-scheme: light;
+  /* Surfaces & Borders */
   --background: #f2f0eb;
   --foreground: #24231f;
   --surface: #faf9f5;
+  --surface-subtle: #f5f3ed;
   --surface-muted: #eae7e0;
+  --surface-hover: #efece5;
   --border-subtle: #dfdcd3;
-  --accent: #36537e;
-  --accent-secondary: #2a4266;
-  --accent-foreground: #faf9f5;
+  --border-strong: #d4d0c5;
+
+  /* Ink / Typography */
+  --ink: #24231f;
+  --ink-secondary: #57534e;
+  --ink-muted: #6b665e;
+
+  /* Brand */
+  --brand: #36537e;
+  --brand-hover: #2a4266;
+  --brand-soft: #e6eef6;
+  --brand-text: #2a4266;
+  --brand-border: #c6d6e8;
+  --brand-foreground: #faf9f5;
+
+  /* Legacy accent aliases */
+  --accent: var(--brand);
+  --accent-secondary: var(--brand-hover);
+  --accent-foreground: var(--brand-foreground);
+
+  /* Semantic Status — Muted Eye-Friendly Tones */
+  --success-soft: #e6f2ec;
+  --success-text: #21634a;
+  --success-border: #c2dfd0;
+  --success-dot: #2e7d5e;
+
+  --warning-soft: #f7efe0;
+  --warning-text: #8f5312;
+  --warning-border: #e6d4b2;
+  --warning-dot: #b87323;
+
+  --danger: #a63a48;
+  --danger-hover: #8e2f3b;
+  --danger-soft: #f7e7e9;
+  --danger-text: #9e3542;
+  --danger-border: #e5c2c7;
+  --danger-dot: #b84a58;
+
+  /* Elevated / Process muted tones (high severity, stuck, executing, auditor) */
+  --high-soft: #f7ebe0;
+  --high-text: #9a4e1a;
+  --high-border: #e8ceb8;
+  --high-dot: #b5652e;
+
+  --process-soft: #eae9f5;
+  --process-text: #45417a;
+  --process-border: #cecce6;
+  --process-dot: #5b5696;
 }
 
 :root.dark {
+  color-scheme: dark;
+  /* Surfaces & Borders */
   --background: #1c1e22;
   --foreground: #e6e4df;
   --surface: #23262c;
+  --surface-subtle: #1e2127;
   --surface-muted: #16181c;
+  --surface-hover: #2a2e36;
   --border-subtle: #323741;
-  --accent: #5277ad;
-  --accent-secondary: #688cc0;
-  --accent-foreground: #f4f3ef;
+  --border-strong: #3d434f;
+
+  /* Ink / Typography */
+  --ink: #e6e4df;
+  --ink-secondary: #a8a49b;
+  --ink-muted: #8e8a82;
+
+  /* Brand */
+  --brand: #5277ad;
+  --brand-hover: #6489bf;
+  --brand-soft: #222d3d;
+  --brand-text: #8fb3e6;
+  --brand-border: #33445c;
+  --brand-foreground: #f4f3ef;
+
+  /* Legacy accent aliases */
+  --accent: var(--brand);
+  --accent-secondary: var(--brand-hover);
+  --accent-foreground: var(--brand-foreground);
+
+  /* Semantic Status — Soft Dark Mode */
+  --success-soft: #1e332a;
+  --success-text: #86cfaf;
+  --success-border: #2e4d40;
+  --success-dot: #6bc4a0;
+
+  --warning-soft: #332a1d;
+  --warning-text: #e2b474;
+  --warning-border: #4f402a;
+  --warning-dot: #d9a762;
+
+  --danger: #9e3d4a;
+  --danger-hover: #b24957;
+  --danger-soft: #362125;
+  --danger-text: #e2939d;
+  --danger-border: #523238;
+  --danger-dot: #d8828d;
+
+  /* Elevated / Process muted tones */
+  --high-soft: #36271c;
+  --high-text: #e2a578;
+  --high-border: #523b2a;
+  --high-dot: #d99666;
+
+  --process-soft: #272638;
+  --process-text: #aba7dc;
+  --process-border: #3d3b57;
+  --process-dot: #9c97d4;
 }
 
 @theme inline {
+  --color-canvas: var(--background);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-surface: var(--surface);
+  --color-surface-subtle: var(--surface-subtle);
   --color-surface-muted: var(--surface-muted);
+  --color-surface-hover: var(--surface-hover);
   --color-border-subtle: var(--border-subtle);
-  --color-cyber-accent: var(--accent);
+  --color-border-strong: var(--border-strong);
+
+  --color-ink: var(--ink);
+  --color-ink-secondary: var(--ink-secondary);
+  --color-ink-muted: var(--ink-muted);
+
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-text: var(--brand-text);
+  --color-brand-border: var(--brand-border);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-cyber-accent: var(--brand);
+
+  --color-success-soft: var(--success-soft);
+  --color-success-text: var(--success-text);
+  --color-success-border: var(--success-border);
+  --color-success-dot: var(--success-dot);
+
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-text: var(--warning-text);
+  --color-warning-border: var(--warning-border);
+  --color-warning-dot: var(--warning-dot);
+
+  --color-danger: var(--danger);
+  --color-danger-hover: var(--danger-hover);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-text: var(--danger-text);
+  --color-danger-border: var(--danger-border);
+  --color-danger-dot: var(--danger-dot);
+
+  --color-high-soft: var(--high-soft);
+  --color-high-text: var(--high-text);
+  --color-high-border: var(--high-border);
+  --color-high-dot: var(--high-dot);
+
+  --color-process-soft: var(--process-soft);
+  --color-process-text: var(--process-text);
+  --color-process-border: var(--process-border);
+  --color-process-dot: var(--process-dot);
+
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
 }
@@ -46,7 +187,7 @@ html {
 
 body {
   background: var(--background);
-  color: var(--foreground);
+  color: var(--ink);
   font-family: var(--font-sans);
   font-size: 15px;
   line-height: 1.6;
@@ -80,8 +221,8 @@ body {
 /* Soft warm matte card */
 .bento-card {
   position: relative;
-  background: #faf9f5;
-  border: 1px solid #dfdcd3;
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
   box-shadow: 0 1px 2px rgba(36, 35, 31, 0.04);
   transition:
     border-color 0.2s ease,
@@ -89,22 +230,65 @@ body {
 }
 
 .bento-card:hover {
-  border-color: #c8c3b6;
+  border-color: var(--border-strong);
   box-shadow: 0 6px 18px -10px rgba(36, 35, 31, 0.12);
 }
 
 .dark .bento-card {
-  background: #23262c;
-  border-color: #323741;
   box-shadow: 0 4px 16px -8px rgba(0, 0, 0, 0.35);
 }
 
 .text-gradient-brand {
-  color: #36537e;
+  color: var(--brand-text);
 }
 
-.dark .text-gradient-brand {
-  color: #8fb3e6;
+/* Warm Matte / Soft Charcoal native checkbox — tránh ô trắng chói ở Dark Mode */
+@layer base {
+  input[type="checkbox"] {
+    appearance: none;
+    -webkit-appearance: none;
+    background-color: var(--surface);
+    border: 1.5px solid var(--border-strong);
+    border-radius: 0.25rem;
+    display: inline-grid;
+    place-content: center;
+    vertical-align: middle;
+    transition:
+      background-color 0.15s ease,
+      border-color 0.15s ease;
+  }
+
+  input[type="checkbox"]::before {
+    content: "";
+    width: 0.62em;
+    height: 0.62em;
+    transform: scale(0);
+    transition: transform 0.12s ease-in-out;
+    box-shadow: inset 1em 1em var(--brand-foreground);
+    clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+  }
+
+  input[type="checkbox"]:checked {
+    background-color: var(--brand);
+    border-color: var(--brand);
+  }
+
+  input[type="checkbox"]:checked::before {
+    transform: scale(1);
+  }
+
+  input[type="checkbox"]:hover:not(:disabled):not(:checked) {
+    border-color: var(--brand);
+  }
+
+  input[type="checkbox"]:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--brand) 40%, transparent);
+    outline-offset: 2px;
+  }
+
+  input[type="checkbox"]:disabled {
+    cursor: not-allowed;
+  }
 }
 
 /* Clean muted scrollbar */

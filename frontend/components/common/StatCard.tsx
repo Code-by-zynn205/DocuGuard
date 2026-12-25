@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Minus,
 } from 'lucide-react';
+import { Skeleton } from '@/components/ui/Skeleton';
 
 export type StatCardTone = 'default' | 'cyan' | 'emerald' | 'amber' | 'rose';
 
@@ -45,44 +46,44 @@ const TONE_STYLES: Record<
   }
 > = {
   default: {
-    dot: 'bg-[#8A857C]',
-    icon: 'text-[#78716C] dark:text-[#A8A49B]',
-    value: 'text-[#24231F] dark:text-[#E6E4DF]',
-    activeBg: 'bg-[#ECEAE2] dark:bg-[#2B2F37]',
-    activeBar: 'bg-[#6B665E]',
-    activeChip: 'bg-[#E2DFD6] dark:bg-[#383D47] text-[#3F3C36] dark:text-[#E6E4DF]',
+    dot: 'bg-ink-muted',
+    icon: 'text-ink-muted',
+    value: 'text-ink',
+    activeBg: 'bg-surface-muted',
+    activeBar: 'bg-ink-muted',
+    activeChip: 'bg-surface/80 text-ink border border-border-strong',
   },
   cyan: {
-    dot: 'bg-[#36537E] dark:bg-[#7BA0D4]',
-    icon: 'text-[#36537E] dark:text-[#8FB3E6]',
-    value: 'text-[#24231F] dark:text-[#E6E4DF]',
-    activeBg: 'bg-[#E6EEF6]/85 dark:bg-[#222D3D]',
-    activeBar: 'bg-[#36537E] dark:bg-[#7BA0D4]',
-    activeChip: 'bg-[#D6E3F1] dark:bg-[#2E3F57] text-[#2A4266] dark:text-[#A8C6EE]',
+    dot: 'bg-brand',
+    icon: 'text-brand-text',
+    value: 'text-ink',
+    activeBg: 'bg-brand-soft',
+    activeBar: 'bg-brand',
+    activeChip: 'bg-surface/80 text-brand-text border border-brand-border',
   },
   emerald: {
-    dot: 'bg-[#2E7D5E] dark:bg-[#6BC4A0]',
-    icon: 'text-[#246B50] dark:text-[#6BC4A0]',
-    value: 'text-[#21634A] dark:text-[#86CFAF]',
-    activeBg: 'bg-[#E6F2EC]/85 dark:bg-[#1E332A]',
-    activeBar: 'bg-[#2E7D5E] dark:bg-[#6BC4A0]',
-    activeChip: 'bg-[#CFE7DA] dark:bg-[#29473A] text-[#1D5740] dark:text-[#96DABF]',
+    dot: 'bg-success-dot',
+    icon: 'text-success-text',
+    value: 'text-success-text',
+    activeBg: 'bg-success-soft',
+    activeBar: 'bg-success-dot',
+    activeChip: 'bg-surface/80 text-success-text border border-success-border',
   },
   amber: {
-    dot: 'bg-[#B87323] dark:bg-[#D9A762]',
-    icon: 'text-[#9A5B13] dark:text-[#E2B474]',
-    value: 'text-[#8F5312] dark:text-[#E2B474]',
-    activeBg: 'bg-[#F7EFE0]/90 dark:bg-[#332A1D]',
-    activeBar: 'bg-[#B87323] dark:bg-[#D9A762]',
-    activeChip: 'bg-[#ECDBBC] dark:bg-[#4A3B27] text-[#7D470E] dark:text-[#EBC288]',
+    dot: 'bg-warning-dot',
+    icon: 'text-warning-text',
+    value: 'text-warning-text',
+    activeBg: 'bg-warning-soft',
+    activeBar: 'bg-warning-dot',
+    activeChip: 'bg-surface/80 text-warning-text border border-warning-border',
   },
   rose: {
-    dot: 'bg-[#B84A58] dark:bg-[#D8828D]',
-    icon: 'text-[#A63A48] dark:text-[#E2939D]',
-    value: 'text-[#9E3542] dark:text-[#E2939D]',
-    activeBg: 'bg-[#F7E7E9]/90 dark:bg-[#362125]',
-    activeBar: 'bg-[#B84A58] dark:bg-[#D8828D]',
-    activeChip: 'bg-[#EDD0D4] dark:bg-[#4F3036] text-[#8E2F3B] dark:text-[#EBA3AC]',
+    dot: 'bg-danger-dot',
+    icon: 'text-danger-text',
+    value: 'text-danger-text',
+    activeBg: 'bg-danger-soft',
+    activeBar: 'bg-danger-dot',
+    activeChip: 'bg-surface/80 text-danger-text border border-danger-border',
   },
 };
 
@@ -109,12 +110,12 @@ export function StatCard({
   const sharedClasses = [
     'group relative flex w-full flex-col justify-between p-5 text-left transition-all duration-150',
     isInteractive
-      ? 'cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#36537E]'
+      ? 'cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand'
       : '',
     active
       ? styles.activeBg
       : isInteractive
-        ? 'hover:bg-[#F2EFE8] dark:hover:bg-[#2A2E36]'
+        ? 'hover:bg-surface-hover'
         : '',
     className,
   ]
@@ -141,7 +142,7 @@ export function StatCard({
             aria-hidden="true"
             className={`h-2 w-2 shrink-0 rounded-full ${styles.dot}`}
           />
-          <p className="text-sm font-semibold text-[#57534E] dark:text-[#B5B1A7] truncate">
+          <p className="text-sm font-semibold text-ink-secondary truncate">
             {title}
           </p>
         </div>
@@ -151,7 +152,7 @@ export function StatCard({
       </div>
 
       {loading ? (
-        <div className="mt-3 h-9 w-24 animate-pulse rounded bg-[#E6E3DA] dark:bg-[#323741]" />
+        <Skeleton className="mt-3 h-9 w-24" />
       ) : (
         <div className="mt-2.5 flex flex-wrap items-baseline gap-2.5">
           <span
@@ -164,10 +165,10 @@ export function StatCard({
               className={[
                 'inline-flex items-center gap-0.5 text-[13px] font-medium',
                 trend.direction === 'up'
-                  ? 'text-[#21634A] dark:text-[#86CFAF]'
+                  ? 'text-success-text'
                   : trend.direction === 'down'
-                    ? 'text-[#9E3542] dark:text-[#E2939D]'
-                    : 'text-[#57534E] dark:text-[#A8A49B]',
+                    ? 'text-danger-text'
+                    : 'text-ink-secondary',
               ].join(' ')}
             >
               {trend.direction === 'up' && (
@@ -186,8 +187,8 @@ export function StatCard({
       )}
 
       <div className="mt-2.5 flex items-center justify-between gap-2">
-        {(subtitle || trend?.label) ? (
-          <p className="text-[13px] text-[#6B665E] dark:text-[#969288] truncate">
+        {subtitle || trend?.label ? (
+          <p className="text-[13px] text-ink-muted truncate">
             {subtitle ?? trend?.label}
           </p>
         ) : (
@@ -200,7 +201,7 @@ export function StatCard({
               'inline-flex shrink-0 items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[11px] font-semibold transition-all',
               active
                 ? styles.activeChip
-                : 'text-[#36537E] dark:text-[#8FB3E6] opacity-75 group-hover:opacity-100',
+                : 'text-brand-text opacity-80 group-hover:opacity-100',
             ].join(' ')}
           >
             <span>{active ? 'Đang lọc' : actionLabel ?? 'Xem'}</span>

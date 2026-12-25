@@ -18,13 +18,13 @@ export interface ButtonProps
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'bg-[#36537E] dark:bg-[#4A6FA5] text-[#FAF9F5] hover:bg-[#2A4266] dark:hover:bg-[#5A7FB5] active:bg-[#213554] border border-[#36537E] dark:border-[#4A6FA5] shadow-2xs focus-visible:ring-[#36537E]',
+    'bg-brand text-brand-foreground hover:bg-brand-hover active:brightness-95 border border-brand hover:border-brand-hover shadow-2xs focus-visible:ring-brand',
   secondary:
-    'bg-[#FAF9F5] dark:bg-[#2A2E36] text-[#24231F] dark:text-[#E6E4DF] hover:bg-[#EFECE5] dark:hover:bg-[#343943] border border-[#D4D0C5] dark:border-[#3D434F] focus-visible:ring-[#36537E]',
+    'bg-surface text-ink hover:bg-surface-hover active:bg-surface-muted border border-border-strong focus-visible:ring-brand',
   danger:
-    'bg-[#A63A48] dark:bg-[#9E3D4A] text-[#FAF9F5] hover:bg-[#8E2F3B] dark:hover:bg-[#B24957] border border-[#A63A48] focus-visible:ring-[#A63A48]',
+    'bg-danger text-brand-foreground hover:bg-danger-hover active:brightness-95 border border-danger hover:border-danger-hover focus-visible:ring-danger',
   ghost:
-    'bg-transparent text-[#44403C] dark:text-[#D6D3CB] hover:bg-[#EAE7E0] dark:hover:bg-[#2A2E36] hover:text-[#24231F] dark:hover:text-[#F4F3EF] border border-transparent focus-visible:ring-[#78716C]',
+    'bg-transparent text-ink-secondary hover:bg-surface-hover hover:text-ink active:bg-surface-muted border border-transparent focus-visible:ring-brand',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
@@ -60,7 +60,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         aria-busy={loading}
         className={[
           'inline-flex items-center justify-center whitespace-nowrap shrink-0 font-semibold tracking-tight transition-all duration-200',
-          'focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950',
+          'focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas',
           'disabled:opacity-55 disabled:pointer-events-none cursor-pointer select-none',
           VARIANT_CLASSES[variant],
           SIZE_CLASSES[size],

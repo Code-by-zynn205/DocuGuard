@@ -2,7 +2,7 @@
  * constants/index.ts
  *
  * Hằng số dùng trong frontend DocuGuard.
- * Bao gồm ROUTES, NAV_ITEMS và bảng ánh xạ màu sắc Cybersecurity SaaS (Tailwind CSS v4).
+ * Bao gồm ROUTES, NAV_ITEMS và bảng ánh xạ màu sắc Warm Matte Paper Semantic Tokens (Tailwind CSS v4).
  */
 
 import type {
@@ -119,7 +119,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
 ] as const;
 
 // ─────────────────────────────────────────────────────────────
-// CYBERSECURITY SAAS STATUS & SEVERITY COLORS (Tailwind v4)
+// SEMANTIC STATUS & SEVERITY COLORS (Warm Matte Paper Tokens)
 // ─────────────────────────────────────────────────────────────
 
 export type StatusColorKey =
@@ -132,74 +132,63 @@ export type StatusColorKey =
   | 'success'
   | 'failure';
 
+const TONE_SUCCESS =
+  'bg-success-soft text-success-text border border-success-border';
+const TONE_WARNING =
+  'bg-warning-soft text-warning-text border border-warning-border';
+const TONE_DANGER =
+  'bg-danger-soft text-danger-text border border-danger-border';
+const TONE_BRAND =
+  'bg-brand-soft text-brand-text border border-brand-border';
+const TONE_MUTED =
+  'bg-surface-muted text-ink-secondary border border-border-subtle';
+const TONE_HIGH =
+  'bg-high-soft text-high-text border border-high-border';
+const TONE_PROCESS =
+  'bg-process-soft text-process-text border border-process-border';
+
 /**
- * Ánh xạ màu sắc trạng thái theo phong cách Cybersecurity SaaS hiện đại:
- * Nền bán trong suốt, viền sắc nét, độ tương phản cao trên cả Light & Dark mode.
+ * Ánh xạ màu sắc trạng thái theo hệ Semantic Tokens Warm Matte Paper:
+ * Nền mềm dịu mắt, viền rõ nét, độ tương phản đạt WCAG AA trên cả Light & Dark Mode.
  */
 export const STATUS_COLORS: Record<StatusColorKey, string> = {
-  // Health Status — Muted Eye-Friendly Tones (Zero Neon Glare)
-  healthy:
-    'bg-[#E6F2EC] dark:bg-[#1E332A] text-[#21634A] dark:text-[#86CFAF] border border-[#C2DFD0] dark:border-[#2E4D40]',
-  warning:
-    'bg-[#F7EFE0] dark:bg-[#332A1D] text-[#8F5312] dark:text-[#E2B474] border border-[#E6D4B2] dark:border-[#4F402A]',
-  critical:
-    'bg-[#F7E7E9] dark:bg-[#362125] text-[#9E3542] dark:text-[#E2939D] border border-[#E5C2C7] dark:border-[#523238]',
-  unknown:
-    'bg-[#EAE7E0] dark:bg-[#2A2D33] text-[#57534E] dark:text-[#A8A49B] border border-[#D8D4CA] dark:border-[#3D424D]',
+  // Health Status
+  healthy: TONE_SUCCESS,
+  warning: TONE_WARNING,
+  critical: TONE_DANGER,
+  unknown: TONE_MUTED,
 
   // Integrity Status
-  intact:
-    'bg-[#E6F2EC] dark:bg-[#1E332A] text-[#21634A] dark:text-[#86CFAF] border border-[#C2DFD0] dark:border-[#2E4D40]',
-  tampered:
-    'bg-[#F7E7E9] dark:bg-[#362125] text-[#9E3542] dark:text-[#E2939D] border border-[#E5C2C7] dark:border-[#523238]',
-  missing:
-    'bg-[#F7E7E9] dark:bg-[#362125] text-[#9E3542] dark:text-[#E2939D] border border-[#E5C2C7] dark:border-[#523238]',
+  intact: TONE_SUCCESS,
+  tampered: TONE_DANGER,
+  missing: TONE_DANGER,
 
   // Document Status
-  active:
-    'bg-[#E6EEF6] dark:bg-[#222D3D] text-[#2E4A73] dark:text-[#96B8E5] border border-[#C6D6E8] dark:border-[#33445C]',
-  archived:
-    'bg-[#EAE7E0] dark:bg-[#2A2D33] text-[#57534E] dark:text-[#A8A49B] border border-[#D8D4CA] dark:border-[#3D424D]',
-  deleted:
-    'bg-[#EAE7E0] dark:bg-[#2A2D33] text-[#78716C] dark:text-[#8F8B82] border border-[#D8D4CA] dark:border-[#3D424D]',
+  active: TONE_BRAND,
+  archived: TONE_MUTED,
+  deleted: 'bg-surface-muted text-ink-muted border border-border-subtle',
 
   // Incident Status
-  open:
-    'bg-[#F7EFE0] dark:bg-[#332A1D] text-[#8F5312] dark:text-[#E2B474] border border-[#E6D4B2] dark:border-[#4F402A]',
-  in_progress:
-    'bg-[#E6EEF6] dark:bg-[#222D3D] text-[#2E4A73] dark:text-[#96B8E5] border border-[#C6D6E8] dark:border-[#33445C]',
-  resolved:
-    'bg-[#E6F2EC] dark:bg-[#1E332A] text-[#21634A] dark:text-[#86CFAF] border border-[#C2DFD0] dark:border-[#2E4D40]',
-  closed:
-    'bg-[#EAE7E0] dark:bg-[#2A2D33] text-[#57534E] dark:text-[#A8A49B] border border-[#D8D4CA] dark:border-[#3D424D]',
+  open: TONE_WARNING,
+  in_progress: TONE_BRAND,
+  resolved: TONE_SUCCESS,
+  closed: TONE_MUTED,
 
   // Recovery Status
-  pending_approval:
-    'bg-[#F7EFE0] dark:bg-[#332A1D] text-[#8F5312] dark:text-[#E2B474] border border-[#E6D4B2] dark:border-[#4F402A]',
-  approved:
-    'bg-[#E6EEF6] dark:bg-[#222D3D] text-[#2E4A73] dark:text-[#96B8E5] border border-[#C6D6E8] dark:border-[#33445C]',
-  rejected:
-    'bg-[#F7E7E9] dark:bg-[#362125] text-[#9E3542] dark:text-[#E2939D] border border-[#E5C2C7] dark:border-[#523238]',
-  executing:
-    'bg-[#EAE9F5] dark:bg-[#272638] text-[#45417A] dark:text-[#ABA7DC] border border-[#CECCE6] dark:border-[#3D3B57]',
-  completed:
-    'bg-[#E6F2EC] dark:bg-[#1E332A] text-[#21634A] dark:text-[#86CFAF] border border-[#C2DFD0] dark:border-[#2E4D40]',
-  failed:
-    'bg-[#F7E7E9] dark:bg-[#362125] text-[#9E3542] dark:text-[#E2939D] border border-[#E5C2C7] dark:border-[#523238]',
+  pending_approval: TONE_WARNING,
+  approved: TONE_BRAND,
+  rejected: TONE_DANGER,
+  executing: TONE_PROCESS,
+  completed: TONE_SUCCESS,
+  failed: TONE_DANGER,
 
   // Automation Workflow & Audit Status
-  idle:
-    'bg-[#EAE7E0] dark:bg-[#2A2D33] text-[#57534E] dark:text-[#A8A49B] border border-[#D8D4CA] dark:border-[#3D424D]',
-  running:
-    'bg-[#E6EEF6] dark:bg-[#222D3D] text-[#2E4A73] dark:text-[#96B8E5] border border-[#C6D6E8] dark:border-[#33445C]',
-  success:
-    'bg-[#E6F2EC] dark:bg-[#1E332A] text-[#21634A] dark:text-[#86CFAF] border border-[#C2DFD0] dark:border-[#2E4D40]',
-  stuck:
-    'bg-[#F7EBE0] dark:bg-[#36271C] text-[#9A4E1A] dark:text-[#E2A578] border border-[#E8CEB8] dark:border-[#523B2A]',
-  retrying:
-    'bg-[#EAE9F5] dark:bg-[#272638] text-[#45417A] dark:text-[#ABA7DC] border border-[#CECCE6] dark:border-[#3D3B57]',
-  failure:
-    'bg-[#F7E7E9] dark:bg-[#362125] text-[#9E3542] dark:text-[#E2939D] border border-[#E5C2C7] dark:border-[#523238]',
+  idle: TONE_MUTED,
+  running: TONE_BRAND,
+  success: TONE_SUCCESS,
+  stuck: TONE_HIGH,
+  retrying: TONE_PROCESS,
+  failure: TONE_DANGER,
 } as const;
 
 /** Tương thích ngược với docs/FRONTEND_GUIDE.md */
@@ -214,44 +203,42 @@ export const HEALTH_STATUS_COLORS: Record<HealthStatus, string> = {
  * Màu chấm tròn (indicator dot) dịu mắt đi kèm badge trạng thái.
  */
 export const STATUS_DOT_COLORS: Record<StatusColorKey, string> = {
-  healthy: 'bg-[#2E7D5E]',
-  warning: 'bg-[#B87323]',
-  critical: 'bg-[#B84A58]',
-  unknown: 'bg-[#8A857C]',
-  intact: 'bg-[#2E7D5E]',
-  tampered: 'bg-[#B84A58]',
-  missing: 'bg-[#B84A58]',
-  active: 'bg-[#3F6396]',
-  archived: 'bg-[#8A857C]',
-  deleted: 'bg-[#8A857C]',
-  open: 'bg-[#B87323]',
-  in_progress: 'bg-[#3F6396]',
-  resolved: 'bg-[#2E7D5E]',
-  closed: 'bg-[#8A857C]',
-  pending_approval: 'bg-[#B87323]',
-  approved: 'bg-[#3F6396]',
-  rejected: 'bg-[#B84A58]',
-  executing: 'bg-[#5B5696]',
-  completed: 'bg-[#2E7D5E]',
-  failed: 'bg-[#B84A58]',
-  idle: 'bg-[#8A857C]',
-  running: 'bg-[#3F6396]',
-  success: 'bg-[#2E7D5E]',
-  stuck: 'bg-[#B5652E]',
-  retrying: 'bg-[#5B5696]',
-  failure: 'bg-[#B84A58]',
+  healthy: 'bg-success-dot',
+  warning: 'bg-warning-dot',
+  critical: 'bg-danger-dot',
+  unknown: 'bg-ink-muted',
+  intact: 'bg-success-dot',
+  tampered: 'bg-danger-dot',
+  missing: 'bg-danger-dot',
+  active: 'bg-brand',
+  archived: 'bg-ink-muted',
+  deleted: 'bg-ink-muted',
+  open: 'bg-warning-dot',
+  in_progress: 'bg-brand',
+  resolved: 'bg-success-dot',
+  closed: 'bg-ink-muted',
+  pending_approval: 'bg-warning-dot',
+  approved: 'bg-brand',
+  rejected: 'bg-danger-dot',
+  executing: 'bg-process-dot',
+  completed: 'bg-success-dot',
+  failed: 'bg-danger-dot',
+  idle: 'bg-ink-muted',
+  running: 'bg-brand',
+  success: 'bg-success-dot',
+  stuck: 'bg-high-dot',
+  retrying: 'bg-process-dot',
+  failure: 'bg-danger-dot',
 } as const;
 
 /**
  * Ánh xạ màu sắc mức độ nghiêm trọng sự cố — dịu mắt, rõ ràng.
  */
 export const SEVERITY_COLORS: Record<IncidentSeverity, string> = {
-  low: 'bg-[#E6EEF6] dark:bg-[#222D3D] text-[#2E4A73] dark:text-[#96B8E5] border border-[#C6D6E8] dark:border-[#33445C]',
-  medium:
-    'bg-[#F7EFE0] dark:bg-[#332A1D] text-[#8F5312] dark:text-[#E2B474] border border-[#E6D4B2] dark:border-[#4F402A]',
-  high: 'bg-[#F7EBE0] dark:bg-[#36271C] text-[#9A4E1A] dark:text-[#E2A578] border border-[#E8CEB8] dark:border-[#523B2A]',
-  critical:
-    'bg-[#F7E7E9] dark:bg-[#362125] text-[#9E3542] dark:text-[#E2939D] border border-[#E5C2C7] dark:border-[#523238]',
+  low: TONE_BRAND,
+  medium: TONE_WARNING,
+  high: TONE_HIGH,
+  critical: TONE_DANGER,
 } as const;
 
 // ─────────────────────────────────────────────────────────────
@@ -317,19 +304,15 @@ export const AUTH_COOKIE_NAME = 'docuguard_token';
 export const AUTH_ROLE_COOKIE_NAME = 'docuguard_role';
 
 export const ROLE_LABELS: Record<UserRole, string> = {
-  admin: 'Admin',
-  auditor: 'Auditor',
-  reviewer: 'Reviewer',
-  viewer: 'Viewer',
+  admin: 'Quản trị',
+  auditor: 'Kiểm toán',
+  reviewer: 'Kiểm duyệt',
+  viewer: 'Thành viên',
 };
 
 export const ROLE_COLORS: Record<UserRole, string> = {
-  admin:
-    'bg-[#F7E7E9] dark:bg-[#362125] text-[#9E3542] dark:text-[#E2939D] border border-[#E5C2C7] dark:border-[#523238]',
-  auditor:
-    'bg-[#EAE9F5] dark:bg-[#272638] text-[#45417A] dark:text-[#ABA7DC] border border-[#CECCE6] dark:border-[#3D3B57]',
-  reviewer:
-    'bg-[#E6EEF6] dark:bg-[#222D3D] text-[#2E4A73] dark:text-[#96B8E5] border border-[#C6D6E8] dark:border-[#33445C]',
-  viewer:
-    'bg-[#EAE7E0] dark:bg-[#2A2D33] text-[#57534E] dark:text-[#A8A49B] border border-[#D8D4CA] dark:border-[#3D424D]',
+  admin: TONE_DANGER,
+  auditor: TONE_PROCESS,
+  reviewer: TONE_BRAND,
+  viewer: TONE_MUTED,
 };
