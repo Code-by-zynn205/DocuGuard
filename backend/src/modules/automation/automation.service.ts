@@ -42,151 +42,114 @@ export interface AutomationWorkflowRecord {
   incidentsCreatedCount?: number;
   notificationsSentCount?: number;
   retryCount?: number;
-  successRate?: number;
+  successRate?: number | null;
 }
 
 const DEFAULT_WORKFLOWS: AutomationWorkflowRecord[] = [
   {
-    _id: 'wf-health-scanner',
-    name: 'DocuGuard — Quét Sức Khỏe & Toàn Vẹn Định Kỳ',
-    workflowKey: 'document-health-scan',
-    workflowType: WorkflowType.HEALTH_SCANNER,
-    description:
-      'Quét toàn bộ kho tài liệu, kiểm tra mã băm SHA-256, chấm điểm sức khỏe (0-100) và tự động lập sự cố khi phát hiện bất thường.',
-    isActive: true,
-    webhookPath: '/webhook/document-health-scan',
-    scheduleCron: '0 2 * * *',
-    n8nWorkflowId: 'fmzITKY83ZvpYTNr',
-    lastStatus: 'idle',
-    successCount: 0,
-    failureCount: 0,
-  },
-  {
-    _id: 'wf-incident-resolution',
-    name: 'DocuGuard — Điều Phối Xử Lý Sự Cố Tự Động',
-    workflowKey: 'incident-resolution',
-    workflowType: WorkflowType.AUTO_REMEDIATION,
-    description:
-      'Tiếp nhận cảnh báo sai lệch SHA-256 hoặc tài liệu nguy hiểm, phân loại mức độ nghiêm trọng và điều phối phản ứng tự động qua n8n.',
-    isActive: true,
-    webhookPath: '/webhook/incident-resolution',
-    lastStatus: 'idle',
-    successCount: 0,
-    failureCount: 0,
-  },
-  {
-    _id: 'wf-safe-recovery',
-    name: 'DocuGuard — Khôi Phục An Toàn & Phê Duyệt Gmail 1-Click',
-    workflowKey: 'safe-recovery',
-    workflowType: WorkflowType.RENEWAL_REMINDER,
-    description:
-      'Điều phối luồng khôi phục 1-click từ bản sao lưu bảo mật và gửi nút phê duyệt trực tiếp qua Gmail đối với tài liệu tối mật.',
-    isActive: true,
-    webhookPath: '/webhook/safe-recovery',
-    lastStatus: 'idle',
-    successCount: 0,
-    failureCount: 0,
-  },
-  {
-    _id: 'wf-web-clipper',
-    name: 'DocuGuard — Smart Web Clipper AI (Google / Facebook)',
-    workflowKey: 'web-clipper',
-    workflowType: WorkflowType.WORKFLOW_MONITOR,
-    description:
-      'Nhận đoạn dữ liệu người dùng bôi đen khi lướt Google/Facebook, dùng Groq AI phân loại, niêm phong SHA-256 và lưu vào Drive + Gmail.',
-    isActive: true,
-    webhookPath: '/webhook/web-clipper',
-    lastStatus: 'idle',
-    successCount: 0,
-    failureCount: 0,
-  },
-  {
-    _id: 'wf-pdf-classify',
-    name: 'DocuGuard — Phân Loại PDF & Chuẩn Hóa Tên (AI)',
-    workflowKey: 'pdf-classify-rename',
-    workflowType: WorkflowType.WORKFLOW_MONITOR,
-    description:
-      'Đọc nội dung bên trong file PDF, bóc metadata (Loại, Công ty, Ngày), tự chuẩn hóa tên [Loai]_CongTy_Ngay.pdf và cảnh báo hồ sơ lạ.',
-    isActive: true,
-    webhookPath: '/webhook/pdf-classify-rename',
-    n8nWorkflowId: 'pdfClassifyRename',
-    lastStatus: 'idle',
-    successCount: 0,
-    failureCount: 0,
-  },
-  {
-    _id: 'wf-invoice-audit',
-    name: 'DocuGuard — Kế Toán AI Bóc Tách & Kiểm Toán Hóa Đơn',
-    workflowKey: 'invoice-audit',
-    workflowType: WorkflowType.AUTO_REMEDIATION,
-    description:
-      'Kế toán AI bóc nhà cung cấp, ngày chứng từ, tổng tiền VNĐ từ hóa đơn PDF, ghi sổ kiểm toán hoặc lập Incident khi phát hiện hóa đơn rủi ro.',
-    isActive: true,
-    webhookPath: '/webhook/invoice-audit',
-    n8nWorkflowId: 'invoiceAiAudit',
-    lastStatus: 'idle',
-    successCount: 0,
-    failureCount: 0,
-  },
-  {
-    _id: 'wf-contract-expiry-sentinel',
-    name: 'DocuGuard — Giám Sát Hợp Đồng Hết Hạn & Gia Hạn AI',
-    workflowKey: 'contract-expiry-sentinel',
-    workflowType: WorkflowType.RENEWAL_REMINDER,
-    description:
-      'Quét định kỳ 08:00 mỗi ngày các hợp đồng sắp hết hạn (<=7 ngày / <=30 ngày), phân tầng SLA và tự động lập Incident nhắc gia hạn.',
-    isActive: true,
-    webhookPath: '/webhook/contract-expiry-sentinel',
-    scheduleCron: '0 8 * * *',
-    n8nWorkflowId: 'contractExpirySentinel',
-    lastStatus: 'idle',
-    successCount: 0,
-    failureCount: 0,
-  },
-  {
-    _id: 'wf-error-dead-letter-guard',
-    name: 'DocuGuard — Global Error Trigger & Dead-Letter Guard (n8n)',
-    workflowKey: 'error-dead-letter-guard',
-    workflowType: WorkflowType.WORKFLOW_MONITOR,
-    description:
-      'Áp dụng mẫu Error Workflow của n8n-io/n8n: bắt toàn bộ lỗi thực thi từ mọi node, lưu Dead-Letter về DocuGuard Audit Logs và chống lỗi âm thầm.',
-    isActive: true,
-    webhookPath: '/webhook/error-dead-letter-guard',
-    n8nWorkflowId: 'errorDeadLetterGuard',
-    lastStatus: 'idle',
-    successCount: 0,
-    failureCount: 0,
-  },
-  {
-    _id: 'wf-document-auto-organize',
-    name: 'DocuGuard — Tự Động Phân Loại & Sắp Xếp Thư Mục Tài Liệu',
+    _id: 'wf-01-intelligent-router',
+    name: 'WF-01 — Phân Loại AI, Chuẩn Hóa PDF & Kiểm Toán Hóa Đơn',
     workflowKey: 'document-auto-organize',
     workflowType: WorkflowType.WORKFLOW_MONITOR,
     description:
-      'Tự động phân loại và sắp xếp cả tài liệu cũ lẫn tài liệu mới tải lên / đồng bộ vào các thư mục thông minh.',
+      'Tự động phân loại tài liệu vào thư mục thông minh bằng AI, chuẩn hóa tên hồ sơ PDF và kiểm toán phát hiện rủi ro hóa đơn tài chính.',
     isActive: true,
     webhookPath: '/webhook/document-auto-organize',
     scheduleCron: '0 */6 * * *',
-    n8nWorkflowId: 'documentAutoOrganize',
+    n8nWorkflowId: 'DocuGuardWF0001',
     lastStatus: 'idle',
     successCount: 0,
     failureCount: 0,
   },
   {
-    _id: 'wf-rag-knowledge',
-    name: 'DocuGuard — RAG Lập Chỉ Mục & Hỏi Đáp Tri Thức AI',
+    _id: 'wf-02-smart-web-clipper',
+    name: 'WF-02 — Lưu Tài Liệu Duyệt Web & Facebook AI',
+    workflowKey: 'web-clipper',
+    workflowType: WorkflowType.WORKFLOW_MONITOR,
+    description:
+      'Thu thập nội dung người dùng chọn khi lướt web/Facebook, dùng AI phân loại, cảnh báo dữ liệu nhạy cảm, niêm phong SHA-256 và đồng bộ tri thức.',
+    isActive: true,
+    webhookPath: '/webhook/web-clipper',
+    n8nWorkflowId: 'DocuGuardWF0002',
+    lastStatus: 'idle',
+    successCount: 0,
+    failureCount: 0,
+  },
+  {
+    _id: 'wf-03-integrity-lifecycle',
+    name: 'WF-03 — Bảo Vệ Toàn Vẹn 24/7, Cảnh Báo AI, Khôi Phục & Gia Hạn',
+    workflowKey: 'continuous-integrity-watch',
+    workflowType: WorkflowType.HEALTH_SCANNER,
+    description:
+      'Giám sát toàn vẹn SHA-256 liên tục 24/7 trên kho lưu trữ và Google Drive, phát hiện chỉnh sửa ngoài luồng, điều phối khôi phục 1-Click và nhắc gia hạn hợp đồng.',
+    isActive: true,
+    webhookPath: '/webhook/continuous-integrity-watch',
+    scheduleCron: '* * * * *',
+    n8nWorkflowId: 'DocuGuardWF0003',
+    lastStatus: 'idle',
+    successCount: 0,
+    failureCount: 0,
+  },
+  {
+    _id: 'wf-04-rag-knowledge',
+    name: 'WF-04 — Trợ Lý Tri Thức RAG Phân Quyền',
     workflowKey: 'rag-index-document',
     workflowType: WorkflowType.WORKFLOW_MONITOR,
     description:
-      'Tự động cắt đoạn (chunking), lập chỉ mục tri thức RAG vào MongoDB khi tải lên hoặc niêm phong tài liệu và điều phối truy vấn Hỏi đáp AI có trích dẫn.',
+      'Tự động cắt đoạn, lập chỉ mục tri thức theo quyền sở hữu/chia sẻ và hỗ trợ Trợ lý AI hỏi đáp có trích dẫn chính xác từ tài liệu thật.',
     isActive: true,
     webhookPath: '/webhook/rag-index-document',
-    n8nWorkflowId: 'DocuGuardWF0007',
+    n8nWorkflowId: 'DocuGuardWF0004',
+    lastStatus: 'idle',
+    successCount: 0,
+    failureCount: 0,
+  },
+  {
+    _id: 'wf-05-global-error-guard',
+    name: 'WF-05 — Giám Sát Lỗi Toàn Cục & Nhật Ký Ngoại Lệ',
+    workflowKey: 'error-dead-letter-guard',
+    workflowType: WorkflowType.WORKFLOW_MONITOR,
+    description:
+      'Thu nhận mọi lỗi thực thi phát sinh từ các quy trình tự động hóa, ghi nhận đầy đủ vào Nhật ký Kiểm toán để không bỏ sót sự cố âm thầm.',
+    isActive: true,
+    webhookPath: '/webhook/error-dead-letter-guard',
+    n8nWorkflowId: 'DocuGuardWF0005',
+    lastStatus: 'idle',
+    successCount: 0,
+    failureCount: 0,
+  },
+  {
+    _id: 'wf-06-drive-inbox-ocr',
+    name: 'WF-06 — Thu Nhận Tự Động Google Drive INBOX & OCR',
+    workflowKey: 'drive-inbox-ingest',
+    workflowType: WorkflowType.WORKFLOW_MONITOR,
+    description:
+      'Tự động quét thư mục DocuGuard INBOX trên Google Drive, chạy nhận dạng chữ viết (OCR) cho ảnh chụp/PDF scan, phân loại AI và di chuyển an toàn về thư mục chuẩn.',
+    isActive: true,
+    webhookPath: '/webhook/drive-inbox-ingest',
+    scheduleCron: '*/2 * * * *',
+    n8nWorkflowId: 'DocuGuardWF0006',
     lastStatus: 'idle',
     successCount: 0,
     failureCount: 0,
   },
 ];
+
+const WORKFLOW_KEY_ALIAS_MAP: Record<string, string> = {
+  'document-auto-organize': 'wf-01-intelligent-router',
+  'pdf-classify-rename': 'wf-01-intelligent-router',
+  'invoice-audit': 'wf-01-intelligent-router',
+  'web-clipper': 'wf-02-smart-web-clipper',
+  'continuous-integrity-watch': 'wf-03-integrity-lifecycle',
+  'document-health-scan': 'wf-03-integrity-lifecycle',
+  'incident-resolution': 'wf-03-integrity-lifecycle',
+  'safe-recovery': 'wf-03-integrity-lifecycle',
+  'contract-expiry-sentinel': 'wf-03-integrity-lifecycle',
+  'rag-index-document': 'wf-04-rag-knowledge',
+  'rag-query': 'wf-04-rag-knowledge',
+  'error-dead-letter-guard': 'wf-05-global-error-guard',
+  'drive-inbox-ingest': 'wf-06-drive-inbox-ocr',
+};
 
 @Injectable()
 export class AutomationService implements OnModuleInit {
@@ -206,23 +169,44 @@ export class AutomationService implements OnModuleInit {
   }
 
   private async ensureDefaultWorkflows() {
+    const canonicalIds = DEFAULT_WORKFLOWS.map((wf) => wf._id);
+
     for (const wf of DEFAULT_WORKFLOWS) {
+      const {
+        _id,
+        isActive,
+        lastStatus,
+        successCount,
+        failureCount,
+        ...definitionFields
+      } = wf;
+
       await this.collection.updateOne(
-        { _id: wf._id as any },
-        { $setOnInsert: wf as any },
+        { _id: _id as any },
+        {
+          $set: {
+            ...definitionFields,
+            scheduleCron: wf.scheduleCron ?? null,
+          },
+          $setOnInsert: {
+            isActive,
+            lastStatus,
+            successCount,
+            failureCount,
+          },
+        },
         { upsert: true },
       );
+    }
+
+    if (typeof this.collection.deleteMany === 'function') {
+      await this.collection.deleteMany({ _id: { $nin: canonicalIds as any } });
     }
   }
 
   async onModuleInit() {
     try {
-      const count = await this.collection.countDocuments();
-      if (count === 0) {
-        await this.collection.insertMany(DEFAULT_WORKFLOWS as any[]);
-      } else if (count < DEFAULT_WORKFLOWS.length) {
-        await this.ensureDefaultWorkflows();
-      }
+      await this.ensureDefaultWorkflows();
     } catch (error: any) {
       this.logger.warn(`Không thể khởi tạo automation_workflows mặc định: ${error?.message}`);
     }
@@ -294,7 +278,7 @@ export class AutomationService implements OnModuleInit {
     }
 
     const anyUser = await usersCollection.findOne({}, { sort: { updatedAt: -1 } });
-    return anyUser?.email ? String(anyUser.email) : 'admin@docuguard.io';
+    return anyUser?.email ? String(anyUser.email) : '';
   }
 
   private mapWorkflowRecord(
@@ -318,7 +302,7 @@ export class AutomationService implements OnModuleInit {
     const failureCount = Math.max(wf.failureCount ?? 0, failedLogs);
     const totalRuns = successCount + failureCount;
     const successRate =
-      totalRuns > 0 ? Number(((successCount / totalRuns) * 100).toFixed(1)) : 100;
+      totalRuns > 0 ? Number(((successCount / totalRuns) * 100).toFixed(1)) : null;
 
     const mappedStatus =
       (latestLog?.status === WorkflowExecutionStatus.STUCK ||
@@ -332,8 +316,7 @@ export class AutomationService implements OnModuleInit {
       selector: (item: AutomationLogDocument) => number | undefined,
     ) => matchingLogs.reduce((acc, item) => acc + (selector(item) ?? 0), 0);
 
-    const startedAt =
-      latestLog?.startedAt?.toISOString() ?? wf.lastRunAt ?? new Date().toISOString();
+    const startedAt = latestLog?.startedAt?.toISOString() ?? wf.lastRunAt;
     const completedAt = latestLog?.completedAt?.toISOString() ?? wf.lastRunAt;
     const durationMs = latestLog?.durationMs ?? wf.lastDurationMs;
 
@@ -389,14 +372,23 @@ export class AutomationService implements OnModuleInit {
   }
 
   async findAll(): Promise<AutomationWorkflowRecord[]> {
+    const canonicalIds = new Set(DEFAULT_WORKFLOWS.map((wf) => wf._id));
     let workflows = (await this.collection.find({}).toArray()) as unknown as AutomationWorkflowRecord[];
-    if (workflows.length === 0) {
-      await this.collection.insertMany(DEFAULT_WORKFLOWS as any[]);
-      workflows = (await this.collection.find({}).toArray()) as unknown as AutomationWorkflowRecord[];
-    } else if (workflows.length < DEFAULT_WORKFLOWS.length) {
+
+    const needsSync =
+      workflows.length !== DEFAULT_WORKFLOWS.length ||
+      workflows.some((wf) => !canonicalIds.has(String(wf._id)));
+
+    if (needsSync) {
       await this.ensureDefaultWorkflows();
       workflows = (await this.collection.find({}).toArray()) as unknown as AutomationWorkflowRecord[];
     }
+
+    const orderIndex = new Map(DEFAULT_WORKFLOWS.map((wf, idx) => [wf._id, idx]));
+    workflows.sort(
+      (a, b) =>
+        (orderIndex.get(String(a._id)) ?? 99) - (orderIndex.get(String(b._id)) ?? 99),
+    );
 
     // Gộp thêm thống kê từ bảng automation_logs nếu có log mới hơn
     const logs = await this.automationLogModel
@@ -488,10 +480,13 @@ export class AutomationService implements OnModuleInit {
     payload?: Record<string, unknown>;
   }) {
     const now = new Date();
+    const mappedId = body.workflowKey ? WORKFLOW_KEY_ALIAS_MAP[body.workflowKey] : undefined;
     const matchedWf = body.workflowKey
-      ? DEFAULT_WORKFLOWS.find((w) => w.workflowKey === body.workflowKey)
+      ? DEFAULT_WORKFLOWS.find(
+          (w) => w.workflowKey === body.workflowKey || (mappedId && w._id === mappedId),
+        )
       : undefined;
-    const safeName = body.workflowName || matchedWf?.name || 'DocuGuard n8n Workflow';
+    const safeName = body.workflowName || matchedWf?.name || 'DocuGuard Automation Workflow';
     const isSuccess = (body.status || 'success').toLowerCase() !== 'failed';
 
     const created = await this.automationLogModel.create({
@@ -581,7 +576,7 @@ export class AutomationService implements OnModuleInit {
     let notificationsDelta = 0;
 
     try {
-      if (wf.workflowKey === 'document-health-scan' || wf.workflowType === WorkflowType.HEALTH_SCANNER) {
+      if (wf.workflowKey === 'document-health-scan') {
         if (this.healthScannerService) {
           const scanResult = await this.healthScannerService.runFullScan(triggerSource);
           details = {
@@ -761,6 +756,28 @@ export class AutomationService implements OnModuleInit {
           ownerEmail,
           webhookDelivered: true,
         };
+      } else if (wf.workflowKey === 'continuous-integrity-watch') {
+        const delivered = await this.n8nClient.triggerContinuousIntegrityWatch({
+          _skipAutomationLog: true,
+          triggerSource,
+          workflowId: id,
+        });
+        this.assertWebhookDelivered(delivered, wf.webhookPath);
+        details = {
+          mode: 'drive_and_disk_watch',
+          webhookDelivered: true,
+        };
+      } else if (wf.workflowKey === 'drive-inbox-ingest') {
+        const delivered = await this.n8nClient.triggerDriveInboxIngest({
+          _skipAutomationLog: true,
+          triggerSource,
+          workflowId: id,
+        });
+        this.assertWebhookDelivered(delivered, wf.webhookPath);
+        details = {
+          mode: 'drive_inbox_ingest',
+          webhookDelivered: true,
+        };
       } else {
         const delivered = await this.n8nClient.triggerHealthScan({
           triggerSource,
@@ -778,8 +795,8 @@ export class AutomationService implements OnModuleInit {
     const completedAt = new Date();
     const durationMs = Math.max(1, completedAt.getTime() - startedAt.getTime());
 
-    // Đối với workflow không phải health_scanner (health_scanner đã tự ghi log trong runFullScan)
-    if (wf.workflowKey !== 'document-health-scan' && wf.workflowType !== WorkflowType.HEALTH_SCANNER) {
+    // Đối với workflow không phải document-health-scan (runFullScan đã tự ghi log)
+    if (wf.workflowKey !== 'document-health-scan') {
       const validTrigger = Object.values(TriggerSource).includes(triggerSource as TriggerSource)
         ? (triggerSource as TriggerSource)
         : TriggerSource.MANUAL;

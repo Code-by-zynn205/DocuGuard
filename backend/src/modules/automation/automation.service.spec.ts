@@ -64,6 +64,8 @@ describe('AutomationService - n8n Workflow Triggers', () => {
       triggerContractExpirySentinel: vi.fn().mockResolvedValue(true),
       triggerErrorDeadLetterGuard: vi.fn().mockResolvedValue(true),
       triggerAutoOrganize: vi.fn().mockResolvedValue(true),
+      triggerContinuousIntegrityWatch: vi.fn().mockResolvedValue(true),
+      triggerDriveInboxIngest: vi.fn().mockResolvedValue(true),
     };
 
     service = new AutomationService(mockConnection, mockLogModel, mockN8nClient);
@@ -211,6 +213,47 @@ describe('AutomationService - n8n Workflow Triggers', () => {
         errorDetails: '[Node: Groq AI Parser] 429 Rate Limit',
       }),
     );
+  });
+
+  it('kích hoạt WF-06 Google Drive INBOX & OCR qua triggerDriveInboxIngest', async () => {
+    workflowsCol.findOne.mockResolvedValue({
+      _id: 'wf-06-drive-inbox-ocr',
+      name: 'WF-06 — Thu Nhận Tự Động Google Drive INBOX & OCR',
+      workflowKey: 'drive-inbox-ingest',
+      workflowType: WorkflowType.WORKFLOW_MONITOR,
+      webhookPath: '/webhook/drive-inbox-ingest',
+      isActive: true,
+    });
+
+    const result = await service.triggerWorkflow('wf-06-drive-inbox-ocr', 'manual');
+
+    expect(result.success).toBe(true);
+    expect(mockN8nClient.triggerDriveInboxIngest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workflowId: 'wf-06-drive-inbox-ocr',
+        triggerSource: 'manual',
+      }),
+    );
+  });
+
+  it('tự động đồng bộ đúng 6 workflow chuẩn và dọn các workflow cũ khi onModuleInit chạy', async () => {
+    workflowsCol.deleteMany = vi.fn().mockResolvedValue({ deletedCount: 5 });
+
+    await service.onModuleInit();
+
+    expect(workflowsCol.updateOne).toHaveBeenCalledTimes(6);
+    expect(workflowsCol.deleteMany).toHaveBeenCalledWith({
+      _id: {
+        $nin: [
+          'wf-01-intelligent-router',
+          'wf-02-smart-web-clipper',
+          'wf-03-integrity-lifecycle',
+          'wf-04-rag-knowledge',
+          'wf-05-global-error-guard',
+          'wf-06-drive-inbox-ocr',
+        ],
+      },
+    });
   });
 });
 

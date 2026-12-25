@@ -1,0 +1,322 @@
+{
+  "id": "DocuGuardWF0002",
+  "name": "WF-02: Lưu Tài Liệu Duyệt Web & Facebook AI (Smart Clipper)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 1. Tiếp Nhận & AI Quét Dữ Liệu Nhạy Cảm\n- Webhook `/web-clipper` (Web / Facebook / Google)\n- Groq Qwen 3.8 + Regex bảo vệ CCCD, mật khẩu, API key, STK",
+        "width": 920,
+        "height": 540,
+        "color": 5
+      },
+      "id": "st2-1",
+      "name": "Khung 1: AI Quét PII & Tóm Tắt",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        20,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Cảnh Báo PII & Tự Động Nạp Tri Thức RAG\n- Phát hiện PII → Gửi Gmail cảnh báo chủ sở hữu\n- Tự động gọi WF-04 lập chỉ mục RAG, ghi nhật ký & phản hồi",
+        "width": 1280,
+        "height": 540,
+        "color": 4
+      },
+      "id": "st2-2",
+      "name": "Khung 2: Cảnh Báo Gmail & Đồng Bộ RAG",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        980,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "web-clipper",
+        "responseMode": "responseNode",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "wf2-wh",
+      "name": "Webhook: Lưu Web / Facebook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        80,
+        120
+      ],
+      "webhookId": "web-clipper"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ \"Nguồn: \" + (($json.body || $json).sourceUrl || \"Web/Facebook\") + \"\\nTiêu đề: \" + (($json.body || $json).title || \"Ghi chú duyệt Web\") + \"\\nNội dung:\\n\" + String(($json.body || $json).selectedText || ($json.body || $json).content || \"\").slice(0, 2200) }}",
+        "options": {
+          "systemMessage": "Bạn là chuyên gia bảo mật DLP của DocuGuard.\n1. Kiểm tra nội dung có chứa PII/bí mật không (CCCD/CMND, mật khẩu, API key, token, STK ngân hàng, SĐT).\n2. Tóm tắt ngắn gọn 1-2 câu bằng tiếng Việt.\nCHỈ trả về JSON thuần túy (KHÔNG markdown):\n{\"hasSensitivePii\":false,\"riskLevel\":\"low\",\"aiSummary\":\"Tóm tắt ngắn\",\"riskNote\":\"Ghi chú an toàn hoặc loại PII\"}"
+        }
+      },
+      "id": "wf2-ai",
+      "name": "AI Phân tích & Quét PII (Groq)",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.1,
+      "position": [
+        340,
+        120
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "model": "qwen/qwen3.8-27b",
+        "options": {
+          "temperature": 0.1
+        }
+      },
+      "id": "wf2-groq",
+      "name": "Groq Qwen 3.8 (Clipper)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        340,
+        320
+      ],
+      "credentials": {
+        "groqApi": {
+          "id": "DocuGuardGroq001",
+          "name": "DocuGuard Groq API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const wh = $('Webhook: Lưu Web / Facebook').first()?.json || {};\nconst p = wh.body || wh;\nconst raw = $input.first()?.json || {};\nconst cleanOut = String(raw.output || raw.text || '')\n  .replace(/<think>[\\s\\S]*?<\\/think>/gi, '')\n  .trim();\n\nlet parsed = null;\nconst m = cleanOut.match(/\\{[\\s\\S]*\\}/);\nif (m) { try { parsed = JSON.parse(m[0]); } catch {} }\n\nconst sourceUrl = String(p.sourceUrl || p.url || '');\nconst platform = String(p.platform || (/facebook\\.com|fb\\.com/i.test(sourceUrl) ? 'facebook' : /google\\./i.test(sourceUrl) ? 'google' : 'web'));\nconst title = String(p.title || 'Ghi chú duyệt Web');\nconst selectedText = String(p.selectedText || p.content || '');\nconst fullText = title + ' ' + selectedText;\n\nconst hits = [];\nif (/(cccd|cmnd|căn cước|\\b\\d{12}\\b)/i.test(fullText)) hits.push('CCCD/CMND');\nif (/(mật khẩu|password|passwd)/i.test(fullText)) hits.push('Mật khẩu');\nif (/(api[_-]?key|secret|bearer|token|gsk_|sk-[a-z0-9]{10,}|ghp_)/i.test(fullText)) hits.push('API Key / Secret');\nif (/(số tài khoản|stk|iban)/i.test(fullText)) hits.push('Số tài khoản');\nif (/\\b(0|\\+84)(3|5|7|8|9)\\d{8}\\b/.test(fullText)) hits.push('SĐT cá nhân');\n\nconst hasSensitivePii = hits.length > 0 || Boolean(parsed?.hasSensitivePii);\nconst riskLevel = hasSensitivePii ? (hits.length >= 2 || parsed?.riskLevel === 'high' ? 'high' : 'medium') : 'low';\nconst aiSummary = String(parsed?.aiSummary || selectedText.slice(0, 180) || title).slice(0, 320);\nconst riskNote = hasSensitivePii\n  ? String(parsed?.riskNote || ('Phát hiện dữ liệu nhạy cảm: ' + (hits.join(', ') || 'PII/Secret'))).slice(0, 220)\n  : String(parsed?.riskNote || 'Nội dung an toàn, không phát hiện rò rỉ PII.').slice(0, 220);\n\nreturn [{\n  json: {\n    documentId: String(p.documentId || p._id || ''),\n    title,\n    platform,\n    sourceUrl,\n    ownerEmail: String(p.ownerEmail || ''),\n    hasSensitivePii,\n    riskLevel,\n    aiSummary,\n    riskNote,\n    outcome: hasSensitivePii ? 'sensitive_flagged' : 'clip_verified',\n  }\n}];"
+      },
+      "id": "wf2-eval",
+      "name": "Kiểm tra dữ liệu nhạy cảm",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "wf2-if-pii-cond",
+              "leftValue": "={{ $json.hasSensitivePii }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "wf2-if-pii",
+      "name": "Phát hiện PII nhạy cảm?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://docuguard-server:3001/api/google/gmail/send",
+        "options": {
+          "timeout": 8000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"toEmail\": {{ JSON.stringify($json.ownerEmail || \"\") }},\n  \"subject\": {{ JSON.stringify(\"[DocuGuard DLP] Cảnh báo dữ liệu nhạy cảm từ \" + $json.platform.toUpperCase() + \": \" + $json.title) }},\n  \"htmlBody\": {{ JSON.stringify(\"<div style='font-family:Arial,sans-serif;max-width:600px;padding:20px;border:1px solid #fecdd3;border-radius:12px;background:#fff1f2;'><h2 style='margin-top:0;color:#be123c;'>Phát hiện Dữ liệu Nhạy cảm (PII / Secret)</h2><p><b>Tài liệu:</b> \" + $json.title + \"</p><p><b>Cảnh báo:</b> \" + $json.riskNote + \"</p><p><b>Tóm tắt AI:</b> \" + $json.aiSummary + \"</p><p>Tài liệu đã được khóa chế độ <b>Riêng tư & Bảo mật</b> trong Kho cá nhân.</p></div>\") }}\n}"
+      },
+      "id": "wf2-gmail",
+      "name": "Gửi Gmail cảnh báo PII",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1280,
+        280
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://n8n:5678/webhook/rag-index-document",
+        "options": {
+          "timeout": 25000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"documentId\": {{ JSON.stringify($(\"Kiểm tra dữ liệu nhạy cảm\").first().json.documentId) }},\n  \"title\": {{ JSON.stringify($(\"Kiểm tra dữ liệu nhạy cảm\").first().json.title) }},\n  \"triggerSource\": \"web-clipper\"\n}"
+      },
+      "id": "wf2-rag",
+      "name": "Chuyển WF-04 Lập chỉ mục RAG",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1520,
+        120
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://docuguard-server:3001/api/automation/log-execution",
+        "options": {
+          "timeout": 8000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"workflowKey\": \"web-clipper\",\n  \"workflowName\": \"DocuGuard — Smart Web Clipper AI (Google / Facebook)\",\n  \"status\": \"success\",\n  \"triggerSource\": \"webhook\",\n  \"notificationsSentCount\": {{ $(\"Kiểm tra dữ liệu nhạy cảm\").first().json.hasSensitivePii ? 1 : 0 }},\n  \"payload\": {{ JSON.stringify($(\"Kiểm tra dữ liệu nhạy cảm\").first().json) }}\n}"
+      },
+      "id": "wf2-log",
+      "name": "Ghi nhật ký Web Clipper",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1780,
+        120
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"status\": \"completed\",\n  \"workflow\": \"WF-02: Lưu Tài Liệu Duyệt Web & Facebook AI (Smart Clipper)\",\n  \"aiPipeline\": \"web-clipper\",\n  \"documentId\": {{ JSON.stringify($(\"Kiểm tra dữ liệu nhạy cảm\").first().json.documentId) }},\n  \"outcome\": {{ JSON.stringify($(\"Kiểm tra dữ liệu nhạy cảm\").first().json.outcome) }},\n  \"hasSensitivePii\": {{ Boolean($(\"Kiểm tra dữ liệu nhạy cảm\").first().json.hasSensitivePii) }},\n  \"riskLevel\": {{ JSON.stringify($(\"Kiểm tra dữ liệu nhạy cảm\").first().json.riskLevel) }},\n  \"aiSummary\": {{ JSON.stringify($(\"Kiểm tra dữ liệu nhạy cảm\").first().json.aiSummary) }},\n  \"riskNote\": {{ JSON.stringify($(\"Kiểm tra dữ liệu nhạy cảm\").first().json.riskNote) }},\n  \"ragIndexed\": {{ Boolean($(\"Kiểm tra dữ liệu nhạy cảm\").first().json.documentId && !$(\"Chuyển WF-04 Lập chỉ mục RAG\").first().json.error) }},\n  \"timestamp\": {{ JSON.stringify($now.toISO()) }}\n}",
+        "options": {}
+      },
+      "id": "wf2-resp",
+      "name": "Phản hồi Web Clipper",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2040,
+        120
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook: Lưu Web / Facebook": {
+      "main": [
+        [
+          {
+            "node": "AI Phân tích & Quét PII (Groq)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Qwen 3.8 (Clipper)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Phân tích & Quét PII (Groq)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Phân tích & Quét PII (Groq)": {
+      "main": [
+        [
+          {
+            "node": "Kiểm tra dữ liệu nhạy cảm",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kiểm tra dữ liệu nhạy cảm": {
+      "main": [
+        [
+          {
+            "node": "Phát hiện PII nhạy cảm?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Phát hiện PII nhạy cảm?": {
+      "main": [
+        [
+          {
+            "node": "Gửi Gmail cảnh báo PII",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Chuyển WF-04 Lập chỉ mục RAG",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gửi Gmail cảnh báo PII": {
+      "main": [
+        [
+          {
+            "node": "Chuyển WF-04 Lập chỉ mục RAG",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chuyển WF-04 Lập chỉ mục RAG": {
+      "main": [
+        [
+          {
+            "node": "Ghi nhật ký Web Clipper",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ghi nhật ký Web Clipper": {
+      "main": [
+        [
+          {
+            "node": "Phản hồi Web Clipper",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "DocuGuardWF0005"
+  }
+}

@@ -1,0 +1,1193 @@
+{
+  "id": "DocuGuardWF0003",
+  "name": "WF-03: Bảo Vệ Toàn Vẹn 24/7, Cảnh Báo AI, Khôi Phục & Gia Hạn",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Luồng 1 & 2: Giám Sát Toàn Vẹn 24/7 (Drive + Ổ Đĩa) → Xử Lý Sự Cố, AI SOC (Groq) & Gmail 1-Click\n- Quét tự động mỗi phút (`* * * * *`); phát hiện sai lệch SHA-256 → chuyển thẳng sang Luồng Sự cố, gửi đúng 1 Gmail/sự cố kèm nút Khôi phục 1-Click",
+        "width": 2500,
+        "height": 1060,
+        "color": 3
+      },
+      "id": "st3-1",
+      "name": "Khung Trên: Giám Sát 24/7 & Xử Lý Sự Cố AI SOC + Gmail 1-Click",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        20,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Luồng 3 & 4: Khôi Phục An Toàn SHA-256 (Auto-Heal / 2 Lớp Gmail) & Rà Hạn Hợp Đồng 08:00\n- Tự động nhận Auto-Heal từ Luồng 2 hoặc Webhook `/safe-recovery`; hằng ngày 08:00 rà hợp đồng sắp hạn → Groq AI soạn thư gia hạn gửi chủ sở hữu",
+        "width": 2500,
+        "height": 1040,
+        "color": 4
+      },
+      "id": "st3-2",
+      "name": "Khung Dưới: Khôi Phục An Toàn (2 Lớp) & Gia Hạn Hợp Đồng 08:00",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        20,
+        1040
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "* * * * *"
+            }
+          ]
+        }
+      },
+      "id": "wf3-sch-247",
+      "name": "Giám sát 24/7 (1 phút)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        80,
+        20
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "continuous-integrity-watch",
+        "responseMode": "responseNode",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "wf3-wh-247",
+      "name": "Webhook: Quét 24/7",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        80,
+        160
+      ],
+      "webhookId": "continuous-integrity-watch"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "document-health-scan",
+        "responseMode": "responseNode",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "wf3-wh-scan",
+      "name": "Webhook: Quét thủ công",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        80,
+        300
+      ],
+      "webhookId": "document-health-scan"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://docuguard-server:3001/api/health-scanner/watch",
+        "options": {
+          "timeout": 40000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"triggerSource\": {{ JSON.stringify($(\"Webhook: Quét thủ công\").isExecuted ? \"manual\" : ($(\"Webhook: Quét 24/7\").isExecuted ? \"webhook\" : \"cron\")) }},\n  \"dispatchAlert\": false,\n  \"dispatchViaN8n\": false,\n  \"includeDiscovery\": true,\n  \"includeDriveDiscovery\": true\n}"
+      },
+      "id": "wf3-watch",
+      "name": "Quét Drive & Ổ đĩa",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        380,
+        160
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "wf3-if-tamper-cond",
+              "leftValue": "={{ Array.isArray(($json.data || $json).detectedEvents) && ($json.data || $json).detectedEvents.length > 0 }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "wf3-if-tamper",
+      "name": "Phát hiện sai lệch?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        660,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first()?.json || {};\nconst data = raw.data !== undefined ? raw.data : raw;\nconst events = Array.isArray(data.detectedEvents) ? data.detectedEvents : [];\nreturn events.map((ev) => ({\n  json: {\n    ...ev,\n    autoRecover: Boolean(data.autoRecover),\n    _internalFanIn: true,\n  },\n}));"
+      },
+      "id": "wf3-split",
+      "name": "Tách sự kiện sai lệch",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        940,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "wf3-watch-wh-if-cond",
+              "leftValue": "={{ $(\"Webhook: Quét 24/7\").isExecuted || $(\"Webhook: Quét thủ công\").isExecuted }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "wf3-watch-wh-if",
+      "name": "Gọi Quét từ Webhook?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1880,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "incident-resolution",
+        "responseMode": "responseNode",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "wf3-wh-inc",
+      "name": "Webhook: Xử lý sự cố",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        80,
+        560
+      ],
+      "webhookId": "incident-resolution"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nreturn items.map((item) => {\n  const raw = item.json || {};\n  const p = raw.body || raw;\n  const tampered = Boolean(p.actualHash && p.expectedHash && p.actualHash !== p.expectedHash);\n  const severity = String(p.severity || (tampered ? 'critical' : 'high')).toLowerCase();\n  const incId = String(p.incidentId || '');\n  return {\n    json: {\n      incidentId: incId,\n      incidentCode: String(p.incidentCode || ''),\n      recoveryId: String(p.recoveryId || ''),\n      recoveryCode: String(p.recoveryCode || ''),\n      documentId: String(p.documentId || ''),\n      title: String(p.title || 'Cảnh báo lệch mã SHA-256'),\n      severity,\n      slaMinutes: severity === 'critical' ? 15 : 60,\n      autoRecover: p.autoRecover === true && Boolean(p.documentId),\n      actorEmail: String(p.actorEmail || ''),\n      ownerEmail: String(p.ownerEmail || ''),\n      description: String(p.description || 'Phát hiện thay đổi nội dung làm lệch mã toàn vẹn SHA-256.'),\n      expectedHash: String(p.expectedHash || ''),\n      actualHash: String(p.actualHash || ''),\n      source: String(p.source || 'web_edit'),\n      webIncidentUrl: String(p.webIncidentUrl || ('http://localhost:3000/incidents?incidentId=' + incId)),\n      quickRecoverUrl: String(p.quickRecoverUrl || (p.approvalToken ? ('http://localhost:3001/api/recovery/email-action?token=' + encodeURIComponent(String(p.approvalToken)) + '&action=approve') : 'http://localhost:3000/recovery')),\n    },\n  };\n});"
+      },
+      "id": "wf3-norm-inc",
+      "name": "Chuẩn hóa sự cố",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        380,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://docuguard-server:3001/api/incidents/{{ $json.incidentId }}/n8n-event",
+        "options": {
+          "timeout": 5000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"action\": {{ JSON.stringify($json.severity === \"critical\" ? \"N8N_ALERT_DISPATCHED\" : ($json.severity === \"high\" ? \"N8N_HIGH_ALERT\" : \"N8N_ADVISORY_LOGGED\")) }},\n  \"gmailSent\": {{ $json.severity === \"critical\" || $json.severity === \"high\" }},\n  \"workflowName\": \"WF-03: Bảo Vệ Toàn Vẹn 24/7, Cảnh Báo AI, Khôi Phục & Gia Hạn\",\n  \"note\": {{ JSON.stringify(\"n8n xác minh sự cố mức \" + $json.severity.toUpperCase() + \" (SLA \" + $json.slaMinutes + \" phút) và kích hoạt AI SOC + Gmail cảnh báo.\") }}\n}"
+      },
+      "id": "wf3-timeline",
+      "name": "Ghi mốc sự cố (Timeline)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        560
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=http://docuguard-server:3001/api/documents/{{ $(\"Chuẩn hóa sự cố\").item.json.documentId }}",
+        "options": {
+          "timeout": 5000
+        }
+      },
+      "id": "wf3-enrich-doc",
+      "name": "Lấy thông tin tài liệu",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        940,
+        680
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ \"Sự cố: \" + $(\"Chuẩn hóa sự cố\").item.json.title + \"\\nMức độ: \" + $(\"Chuẩn hóa sự cố\").item.json.severity + \"\\nNguồn: \" + $(\"Chuẩn hóa sự cố\").item.json.source + \"\\nNgười thao tác: \" + ($(\"Chuẩn hóa sự cố\").item.json.actorEmail || \"không rõ\") + \"\\nChi tiết: \" + $(\"Chuẩn hóa sự cố\").item.json.description }}",
+        "options": {
+          "systemMessage": "Bạn là chuyên gia SOC phân tích sự cố toàn vẹn tài liệu SHA-256. Viết nhận định ngắn gọn bằng tiếng Việt (tối đa 2 câu) nêu rõ rủi ro và khuyến nghị hành động (Khôi phục 1-Click hoặc Niêm phong v+1). Không dùng markdown."
+        }
+      },
+      "id": "wf3-ai-soc",
+      "name": "AI SOC Phân tích rủi ro (Groq)",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.1,
+      "position": [
+        1220,
+        680
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "model": "qwen/qwen3.8-27b",
+        "options": {
+          "temperature": 0.1
+        }
+      },
+      "id": "wf3-groq-soc",
+      "name": "Groq Qwen 3.8 (SOC)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        1220,
+        860
+      ],
+      "credentials": {
+        "groqApi": {
+          "id": "DocuGuardGroq001",
+          "name": "DocuGuard Groq API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://docuguard-server:3001/api/google/gmail/send",
+        "options": {
+          "timeout": 8000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"toEmail\": {{ JSON.stringify($(\"Chuẩn hóa sự cố\").item.json.ownerEmail || $(\"Lấy thông tin tài liệu\").item.json.data?.ownerEmail || $(\"Lấy thông tin tài liệu\").item.json.ownerEmail || \"\") }},\n  \"subject\": {{ JSON.stringify(\"[\" + $(\"Chuẩn hóa sự cố\").item.json.severity.toUpperCase() + \"] DocuGuard Cảnh báo: \" + $(\"Chuẩn hóa sự cố\").item.json.title) }},\n  \"htmlBody\": {{ JSON.stringify(\"<div style='font-family:Arial,sans-serif;max-width:620px;margin:auto;padding:22px;border:1px solid #fecdd3;border-radius:14px;background:#ffffff;color:#0f172a;'><div style='display:inline-block;padding:4px 10px;border-radius:999px;background:#fff1f2;color:#be123c;font-size:12px;font-weight:bold;margin-bottom:10px;'>\" + ($(\"Chuẩn hóa sự cố\").item.json.source === \"google_drive\" ? \"GOOGLE DRIVE — SỬA NGOÀI WEB\" : $(\"Chuẩn hóa sự cố\").item.json.source === \"local_storage\" ? \"LƯU TRỮ MÁY CHỦ — SỬA NGOÀI HỆ THỐNG\" : \"CẢNH BÁO TOÀN VẸN SHA-256\") + \"</div><h2 style='margin:6px 0 12px;color:#be123c;'>Cảnh báo sai lệch tài liệu (\" + ($(\"Chuẩn hóa sự cố\").item.json.incidentCode || \"CRITICAL\") + \")</h2><p><b>Tài liệu:</b> \" + $(\"Chuẩn hóa sự cố\").item.json.title + \"</p><p><b>Chi tiết:</b> \" + $(\"Chuẩn hóa sự cố\").item.json.description + \"</p>\" + ($(\"Chuẩn hóa sự cố\").item.json.expectedHash ? \"<div style='margin:10px 0;padding:10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-family:monospace;font-size:12px;'><div><b>SHA-256 gốc:</b> \" + $(\"Chuẩn hóa sự cố\").item.json.expectedHash + \"</div><div style='color:#be123c;'><b>SHA-256 hiện tại:</b> \" + $(\"Chuẩn hóa sự cố\").item.json.actualHash + \"</div></div>\" : \"\") + \"<div style='margin:12px 0;padding:12px;background:#eff6ff;border-left:4px solid #2563eb;border-radius:6px;font-size:13px;'><b>Nhận định AI SOC:</b> \" + String($json.output || \"Phát hiện thay đổi làm lệch SHA-256, khuyến nghị khôi phục 1-Click hoặc niêm phong lại.\").replace(/<think>[\\s\\S]*?<\\/think>/gi, \"\").trim().slice(0, 420) + \"</div><div style='margin-top:18px;'><a href='\" + $(\"Chuẩn hóa sự cố\").item.json.quickRecoverUrl + \"' style='display:inline-block;padding:10px 18px;background:#059669;color:#fff;text-decoration:none;border-radius:8px;font-weight:bold;margin-right:10px;'>Khôi phục bản gốc 1-Click</a><a href='\" + $(\"Chuẩn hóa sự cố\").item.json.webIncidentUrl + \"' style='display:inline-block;padding:10px 18px;background:#2563eb;color:#fff;text-decoration:none;border-radius:8px;font-weight:bold;'>Mở Chi tiết Sự cố</a></div></div>\") }}\n}"
+      },
+      "id": "wf3-gmail-urgent",
+      "name": "Gửi Gmail khẩn (1-Click)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        680
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "wf3-autoheal-cond",
+              "leftValue": "={{ Boolean($(\"Chuẩn hóa sự cố\").item.json.autoRecover) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "wf3-autoheal",
+      "name": "Bật Auto-Heal?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1840,
+        680
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "wf3-inc-wh-if-cond",
+              "leftValue": "={{ $(\"Webhook: Xử lý sự cố\").isExecuted }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "wf3-inc-wh-if",
+      "name": "Gọi Sự cố từ Webhook?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1880,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "safe-recovery",
+        "responseMode": "responseNode",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "wf3-wh-rec",
+      "name": "Webhook: Khôi phục an toàn",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        80,
+        1280
+      ],
+      "webhookId": "safe-recovery"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=http://docuguard-server:3001/api/documents/{{ ($json.body || $json).documentId || ($(\"Chuẩn hóa sự cố\").isExecuted ? $(\"Chuẩn hóa sự cố\").first().json.documentId : \"\") }}",
+        "options": {
+          "timeout": 8000
+        }
+      },
+      "id": "wf3-rec-fetch",
+      "name": "Kiểm tra bản sao lưu",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        420,
+        1280
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "wf3-rec-switch-r0",
+                    "leftValue": "={{ ($(\"Webhook: Khôi phục an toàn\").isExecuted && Boolean(($(\"Webhook: Khôi phục an toàn\").first().json.body || $(\"Webhook: Khôi phục an toàn\").first().json).alreadyExecuted || ($(\"Webhook: Khôi phục an toàn\").first().json.body || $(\"Webhook: Khôi phục an toàn\").first().json).testRun)) ? \"confirmed\" : (Boolean(($json.data || $json).isConfidential) ? \"confidential_approval\" : \"standard\") }}",
+                    "rightValue": "confirmed",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "confirmed"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "wf3-rec-switch-r1",
+                    "leftValue": "={{ ($(\"Webhook: Khôi phục an toàn\").isExecuted && Boolean(($(\"Webhook: Khôi phục an toàn\").first().json.body || $(\"Webhook: Khôi phục an toàn\").first().json).alreadyExecuted || ($(\"Webhook: Khôi phục an toàn\").first().json.body || $(\"Webhook: Khôi phục an toàn\").first().json).testRun)) ? \"confirmed\" : (Boolean(($json.data || $json).isConfidential) ? \"confidential_approval\" : \"standard\") }}",
+                    "rightValue": "confidential_approval",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "confidential_approval"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "id": "wf3-rec-switch",
+      "name": "Chế độ khôi phục",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        740,
+        1280
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://docuguard-server:3001/api/google/gmail/send",
+        "options": {
+          "timeout": 8000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"toEmail\": {{ JSON.stringify(($(\"Webhook: Khôi phục an toàn\").isExecuted ? ($(\"Webhook: Khôi phục an toàn\").first().json.body?.ownerEmail || \"\") : \"\") || ($json.data || $json).ownerEmail || \"\") }},\n  \"subject\": {{ JSON.stringify(\"[DocuGuard] Đã hoàn tất khôi phục an toàn: \" + (($json.data || $json).title || \"Tài liệu\")) }},\n  \"htmlBody\": {{ JSON.stringify(\"<h3>Khôi phục an toàn hoàn tất</h3><p>Tài liệu <b>\" + (($json.data || $json).title || \"Tài liệu\") + \"</b> đã được xác minh nguyên vẹn SHA-256.</p>\") }}\n}"
+      },
+      "id": "wf3-rec-confirm",
+      "name": "Gmail xác nhận khôi phục",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        1140
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://docuguard-server:3001/api/recovery/request",
+        "options": {
+          "timeout": 8000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"documentId\": {{ JSON.stringify(($json.data || $json)._id || ($json.data || $json).id || ($(\"Webhook: Khôi phục an toàn\").isExecuted ? ($(\"Webhook: Khôi phục an toàn\").first().json.body?.documentId || \"\") : $(\"Chuẩn hóa sự cố\").first().json.documentId)) }},\n  \"reason\": {{ JSON.stringify(($(\"Webhook: Khôi phục an toàn\").isExecuted ? ($(\"Webhook: Khôi phục an toàn\").first().json.body?.reason || \"\") : \"\") || \"Khôi phục tài liệu mật từ bản sao lưu sạch SHA-256\") }},\n  \"approverEmail\": {{ JSON.stringify(($json.data || $json).ownerEmail || \"\") }}\n}"
+      },
+      "id": "wf3-rec-approve",
+      "name": "Tạo phiếu duyệt 2 lớp Gmail",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        1280
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://docuguard-server:3001/api/documents/{{ ($json.data || $json)._id || ($json.data || $json).id || ($(\"Webhook: Khôi phục an toàn\").isExecuted ? ($(\"Webhook: Khôi phục an toàn\").first().json.body?.documentId || \"\") : $(\"Chuẩn hóa sự cố\").first().json.documentId) }}/recover",
+        "options": {
+          "timeout": 12000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"reason\": {{ JSON.stringify(($(\"Webhook: Khôi phục an toàn\").isExecuted ? ($(\"Webhook: Khôi phục an toàn\").first().json.body?.reason || \"\") : \"Auto-Heal tự động khôi phục từ bản sao lưu gốc SHA-256\") || \"Khôi phục từ bản sao lưu gốc SHA-256\") }} }"
+      },
+      "id": "wf3-rec-restore",
+      "name": "Khôi phục bản gốc SHA-256",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        1420
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "wf3-rec-wh-if-cond",
+              "leftValue": "={{ $(\"Webhook: Khôi phục an toàn\").isExecuted }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "wf3-rec-wh-if",
+      "name": "Gọi Khôi phục từ Webhook?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1880,
+        1280
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * *"
+            }
+          ]
+        }
+      },
+      "id": "wf3-sch-exp",
+      "name": "Lịch 08:00 mỗi ngày",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        80,
+        1660
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "contract-expiry-sentinel",
+        "responseMode": "responseNode",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "wf3-wh-exp",
+      "name": "Webhook: Quét hạn hợp đồng",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        80,
+        1840
+      ],
+      "webhookId": "contract-expiry-sentinel"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://docuguard-server:3001/api/documents",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "wf3-exp-fetch",
+      "name": "Tải danh sách hợp đồng",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        380,
+        1750
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "let reqOwner = '';\ntry {\n  if ($('Webhook: Quét hạn hợp đồng').isExecuted) {\n    const wh = $('Webhook: Quét hạn hợp đồng').first()?.json || {};\n    reqOwner = String((wh.body || wh).ownerEmail || '');\n  }\n} catch {}\nconst raw = $input.first()?.json || {};\nconst docs = Array.isArray(raw.data) ? raw.data : (Array.isArray(raw) ? raw : []);\nconst now = Date.now();\nconst critical = [];\nconst warning = [];\nfor (const d of docs) {\n  if (!d || !d.expiresAt) continue;\n  const days = Math.ceil((new Date(d.expiresAt).getTime() - now) / 86400000);\n  const row = { title: d.title || d.originalFileName || 'Tài liệu', days, ownerEmail: d.ownerEmail || '' };\n  if (days <= 7) critical.push(row);\n  else if (days <= 30) warning.push(row);\n}\nconst all = [...critical, ...warning];\nreturn [{\n  json: {\n    totalScanned: docs.length,\n    criticalCount: critical.length,\n    warningCount: warning.length,\n    expiringCount: all.length,\n    hasExpiring: all.length > 0,\n    ownerEmail: reqOwner || (all.find((x) => x.ownerEmail)?.ownerEmail) || '',\n    expiringSummary: all.map((x) => x.title + ' (' + (x.days <= 0 ? 'quá hạn ' + Math.abs(x.days) + ' ngày' : 'còn ' + x.days + ' ngày') + ')').slice(0, 8).join('; '),\n  }\n}];"
+      },
+      "id": "wf3-exp-filter",
+      "name": "Rà hợp đồng sắp hết hạn",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        1750
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "wf3-exp-if-cond",
+              "leftValue": "={{ $json.hasExpiring }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "wf3-exp-if",
+      "name": "Có hợp đồng sắp hạn?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        940,
+        1750
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ \"Danh sách hợp đồng sắp/đã hết hạn: \" + $json.expiringSummary + \" (Tổng: \" + $json.expiringCount + \", Khẩn <=7 ngày: \" + $json.criticalCount + \").\" }}",
+        "options": {
+          "systemMessage": "Bạn là trợ lý pháp chế DocuGuard. Soạn nội dung nhắc gia hạn hợp đồng chuyên nghiệp bằng tiếng Việt (3-4 dòng) liệt kê tên tài liệu và khuyến nghị kiểm tra trên DocuGuard. Không dùng markdown."
+        }
+      },
+      "id": "wf3-ai-exp",
+      "name": "AI Soạn thư gia hạn (Groq)",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.1,
+      "position": [
+        1220,
+        1660
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "model": "qwen/qwen3.8-27b",
+        "options": {
+          "temperature": 0.1
+        }
+      },
+      "id": "wf3-groq-exp",
+      "name": "Groq Qwen 3.8 (Gia hạn)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        1220,
+        1860
+      ],
+      "credentials": {
+        "groqApi": {
+          "id": "DocuGuardGroq001",
+          "name": "DocuGuard Groq API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://docuguard-server:3001/api/google/gmail/send",
+        "options": {
+          "timeout": 8000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"toEmail\": {{ JSON.stringify($(\"Rà hợp đồng sắp hết hạn\").first().json.ownerEmail || \"\") }},\n  \"subject\": {{ JSON.stringify(\"[DocuGuard AI] Nhắc gia hạn \" + $(\"Rà hợp đồng sắp hết hạn\").first().json.expiringCount + \" hợp đồng sắp hết hạn\") }},\n  \"htmlBody\": {{ JSON.stringify(\"<div style='font-family:Arial,sans-serif;max-width:600px;padding:20px;border:1px solid #bfdbfe;border-radius:12px;background:#eff6ff;'><h2 style='margin-top:0;color:#1d4ed8;'>Nhắc Gia Hạn Hợp Đồng (Soạn bởi AI)</h2><p>\" + String($json.output || $(\"Rà hợp đồng sắp hết hạn\").first().json.expiringSummary || \"Vui lòng kiểm tra hợp đồng sắp hết hạn.\").replace(/<think>[\\s\\S]*?<\\/think>/gi, \"\").trim().replace(/\\n/g, \"<br/>\") + \"</p></div>\") }}\n}"
+      },
+      "id": "wf3-exp-gmail",
+      "name": "Gửi Gmail nhắc gia hạn",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        1660
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "wf3-exp-wh-if-cond",
+              "leftValue": "={{ $(\"Webhook: Quét hạn hợp đồng\").isExecuted }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "wf3-exp-wh-if",
+      "name": "Gọi Hạn HĐ từ Webhook?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1880,
+        1750
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify((() => {\n  if ($(\"Webhook: Quét 24/7\").isExecuted || $(\"Webhook: Quét thủ công\").isExecuted) {\n    const raw = $(\"Quét Drive & Ổ đĩa\").first()?.json || {};\n    const d = raw.data || raw;\n    const evs = Array.isArray(d.detectedEvents) ? d.detectedEvents : [];\n    return {\n      status: \"completed\",\n      workflow: \"WF-03: Bảo Vệ Toàn Vẹn 24/7, Cảnh Báo AI, Khôi Phục & Gia Hạn\",\n      mode: $(\"Webhook: Quét thủ công\").isExecuted ? \"health_scan\" : \"continuous_watch\",\n      totalChecked: Number(d.drive?.filesChecked || 0) + Number(d.localStorage?.filesChecked || 0),\n      detectedCount: evs.length,\n      drive: d.drive || {},\n      localStorage: d.localStorage || {},\n      checkedAt: d.checkedAt || new Date().toISOString(),\n    };\n  }\n  if ($(\"Webhook: Xử lý sự cố\").isExecuted) {\n    const inc = $(\"Chuẩn hóa sự cố\").first()?.json || {};\n    return {\n      status: \"completed\",\n      workflow: \"WF-03: Bảo Vệ Toàn Vẹn 24/7, Cảnh Báo AI, Khôi Phục & Gia Hạn\",\n      incidentId: inc.incidentId || \"\",\n      incidentCode: inc.incidentCode || \"\",\n      severity: inc.severity || \"critical\",\n      autoRecoverExecuted: Boolean(inc.autoRecover),\n      timestamp: new Date().toISOString(),\n    };\n  }\n  if ($(\"Webhook: Khôi phục an toàn\").isExecuted) {\n    const doc = ($(\"Kiểm tra bản sao lưu\").first()?.json?.data || $(\"Kiểm tra bản sao lưu\").first()?.json || {});\n    return {\n      status: \"completed\",\n      workflow: \"WF-03: Bảo Vệ Toàn Vẹn 24/7, Cảnh Báo AI, Khôi Phục & Gia Hạn\",\n      mode: \"safe-recovery\",\n      documentId: String(doc._id || doc.id || \"\"),\n      title: String(doc.title || \"Tài liệu DocuGuard\"),\n      timestamp: new Date().toISOString(),\n    };\n  }\n  const exp = $(\"Rà hợp đồng sắp hết hạn\").first()?.json || {};\n  return {\n    status: \"completed\",\n    workflow: \"WF-03: Bảo Vệ Toàn Vẹn 24/7, Cảnh Báo AI, Khôi Phục & Gia Hạn\",\n    mode: \"contract-expiry-sentinel\",\n    totalScanned: Number(exp.totalScanned || 0),\n    expiringCount: Number(exp.expiringCount || 0),\n    criticalCount: Number(exp.criticalCount || 0),\n    warningCount: Number(exp.warningCount || 0),\n    timestamp: new Date().toISOString(),\n  };\n})()) }}",
+        "options": {}
+      },
+      "id": "wf3-respond",
+      "name": "Phản hồi WF-03",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2260,
+        860
+      ]
+    }
+  ],
+  "connections": {
+    "Giám sát 24/7 (1 phút)": {
+      "main": [
+        [
+          {
+            "node": "Quét Drive & Ổ đĩa",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook: Quét 24/7": {
+      "main": [
+        [
+          {
+            "node": "Quét Drive & Ổ đĩa",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook: Quét thủ công": {
+      "main": [
+        [
+          {
+            "node": "Quét Drive & Ổ đĩa",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Quét Drive & Ổ đĩa": {
+      "main": [
+        [
+          {
+            "node": "Phát hiện sai lệch?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Phát hiện sai lệch?": {
+      "main": [
+        [
+          {
+            "node": "Tách sự kiện sai lệch",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Gọi Quét từ Webhook?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gọi Quét từ Webhook?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tách sự kiện sai lệch": {
+      "main": [
+        [
+          {
+            "node": "Chuẩn hóa sự cố",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gọi Quét từ Webhook?": {
+      "main": [
+        [
+          {
+            "node": "Phản hồi WF-03",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Webhook: Xử lý sự cố": {
+      "main": [
+        [
+          {
+            "node": "Chuẩn hóa sự cố",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chuẩn hóa sự cố": {
+      "main": [
+        [
+          {
+            "node": "Ghi mốc sự cố (Timeline)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ghi mốc sự cố (Timeline)": {
+      "main": [
+        [
+          {
+            "node": "Gọi Sự cố từ Webhook?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Lấy thông tin tài liệu",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gọi Sự cố từ Webhook?": {
+      "main": [
+        [
+          {
+            "node": "Phản hồi WF-03",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Lấy thông tin tài liệu": {
+      "main": [
+        [
+          {
+            "node": "AI SOC Phân tích rủi ro (Groq)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Qwen 3.8 (SOC)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI SOC Phân tích rủi ro (Groq)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI SOC Phân tích rủi ro (Groq)": {
+      "main": [
+        [
+          {
+            "node": "Gửi Gmail khẩn (1-Click)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gửi Gmail khẩn (1-Click)": {
+      "main": [
+        [
+          {
+            "node": "Bật Auto-Heal?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bật Auto-Heal?": {
+      "main": [
+        [
+          {
+            "node": "Kiểm tra bản sao lưu",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Webhook: Khôi phục an toàn": {
+      "main": [
+        [
+          {
+            "node": "Kiểm tra bản sao lưu",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kiểm tra bản sao lưu": {
+      "main": [
+        [
+          {
+            "node": "Chế độ khôi phục",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chế độ khôi phục": {
+      "main": [
+        [
+          {
+            "node": "Gmail xác nhận khôi phục",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Tạo phiếu duyệt 2 lớp Gmail",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Khôi phục bản gốc SHA-256",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail xác nhận khôi phục": {
+      "main": [
+        [
+          {
+            "node": "Gọi Khôi phục từ Webhook?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tạo phiếu duyệt 2 lớp Gmail": {
+      "main": [
+        [
+          {
+            "node": "Gọi Khôi phục từ Webhook?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Khôi phục bản gốc SHA-256": {
+      "main": [
+        [
+          {
+            "node": "Gọi Khôi phục từ Webhook?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gọi Khôi phục từ Webhook?": {
+      "main": [
+        [
+          {
+            "node": "Phản hồi WF-03",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Lịch 08:00 mỗi ngày": {
+      "main": [
+        [
+          {
+            "node": "Tải danh sách hợp đồng",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook: Quét hạn hợp đồng": {
+      "main": [
+        [
+          {
+            "node": "Tải danh sách hợp đồng",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tải danh sách hợp đồng": {
+      "main": [
+        [
+          {
+            "node": "Rà hợp đồng sắp hết hạn",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rà hợp đồng sắp hết hạn": {
+      "main": [
+        [
+          {
+            "node": "Có hợp đồng sắp hạn?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Có hợp đồng sắp hạn?": {
+      "main": [
+        [
+          {
+            "node": "AI Soạn thư gia hạn (Groq)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gọi Hạn HĐ từ Webhook?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Qwen 3.8 (Gia hạn)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Soạn thư gia hạn (Groq)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Soạn thư gia hạn (Groq)": {
+      "main": [
+        [
+          {
+            "node": "Gửi Gmail nhắc gia hạn",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gửi Gmail nhắc gia hạn": {
+      "main": [
+        [
+          {
+            "node": "Gọi Hạn HĐ từ Webhook?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gọi Hạn HĐ từ Webhook?": {
+      "main": [
+        [
+          {
+            "node": "Phản hồi WF-03",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "DocuGuardWF0005"
+  }
+}

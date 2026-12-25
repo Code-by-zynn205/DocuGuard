@@ -1,69 +1,21 @@
 {
   "id": "DocuGuardWF0001",
-  "name": "WF-01: Intelligent Document Auto-Organize & AI Routing",
+  "name": "WF-01: Phân Loại AI, Chuẩn Hóa PDF & Kiểm Toán Hóa Đơn",
   "nodes": [
     {
       "parameters": {
-        "content": "## 1. Tiếp nhận & Vòng lặp SplitInBatches\n- Webhook realtime khi tải lên / bấm Sắp xếp\n- Schedule 6h tự động phân loại file cũ\n- Lặp từng tệp qua SplitInBatches (chuẩn IDRAS)",
-        "width": 1020,
-        "height": 480,
+        "content": "## WF-01: Phân Loại AI 6 Thư Mục, OCR Cục Bộ, Chuẩn Hóa PDF & Kiểm Toán Hóa Đơn\n- **Hàng trên:** Tiếp nhận tệp / Lịch 6 giờ → Trích xuất PDF/Ảnh (Tesseract OCR cục bộ)/Văn bản → Groq Qwen 3.8 phân loại 6 thư mục → Duyệt ngưỡng 75% (gửi Gmail nếu cần duyệt) → Lưu Kho\n- **Hàng dưới:** 2 nhánh chuyên sâu tốc độ cao: Đổi tên chuẩn hóa PDF (`/pdf-classify-rename`) & Kiểm toán gian lận Hóa đơn (`/invoice-audit`, cảnh báo Gmail tới đúng chủ sở hữu)",
+        "width": 3440,
+        "height": 1140,
         "color": 5
       },
       "id": "st1-1",
-      "name": "Stage 1: Trigger & Batch Loop",
+      "name": "Khung WF-01: Phân Loại AI 6 Thư Mục, OCR Cục Bộ & Kiểm Toán Hóa Đơn",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        40,
-        -60
-      ]
-    },
-    {
-      "parameters": {
-        "content": "## 2. Trích xuất tệp & AI Agent (Groq Qwen 3.8)\n- Tải tệp binary -> Switch định dạng\n- Extract PDF / Extract Text native\n- AI Agent + Groq qwen/qwen3.8-27b chấm điểm Confidence",
-        "width": 980,
-        "height": 720,
-        "color": 4
-      },
-      "id": "st1-2",
-      "name": "Stage 2: Extract File & Groq AI Agent",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        1100,
-        -140
-      ]
-    },
-    {
-      "parameters": {
-        "content": "## 3. Kiểm định Confidence & Định tuyến 6 thư mục\n- < 75%: Gắn cờ Chờ duyệt phân loại\n- >= 75%: Switch 6 nhánh Set (Edit Fields) chuẩn",
-        "width": 780,
-        "height": 920,
-        "color": 6
-      },
-      "id": "st1-3",
-      "name": "Stage 3: Confidence Gate & 6-Folder Routing",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        2120,
-        -200
-      ]
-    },
-    {
-      "parameters": {
-        "content": "## 4. Lưu phân loại & Nhật ký thực thi\n- Cập nhật thư mục + aiConfidence trên DocuGuard\n- Ghi automation_logs & phản hồi Webhook",
-        "width": 760,
-        "height": 480,
-        "color": 7
-      },
-      "id": "st1-4",
-      "name": "Stage 4: Vault Update & Audit Log",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        2940,
-        -60
+        20,
+        -120
       ]
     },
     {
@@ -75,12 +27,12 @@
           "responseCode": 200
         }
       },
-      "id": "wf1-webhook",
-      "name": "Webhook: Auto-Organize",
+      "id": "wf1-wh-org",
+      "name": "Webhook: Phân loại tài liệu",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
       "position": [
-        100,
+        80,
         60
       ],
       "webhookId": "document-auto-organize"
@@ -96,140 +48,75 @@
           ]
         }
       },
-      "id": "wf1-schedule",
-      "name": "Schedule: Every 6 Hours",
+      "id": "wf1-sch-org",
+      "name": "Lịch chạy mỗi 6 giờ",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
-        100,
+        80,
         240
       ]
     },
     {
       "parameters": {
-        "jsCode": "const raw = $input.first().json || {};\nconst body = raw.body ? raw.body : raw;\nconst mode = body.mode || (body.documentId ? 'single' : 'all');\nreturn [{\n  json: {\n    mode,\n    documentId: String(body.documentId || ''),\n    triggerSource: body.triggerSource || (raw.body ? 'webhook' : 'cron'),\n    ownerEmail: body.ownerEmail || '',\n    totalProcessed: Number(body.totalProcessed || 0),\n    updatedCount: Number(body.updatedCount || 0),\n    folderCounts: body.folderCounts || {},\n  }\n}];"
+        "method": "GET",
+        "url": "={{ ($json.body?.mode || ($json.body?.documentId ? \"single\" : \"all\")) === \"single\" ? (\"http://docuguard-server:3001/api/documents/\" + ($json.body?.documentId || $json.documentId) + \"/classify-context\") : ($json.body?.mode === \"summary\" ? \"http://docuguard-server:3001/api/health-scanner/summary\" : \"http://docuguard-server:3001/api/documents\") }}",
+        "options": {
+          "timeout": 15000
+        }
       },
-      "id": "wf1-normalize",
-      "name": "Normalize Organize Request",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
+      "id": "wf1-fetch-ctx",
+      "name": "Tải ngữ cảnh tài liệu",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [
         320,
         150
-      ]
-    },
-    {
-      "parameters": {
-        "rules": {
-          "values": [
-            {
-              "conditions": {
-                "options": {
-                  "caseSensitive": false,
-                  "leftValue": "",
-                  "typeValidation": "loose"
-                },
-                "conditions": [
-                  {
-                    "id": "wf1-mode-switch-r0",
-                    "leftValue": "={{ $json.mode }}",
-                    "rightValue": "summary",
-                    "operator": {
-                      "type": "string",
-                      "operation": "equals"
-                    }
-                  }
-                ],
-                "combinator": "and"
-              },
-              "renameOutput": true,
-              "outputKey": "summary"
-            },
-            {
-              "conditions": {
-                "options": {
-                  "caseSensitive": false,
-                  "leftValue": "",
-                  "typeValidation": "loose"
-                },
-                "conditions": [
-                  {
-                    "id": "wf1-mode-switch-r1",
-                    "leftValue": "={{ $json.mode }}",
-                    "rightValue": "single",
-                    "operator": {
-                      "type": "string",
-                      "operation": "equals"
-                    }
-                  }
-                ],
-                "combinator": "and"
-              },
-              "renameOutput": true,
-              "outputKey": "single"
-            }
-          ]
-        },
-        "options": {
-          "fallbackOutput": "extra"
-        }
-      },
-      "id": "wf1-mode-switch",
-      "name": "Mode Switch (Summary / Single / Batch)",
-      "type": "n8n-nodes-base.switch",
-      "typeVersion": 3.2,
-      "position": [
-        540,
-        150
-      ]
-    },
-    {
-      "parameters": {
-        "method": "GET",
-        "url": "=http://docuguard-server:3001/api/documents/{{ $json.documentId }}/classify-context",
-        "options": {
-          "timeout": 12000
-        }
-      },
-      "id": "wf1-fetch-single",
-      "name": "Fetch Single Document Context",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        760,
-        150
       ],
       "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "method": "GET",
-        "url": "http://docuguard-server:3001/api/documents",
-        "options": {
-          "timeout": 12000
-        }
+        "jsCode": "let whBody = null;\nlet isWebhook = false;\ntry {\n  if ($('Webhook: Phân loại tài liệu').isExecuted) {\n    isWebhook = true;\n    const wh = $('Webhook: Phân loại tài liệu').first()?.json || {};\n    whBody = wh.body || wh;\n  }\n} catch {}\n\nconst req = whBody || {};\nconst mode = String(req.mode || (req.documentId ? 'single' : 'all'));\nconst triggerSource = String(req.triggerSource || (isWebhook ? 'webhook' : 'cron'));\nconst reqOwnerEmail = String(req.ownerEmail || '');\n\nif (mode === 'summary') {\n  return [{ json: { hasWork: false, mode, isWebhook, triggerSource, totalProcessed: Number(req.totalProcessed || 0) } }];\n}\n\nconst raw = $input.first()?.json || {};\nconst data = raw.data !== undefined ? raw.data : raw;\n\nfunction detectKind(fileName, mimeType, fallback) {\n  const n = String(fileName || '').toLowerCase();\n  const m = String(mimeType || '').toLowerCase();\n  if (n.endsWith('.pdf') || m.includes('pdf')) return 'pdf';\n  if (/\\.(png|jpe?g|webp|tiff?|bmp|gif)$/.test(n) || m.startsWith('image/')) return 'image';\n  if (/\\.(txt|md|csv|json|xml|log|html)$/.test(n) || m.startsWith('text/')) return 'text';\n  return fallback === 'spreadsheet' ? 'text' : 'other';\n}\n\nconst list = Array.isArray(data) ? data.slice(0, 5) : [data];\nconst items = list\n  .filter((d) => d && (d.documentId || d._id || d.id || req.documentId))\n  .map((d) => ({\n    json: {\n      hasWork: true,\n      mode,\n      isWebhook,\n      triggerSource,\n      documentId: String(d.documentId || d._id || d.id || req.documentId || ''),\n      title: String(d.title || d.originalFileName || 'Tài liệu'),\n      originalFileName: String(d.originalFileName || ''),\n      description: String(d.description || ''),\n      mimeType: String(d.mimeType || ''),\n      ownerEmail: String(d.ownerEmail || reqOwnerEmail || ''),\n      fileKind: detectKind(d.originalFileName, d.mimeType, d.fileKind),\n      contentSnippet: String(d.contentSnippet || d.description || ''),\n      ocrText: String(d.ocrText || ''),\n    },\n  }));\n\nreturn items.length > 0\n  ? items\n  : [{ json: { hasWork: false, mode, isWebhook, triggerSource, totalProcessed: 0 } }];"
       },
-      "id": "wf1-fetch-all",
-      "name": "Fetch Active Documents Batch",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        760,
-        320
-      ],
-      "onError": "continueRegularOutput"
-    },
-    {
-      "parameters": {
-        "jsCode": "const raw = $input.first().json || {};\nconst data = raw.data !== undefined ? raw.data : raw;\nconst req = $('Normalize Organize Request').first().json;\n\nif (Array.isArray(data)) {\n  const subset = data.slice(0, 5);\n  if (subset.length === 0) return [];\n  return subset.map((d) => {\n    const name = String(d.originalFileName || '').toLowerCase();\n    let fileKind = 'other';\n    if (name.endsWith('.pdf')) fileKind = 'pdf';\n    else if (/\\.(txt|md|csv|json|xml|log|html)$/.test(name) || String(d.mimeType || '').startsWith('text/')) fileKind = 'text';\n    return {\n      json: {\n        documentId: String(d._id || d.id || ''),\n        title: d.title || d.originalFileName || 'Tài liệu',\n        originalFileName: d.originalFileName || '',\n        description: d.description || '',\n        mimeType: d.mimeType || '',\n        fileKind,\n        contentSnippet: d.description || '',\n        ruleSuggestion: null,\n      },\n    };\n  });\n}\n\nconst name = String(data.originalFileName || '').toLowerCase();\nlet fileKind = data.fileKind || 'other';\nif (fileKind === 'spreadsheet') fileKind = 'text';\nif (name.endsWith('.pdf')) fileKind = 'pdf';\nelse if (/\\.(txt|md|csv|json|xml|log|html)$/.test(name) || String(data.mimeType || '').startsWith('text/')) fileKind = 'text';\n\nreturn [{\n  json: {\n    documentId: String(data.documentId || req.documentId || ''),\n    title: data.title || 'Tài liệu',\n    originalFileName: data.originalFileName || '',\n    description: data.description || '',\n    mimeType: data.mimeType || '',\n    fileKind,\n    contentSnippet: data.contentSnippet || '',\n    ruleSuggestion: data.ruleSuggestion || null,\n  },\n}];"
-      },
-      "id": "wf1-prepare-items",
-      "name": "Prepare Queue Items for Loop",
+      "id": "wf1-prep-queue",
+      "name": "Chuẩn bị danh sách xử lý",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        960,
-        220
+        560,
+        150
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "wf1-has-work-cond",
+              "leftValue": "={{ $json.hasWork }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "wf1-has-work",
+      "name": "Có tài liệu xử lý?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        800,
+        150
       ]
     },
     {
@@ -238,12 +125,12 @@
         "options": {}
       },
       "id": "wf1-loop",
-      "name": "Loop Over Documents",
+      "name": "Lặp từng tài liệu",
       "type": "n8n-nodes-base.splitInBatches",
       "typeVersion": 3,
       "position": [
-        1140,
-        220
+        1020,
+        150
       ]
     },
     {
@@ -251,7 +138,7 @@
         "method": "GET",
         "url": "=http://docuguard-server:3001/api/documents/{{ $json.documentId }}/content",
         "options": {
-          "timeout": 8000,
+          "timeout": 12000,
           "response": {
             "response": {
               "responseFormat": "file",
@@ -261,11 +148,11 @@
         }
       },
       "id": "wf1-download",
-      "name": "Download Document Binary",
+      "name": "Tải tệp nhị phân",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1340,
+        1240,
         240
       ],
       "onError": "continueRegularOutput"
@@ -284,7 +171,7 @@
                 "conditions": [
                   {
                     "id": "wf1-filetype-r0",
-                    "leftValue": "={{ $(\"Loop Over Documents\").item.json.fileKind }}",
+                    "leftValue": "={{ $(\"Lặp từng tài liệu\").item.json.fileKind }}",
                     "rightValue": "pdf",
                     "operator": {
                       "type": "string",
@@ -307,7 +194,30 @@
                 "conditions": [
                   {
                     "id": "wf1-filetype-r1",
-                    "leftValue": "={{ $(\"Loop Over Documents\").item.json.fileKind }}",
+                    "leftValue": "={{ $(\"Lặp từng tài liệu\").item.json.fileKind }}",
+                    "rightValue": "image",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "image"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "wf1-filetype-r2",
+                    "leftValue": "={{ $(\"Lặp từng tài liệu\").item.json.fileKind }}",
                     "rightValue": "text",
                     "operator": {
                       "type": "string",
@@ -327,11 +237,11 @@
         }
       },
       "id": "wf1-filetype",
-      "name": "File Type Switch (PDF / Text / Other)",
+      "name": "Phân nhánh định dạng",
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
       "position": [
-        1520,
+        1460,
         240
       ]
     },
@@ -341,13 +251,65 @@
         "binaryPropertyName": "data",
         "options": {}
       },
-      "id": "wf1-extract-pdf",
-      "name": "Extract PDF Content",
+      "id": "wf1-ext-pdf",
+      "name": "Trích xuất PDF",
       "type": "n8n-nodes-base.extractFromFile",
       "typeVersion": 1,
       "position": [
-        1720,
+        1700,
         40
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "wf1-pdf-scan-cond",
+              "leftValue": "={{ String($json.text || \"\").trim().length < 40 }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "wf1-pdf-scan",
+      "name": "PDF scan cần OCR?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://docuguard-server:3001/api/documents/{{ $(\"Lặp từng tài liệu\").item.json.documentId }}/ocr",
+        "options": {
+          "timeout": 35000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"force\": false }"
+      },
+      "id": "wf1-ocr",
+      "name": "Đọc chữ OCR cục bộ",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1920,
+        240
       ],
       "onError": "continueRegularOutput"
     },
@@ -357,55 +319,31 @@
         "binaryPropertyName": "data",
         "options": {}
       },
-      "id": "wf1-extract-text",
-      "name": "Extract Text / CSV Content",
+      "id": "wf1-ext-txt",
+      "name": "Trích xuất văn bản",
       "type": "n8n-nodes-base.extractFromFile",
       "typeVersion": 1,
       "position": [
-        1720,
-        220
+        1700,
+        420
       ],
       "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "id": "wf1-meta-only-f0",
-              "name": "extractedText",
-              "value": "={{ $(\"Loop Over Documents\").item.json.contentSnippet || $(\"Loop Over Documents\").item.json.description || \"\" }}",
-              "type": "string"
-            }
-          ]
-        },
-        "includeOtherFields": true,
-        "options": {}
-      },
-      "id": "wf1-meta-only",
-      "name": "Use Metadata Fallback",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        1720,
-        400
-      ]
-    },
-    {
-      "parameters": {
         "promptType": "define",
-        "text": "={{ \"Tiêu đề: \" + ($(\"Loop Over Documents\").item.json.title || \"\") + \"\\nTên tệp: \" + ($(\"Loop Over Documents\").item.json.originalFileName || \"\") + \"\\nMô tả: \" + ($(\"Loop Over Documents\").item.json.description || \"\") + \"\\nNội dung trích xuất:\\n\" + String($json.text || $json.data || $json.extractedText || $(\"Loop Over Documents\").item.json.contentSnippet || \"\").slice(0, 2200) }}",
+        "text": "={{ \"Tiêu đề: \" + ($(\"Lặp từng tài liệu\").item.json.title || \"\") + \"\\nTên tệp: \" + ($(\"Lặp từng tài liệu\").item.json.originalFileName || \"\") + \"\\nMô tả: \" + ($(\"Lặp từng tài liệu\").item.json.description || \"\") + \"\\nNội dung (Text/OCR):\\n\" + String($json.data?.text || $json.data?.ocrText || $json.ocrText || $json.text || (typeof $json.data === \"string\" ? $json.data : \"\") || $(\"Lặp từng tài liệu\").item.json.ocrText || $(\"Lặp từng tài liệu\").item.json.contentSnippet || \"\").slice(0, 2400) }}",
         "options": {
-          "systemMessage": "Bạn là chuyên gia phân loại tài liệu tiếng Việt cho hệ thống bảo mật DocuGuard.\nPhân loại chính xác tài liệu vào ĐÚNG 1 trong 6 thư mục (folderKey) sau:\n- finance -> \"Tài chính & Hóa đơn\" (category: \"financial\", department: \"Tài Chính Kế Toán\")\n- legal -> \"Hợp đồng & Pháp lý\" (category: \"contract\", department: \"Pháp Chế\")\n- hr -> \"Nhân sự & Hồ sơ\" (category: \"hr\", department: \"Nhân Sự\")\n- tech -> \"Dự án & Kỹ thuật\" (category: \"technical\", department: \"Công Nghệ Thông Tin\")\n- study -> \"Học tập & Nghiên cứu\" (category: \"operational\", department: \"Học thuật\")\n- general -> \"Tài liệu chung\" (category: \"other\", department: \"Vận hành\")\n\nCHỈ trả về JSON thuần túy (KHÔNG markdown, KHÔNG ```json):\n{\"folderKey\":\"tech\",\"folderPath\":\"Dự án & Kỹ thuật\",\"category\":\"technical\",\"department\":\"Công Nghệ Thông Tin\",\"confidence\":92,\"reason\":\"Lý do ngắn gọn bằng tiếng Việt\",\"tags\":[\"ky-thuat\"]}"
+          "systemMessage": "Bạn là chuyên gia phân loại tài liệu tiếng Việt cho hệ thống bảo mật DocuGuard.\nPhân loại chính xác vào ĐÚNG 1 trong 6 thư mục (folderKey):\n- finance -> \"Tài chính & Hóa đơn\" (category: \"financial\", department: \"Tài Chính Kế Toán\")\n- legal -> \"Hợp đồng & Pháp lý\" (category: \"contract\", department: \"Pháp Chế\")\n- hr -> \"Nhân sự & Hồ sơ\" (category: \"hr\", department: \"Nhân Sự\")\n- tech -> \"Dự án & Kỹ thuật\" (category: \"technical\", department: \"Công Nghệ Thông Tin\")\n- study -> \"Học tập & Nghiên cứu\" (category: \"operational\", department: \"Học thuật\")\n- general -> \"Tài liệu chung\" (category: \"other\", department: \"Vận hành\")\n\nCHỈ trả về JSON thuần túy (KHÔNG markdown):\n{\"folderKey\":\"tech\",\"confidence\":92,\"reason\":\"Lý do ngắn gọn bằng tiếng Việt\",\"tags\":[\"ky-thuat\"]}"
         }
       },
-      "id": "wf1-ai-agent",
-      "name": "AI Document Classifier (Groq)",
+      "id": "wf1-ai",
+      "name": "AI Phân loại 6 thư mục (Groq)",
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 2.1,
       "position": [
-        1920,
-        220
+        2180,
+        240
       ],
       "onError": "continueRegularOutput"
     },
@@ -417,11 +355,11 @@
         }
       },
       "id": "wf1-groq",
-      "name": "Groq Chat Model (Classifier)",
+      "name": "Groq Qwen 3.8 (Phân loại)",
       "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
       "typeVersion": 1,
       "position": [
-        1920,
+        2180,
         440
       ],
       "credentials": {
@@ -433,15 +371,15 @@
     },
     {
       "parameters": {
-        "jsCode": "const doc = $('Loop Over Documents').item.json;\nconst raw = $input.first().json || {};\nconst outputStr = String(raw.output || raw.text || '').replace(/<think>[\\s\\S]*?<\\/think>/gi, '').trim();\n\nconst FOLDER_MAP = {\n  finance: { folderPath: 'Tài chính & Hóa đơn', category: 'financial', department: 'Tài Chính Kế Toán' },\n  legal: { folderPath: 'Hợp đồng & Pháp lý', category: 'contract', department: 'Pháp Chế' },\n  hr: { folderPath: 'Nhân sự & Hồ sơ', category: 'hr', department: 'Nhân Sự' },\n  tech: { folderPath: 'Dự án & Kỹ thuật', category: 'technical', department: 'Công Nghệ Thông Tin' },\n  study: { folderPath: 'Học tập & Nghiên cứu', category: 'operational', department: 'Học thuật' },\n  general: { folderPath: 'Tài liệu chung', category: 'other', department: 'Vận hành' },\n};\n\nlet parsed = null;\nif (outputStr) {\n  const match = outputStr.match(/\\{[\\s\\S]*\\}/);\n  if (match) {\n    try { parsed = JSON.parse(match[0]); } catch {}\n  }\n}\n\nlet classifiedBy = 'groq-ai-agent';\nlet folderKey = 'general';\nlet confidence = 85;\nlet reason = 'Phân loại bằng Groq AI Agent (qwen/qwen3.8-27b)';\nlet tags = ['ai-classified', 'n8n-routed'];\n\nif (parsed && parsed.folderKey && FOLDER_MAP[String(parsed.folderKey).toLowerCase()]) {\n  folderKey = String(parsed.folderKey).toLowerCase();\n  const rawConf = Number(parsed.confidence);\n  confidence = Number.isFinite(rawConf) ? (rawConf <= 1 ? Math.round(rawConf * 100) : Math.round(rawConf)) : 88;\n  confidence = Math.max(10, Math.min(99, confidence));\n  if (parsed.reason) reason = String(parsed.reason).slice(0, 180);\n  if (Array.isArray(parsed.tags)) tags = Array.from(new Set([...tags, ...parsed.tags.map(String).slice(0, 4)]));\n} else {\n  classifiedBy = 'rule-engine';\n  const hay = [doc.title, doc.originalFileName, doc.description, doc.contentSnippet].join(' ').toLowerCase();\n  if (/(hóa đơn|hoa don|invoice|vat|thuế|tài chính|ngân hàng|doanh thu|báo giá|nhà đầu tư)/i.test(hay)) {\n    folderKey = 'finance'; confidence = 92; reason = 'Nhận diện chứng từ tài chính / hóa đơn';\n  } else if (/(hợp đồng|hop dong|contract|nda|pháp lý|điều khoản|quy định|chính sách|packet tracer|bảo mật)/i.test(hay)) {\n    folderKey = 'legal'; confidence = 91; reason = 'Nhận diện điều khoản hợp đồng / pháp lý';\n  } else if (/(nhân sự|nhan su|cv|ứng viên|lương|part-time|danh sách nv|nhân viên|tuyển dụng)/i.test(hay)) {\n    folderKey = 'hr'; confidence = 90; reason = 'Nhận diện hồ sơ nhân sự';\n  } else if (/(ai|trí tuệ nhân tạo|colab|yolo|shrimp|python|ipynb|api|code|docker|server|lidar|kỹ thuật|đồ án|dacn|đề tài|lập trình)/i.test(hay)) {\n    folderKey = 'tech'; confidence = 93; reason = 'Nhận diện tài liệu kỹ thuật / AI / dự án';\n  } else if (/(lịch thi|điểm|sinh viên|học tập|bài giảng|môn học|vku|nghiên cứu|đề cương)/i.test(hay)) {\n    folderKey = 'study'; confidence = 90; reason = 'Nhận diện tài liệu học tập / lịch thi';\n  } else {\n    folderKey = 'general'; confidence = 68; reason = 'Nội dung chưa đủ ngữ cảnh rõ ràng — cần kiểm duyệt thư mục';\n  }\n}\n\nconst mapped = FOLDER_MAP[folderKey] || FOLDER_MAP.general;\nreturn [{\n  json: {\n    documentId: doc.documentId,\n    title: doc.title,\n    folderKey,\n    folderPath: mapped.folderPath,\n    category: mapped.category,\n    department: mapped.department,\n    confidence,\n    highConfidence: confidence >= 75,\n    needsReview: confidence < 75,\n    classifiedBy,\n    organizedReason: reason,\n    tags,\n  }\n}];"
+        "jsCode": "let doc = {};\ntry { doc = $('Lặp từng tài liệu').item.json; } catch { doc = $('Lặp từng tài liệu').first()?.json || {}; }\nconst raw = $input.first()?.json || {};\nconst cleanOut = String(raw.output || raw.text || '')\n  .replace(/<think>[\\s\\S]*?<\\/think>/gi, '')\n  .trim();\n\nconst FOLDERS = {\n  finance: { folderPath: 'Tài chính & Hóa đơn', category: 'financial', department: 'Tài Chính Kế Toán' },\n  legal: { folderPath: 'Hợp đồng & Pháp lý', category: 'contract', department: 'Pháp Chế' },\n  hr: { folderPath: 'Nhân sự & Hồ sơ', category: 'hr', department: 'Nhân Sự' },\n  tech: { folderPath: 'Dự án & Kỹ thuật', category: 'technical', department: 'Công Nghệ Thông Tin' },\n  study: { folderPath: 'Học tập & Nghiên cứu', category: 'operational', department: 'Học thuật' },\n  general: { folderPath: 'Tài liệu chung', category: 'other', department: 'Vận hành' },\n};\n\nlet parsed = null;\nconst m = cleanOut.match(/\\{[\\s\\S]*\\}/);\nif (m) { try { parsed = JSON.parse(m[0]); } catch {} }\n\nlet folderKey = 'general';\nlet confidence = 85;\nlet classifiedBy = 'groq-ai-agent';\nlet reason = 'Phân loại bằng Groq Qwen 3.8';\nlet tags = ['ai-classified', 'n8n-routed'];\n\nif (parsed && parsed.folderKey && FOLDERS[String(parsed.folderKey).toLowerCase()]) {\n  folderKey = String(parsed.folderKey).toLowerCase();\n  const c = Number(parsed.confidence);\n  confidence = Number.isFinite(c) ? (c <= 1 ? Math.round(c * 100) : Math.round(c)) : 88;\n  confidence = Math.max(10, Math.min(99, confidence));\n  if (parsed.reason) reason = String(parsed.reason).slice(0, 180);\n  if (Array.isArray(parsed.tags)) tags = Array.from(new Set([...tags, ...parsed.tags.map(String).slice(0, 4)]));\n} else {\n  classifiedBy = 'rule-engine';\n  const hay = [doc.title, doc.originalFileName, doc.description, doc.contentSnippet, doc.ocrText].join(' ').toLowerCase();\n  if (/(hóa đơn|hoa don|invoice|vat|thuế|tài chính|ngân hàng|báo giá|phiếu thu|phiếu chi)/i.test(hay)) {\n    folderKey = 'finance'; confidence = 92; reason = 'Nhận diện chứng từ tài chính / hóa đơn';\n  } else if (/(hợp đồng|hop dong|contract|nda|pháp lý|điều khoản|quy định|chính sách)/i.test(hay)) {\n    folderKey = 'legal'; confidence = 91; reason = 'Nhận diện hợp đồng / văn bản pháp lý';\n  } else if (/(nhân sự|nhan su|cv|ứng viên|lương|nhân viên|tuyển dụng|hồ sơ)/i.test(hay)) {\n    folderKey = 'hr'; confidence = 90; reason = 'Nhận diện hồ sơ nhân sự';\n  } else if (/(ai|python|api|code|docker|server|kỹ thuật|đồ án|lập trình|hệ thống)/i.test(hay)) {\n    folderKey = 'tech'; confidence = 93; reason = 'Nhận diện tài liệu kỹ thuật / dự án';\n  } else if (/(lịch thi|sinh viên|học tập|bài giảng|môn học|nghiên cứu|đề cương)/i.test(hay)) {\n    folderKey = 'study'; confidence = 90; reason = 'Nhận diện tài liệu học tập / nghiên cứu';\n  } else {\n    folderKey = 'general'; confidence = 68; reason = 'Chưa đủ ngữ cảnh rõ ràng — cần chủ sở hữu duyệt thư mục';\n  }\n}\n\nconst mapped = FOLDERS[folderKey] || FOLDERS.general;\nreturn [{\n  json: {\n    documentId: doc.documentId,\n    title: doc.title,\n    ownerEmail: doc.ownerEmail,\n    folderKey,\n    folderPath: mapped.folderPath,\n    category: mapped.category,\n    department: mapped.department,\n    confidence,\n    highConfidence: confidence >= 75,\n    needsReview: confidence < 75,\n    classifiedBy,\n    organizedReason: reason,\n    tags,\n  }\n}];"
       },
-      "id": "wf1-parse-ai",
-      "name": "Parse & Validate AI Classification",
+      "id": "wf1-route",
+      "name": "Định tuyến 6 thư mục & Kiểm định",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2100,
-        220
+        2440,
+        240
       ]
     },
     {
@@ -467,809 +405,597 @@
         }
       },
       "id": "wf1-conf-gate",
-      "name": "Confidence Gate (>= 75%)",
+      "name": "Độ tin cậy >= 75%?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
       "position": [
-        2280,
-        220
-      ]
-    },
-    {
-      "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "id": "wf1-low-conf-f0",
-              "name": "needsReview",
-              "value": true,
-              "type": "boolean"
-            },
-            {
-              "id": "wf1-low-conf-f1",
-              "name": "routedBranch",
-              "value": "review_queue",
-              "type": "string"
-            }
-          ]
-        },
-        "includeOtherFields": true,
-        "options": {}
-      },
-      "id": "wf1-low-conf",
-      "name": "Flag Needs Review (< 75%)",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        2500,
-        -120
-      ]
-    },
-    {
-      "parameters": {
-        "rules": {
-          "values": [
-            {
-              "conditions": {
-                "options": {
-                  "caseSensitive": false,
-                  "leftValue": "",
-                  "typeValidation": "loose"
-                },
-                "conditions": [
-                  {
-                    "id": "wf1-folder-switch-r0",
-                    "leftValue": "={{ $json.folderKey }}",
-                    "rightValue": "finance",
-                    "operator": {
-                      "type": "string",
-                      "operation": "equals"
-                    }
-                  }
-                ],
-                "combinator": "and"
-              },
-              "renameOutput": true,
-              "outputKey": "finance"
-            },
-            {
-              "conditions": {
-                "options": {
-                  "caseSensitive": false,
-                  "leftValue": "",
-                  "typeValidation": "loose"
-                },
-                "conditions": [
-                  {
-                    "id": "wf1-folder-switch-r1",
-                    "leftValue": "={{ $json.folderKey }}",
-                    "rightValue": "legal",
-                    "operator": {
-                      "type": "string",
-                      "operation": "equals"
-                    }
-                  }
-                ],
-                "combinator": "and"
-              },
-              "renameOutput": true,
-              "outputKey": "legal"
-            },
-            {
-              "conditions": {
-                "options": {
-                  "caseSensitive": false,
-                  "leftValue": "",
-                  "typeValidation": "loose"
-                },
-                "conditions": [
-                  {
-                    "id": "wf1-folder-switch-r2",
-                    "leftValue": "={{ $json.folderKey }}",
-                    "rightValue": "hr",
-                    "operator": {
-                      "type": "string",
-                      "operation": "equals"
-                    }
-                  }
-                ],
-                "combinator": "and"
-              },
-              "renameOutput": true,
-              "outputKey": "hr"
-            },
-            {
-              "conditions": {
-                "options": {
-                  "caseSensitive": false,
-                  "leftValue": "",
-                  "typeValidation": "loose"
-                },
-                "conditions": [
-                  {
-                    "id": "wf1-folder-switch-r3",
-                    "leftValue": "={{ $json.folderKey }}",
-                    "rightValue": "tech",
-                    "operator": {
-                      "type": "string",
-                      "operation": "equals"
-                    }
-                  }
-                ],
-                "combinator": "and"
-              },
-              "renameOutput": true,
-              "outputKey": "tech"
-            },
-            {
-              "conditions": {
-                "options": {
-                  "caseSensitive": false,
-                  "leftValue": "",
-                  "typeValidation": "loose"
-                },
-                "conditions": [
-                  {
-                    "id": "wf1-folder-switch-r4",
-                    "leftValue": "={{ $json.folderKey }}",
-                    "rightValue": "study",
-                    "operator": {
-                      "type": "string",
-                      "operation": "equals"
-                    }
-                  }
-                ],
-                "combinator": "and"
-              },
-              "renameOutput": true,
-              "outputKey": "study"
-            }
-          ]
-        },
-        "options": {
-          "fallbackOutput": "extra"
-        }
-      },
-      "id": "wf1-folder-switch",
-      "name": "6-Folder Smart Routing Switch",
-      "type": "n8n-nodes-base.switch",
-      "typeVersion": 3.2,
-      "position": [
-        2500,
-        260
-      ]
-    },
-    {
-      "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "id": "wf1-r-fin-f0",
-              "name": "folderPath",
-              "value": "Tài chính & Hóa đơn",
-              "type": "string"
-            },
-            {
-              "id": "wf1-r-fin-f1",
-              "name": "routedBranch",
-              "value": "finance",
-              "type": "string"
-            }
-          ]
-        },
-        "includeOtherFields": true,
-        "options": {}
-      },
-      "id": "wf1-r-fin",
-      "name": "Set: Tài chính & Hóa đơn",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        2740,
-        -20
-      ]
-    },
-    {
-      "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "id": "wf1-r-leg-f0",
-              "name": "folderPath",
-              "value": "Hợp đồng & Pháp lý",
-              "type": "string"
-            },
-            {
-              "id": "wf1-r-leg-f1",
-              "name": "routedBranch",
-              "value": "legal",
-              "type": "string"
-            }
-          ]
-        },
-        "includeOtherFields": true,
-        "options": {}
-      },
-      "id": "wf1-r-leg",
-      "name": "Set: Hợp đồng & Pháp lý",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        2740,
-        80
-      ]
-    },
-    {
-      "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "id": "wf1-r-hr-f0",
-              "name": "folderPath",
-              "value": "Nhân sự & Hồ sơ",
-              "type": "string"
-            },
-            {
-              "id": "wf1-r-hr-f1",
-              "name": "routedBranch",
-              "value": "hr",
-              "type": "string"
-            }
-          ]
-        },
-        "includeOtherFields": true,
-        "options": {}
-      },
-      "id": "wf1-r-hr",
-      "name": "Set: Nhân sự & Hồ sơ",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        2740,
-        180
-      ]
-    },
-    {
-      "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "id": "wf1-r-tech-f0",
-              "name": "folderPath",
-              "value": "Dự án & Kỹ thuật",
-              "type": "string"
-            },
-            {
-              "id": "wf1-r-tech-f1",
-              "name": "routedBranch",
-              "value": "tech",
-              "type": "string"
-            }
-          ]
-        },
-        "includeOtherFields": true,
-        "options": {}
-      },
-      "id": "wf1-r-tech",
-      "name": "Set: Dự án & Kỹ thuật",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        2740,
-        280
-      ]
-    },
-    {
-      "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "id": "wf1-r-study-f0",
-              "name": "folderPath",
-              "value": "Học tập & Nghiên cứu",
-              "type": "string"
-            },
-            {
-              "id": "wf1-r-study-f1",
-              "name": "routedBranch",
-              "value": "study",
-              "type": "string"
-            }
-          ]
-        },
-        "includeOtherFields": true,
-        "options": {}
-      },
-      "id": "wf1-r-study",
-      "name": "Set: Học tập & Nghiên cứu",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        2740,
-        380
-      ]
-    },
-    {
-      "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "id": "wf1-r-gen-f0",
-              "name": "folderPath",
-              "value": "Tài liệu chung",
-              "type": "string"
-            },
-            {
-              "id": "wf1-r-gen-f1",
-              "name": "routedBranch",
-              "value": "general",
-              "type": "string"
-            }
-          ]
-        },
-        "includeOtherFields": true,
-        "options": {}
-      },
-      "id": "wf1-r-gen",
-      "name": "Set: Tài liệu chung",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        2740,
-        480
+        2680,
+        240
       ]
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "=http://docuguard-server:3001/api/documents/{{ $json.documentId }}/apply-classification",
+        "url": "http://docuguard-server:3001/api/google/gmail/send",
+        "options": {
+          "timeout": 8000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"toEmail\": {{ JSON.stringify($json.ownerEmail || \"\") }},\n  \"subject\": {{ JSON.stringify(\"[DocuGuard] Tài liệu cần duyệt phân loại (\" + $json.confidence + \"%): \" + $json.title) }},\n  \"htmlBody\": {{ JSON.stringify(\"<div style='font-family:Arial,sans-serif;max-width:600px;padding:20px;border:1px solid #fde68a;border-radius:12px;background:#fffbeb;'><h2 style='margin-top:0;color:#b45309;'>Tài liệu cần xác nhận thư mục</h2><p><b>Tài liệu:</b> \" + $json.title + \"</p><p><b>Gợi ý AI:</b> \" + $json.folderPath + \" (\" + $json.confidence + \"% — dưới ngưỡng 75%)</p><p><b>Lý do:</b> \" + $json.organizedReason + \"</p></div>\") }}\n}"
+      },
+      "id": "wf1-review-gmail",
+      "name": "Gửi Gmail cần duyệt",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2900,
+        400
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://docuguard-server:3001/api/documents/{{ $(\"Định tuyến 6 thư mục & Kiểm định\").first().json.documentId }}/apply-classification",
         "options": {
           "timeout": 12000
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"folderPath\": {{ JSON.stringify($json.folderPath || \"Tài liệu chung\") }},\n  \"category\": {{ JSON.stringify($json.category || \"other\") }},\n  \"department\": {{ JSON.stringify($json.department || \"Vận hành\") }},\n  \"tags\": {{ JSON.stringify($json.tags || [\"n8n-routed\"]) }},\n  \"organizedReason\": {{ JSON.stringify($json.organizedReason || \"Phân loại tự động qua n8n WF-01\") }},\n  \"confidence\": {{ Number($json.confidence || 85) }},\n  \"needsReview\": {{ Boolean($json.needsReview) }},\n  \"classifiedBy\": {{ JSON.stringify($json.classifiedBy || \"groq-ai-agent\") }},\n  \"triggerSource\": \"n8n\"\n}"
+        "jsonBody": "={\n  \"folderPath\": {{ JSON.stringify($(\"Định tuyến 6 thư mục & Kiểm định\").first().json.folderPath || \"Tài liệu chung\") }},\n  \"category\": {{ JSON.stringify($(\"Định tuyến 6 thư mục & Kiểm định\").first().json.category || \"other\") }},\n  \"department\": {{ JSON.stringify($(\"Định tuyến 6 thư mục & Kiểm định\").first().json.department || \"Vận hành\") }},\n  \"tags\": {{ JSON.stringify($(\"Định tuyến 6 thư mục & Kiểm định\").first().json.tags || [\"n8n-routed\"]) }},\n  \"organizedReason\": {{ JSON.stringify($(\"Định tuyến 6 thư mục & Kiểm định\").first().json.organizedReason || \"Phân loại AI qua WF-01\") }},\n  \"confidence\": {{ Number($(\"Định tuyến 6 thư mục & Kiểm định\").first().json.confidence || 85) }},\n  \"needsReview\": {{ Boolean($(\"Định tuyến 6 thư mục & Kiểm định\").first().json.needsReview) }},\n  \"classifiedBy\": {{ JSON.stringify($(\"Định tuyến 6 thư mục & Kiểm định\").first().json.classifiedBy || \"groq-ai-agent\") }},\n  \"triggerSource\": \"n8n\"\n}"
       },
       "id": "wf1-apply",
-      "name": "Apply Classification to Vault",
+      "name": "Lưu phân loại vào Kho",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        3000,
+        3140,
         240
       ],
       "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "jsCode": "const req = $('Normalize Organize Request').first().json;\nconst items = $input.all().map((i) => i.json?.data || i.json).filter((x) => x && x.documentId);\nreturn [{\n  json: {\n    status: 'completed',\n    workflow: 'WF-01: Intelligent Document Auto-Organize & AI Routing',\n    mode: req.mode,\n    processedCount: req.mode === 'summary' ? (req.totalProcessed || 0) : items.length,\n    results: items.slice(0, 10),\n    timestamp: new Date().toISOString(),\n  }\n}];"
+        "method": "POST",
+        "url": "http://docuguard-server:3001/api/automation/log-execution",
+        "options": {
+          "timeout": 8000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"workflowKey\": \"document-auto-organize\",\n  \"workflowName\": \"DocuGuard — Tự Động Phân Loại & Sắp Xếp Thư Mục Tài Liệu\",\n  \"status\": \"success\",\n  \"triggerSource\": {{ JSON.stringify($(\"Chuẩn bị danh sách xử lý\").first().json.triggerSource || \"webhook\") }},\n  \"scannedDocumentsCount\": {{ Number($(\"Định tuyến 6 thư mục & Kiểm định\").isExecuted ? $input.all().length : ($(\"Chuẩn bị danh sách xử lý\").first().json.totalProcessed || 0)) }},\n  \"payload\": {\n    \"mode\": {{ JSON.stringify($(\"Chuẩn bị danh sách xử lý\").first().json.mode || \"single\") }},\n    \"folderPath\": {{ JSON.stringify($(\"Định tuyến 6 thư mục & Kiểm định\").isExecuted ? $(\"Định tuyến 6 thư mục & Kiểm định\").first().json.folderPath : \"\") }},\n    \"confidence\": {{ Number($(\"Định tuyến 6 thư mục & Kiểm định\").isExecuted ? $(\"Định tuyến 6 thư mục & Kiểm định\").first().json.confidence : 100) }}\n  }\n}"
       },
-      "id": "wf1-aggregate",
-      "name": "Aggregate Routing Summary",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
+      "id": "wf1-log-org",
+      "name": "Ghi nhật ký phân loại",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [
-        3160,
+        2680,
+        40
+      ],
+      "onError": "continueRegularOutput",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "wf1-is-wh-cond",
+              "leftValue": "={{ $(\"Webhook: Phân loại tài liệu\").isExecuted }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "wf1-is-wh",
+      "name": "Gọi từ Webhook?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "executeOnce": true,
+      "position": [
+        2920,
         40
       ]
     },
     {
       "parameters": {
-        "method": "POST",
-        "url": "http://docuguard-server:3001/api/automation/log-execution",
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify((() => {\n  if ($(\"Webhook: Đổi tên PDF\").isExecuted) {\n    const d = ($(\"AI Chuẩn hóa tên PDF\").first()?.json?.data || $(\"AI Chuẩn hóa tên PDF\").first()?.json || {});\n    return {\n      status: \"completed\",\n      workflow: \"WF-01: Phân Loại AI, Chuẩn Hóa PDF & Kiểm Toán Hóa Đơn\",\n      aiPipeline: \"pdf-classify-rename\",\n      needsReview: Boolean(d.needsReview),\n      standardizedFileName: d.standardizedFileName || \"\",\n      outcome: d.needsReview ? \"pdf_needs_review\" : \"pdf_standardized\",\n      timestamp: new Date().toISOString(),\n    };\n  }\n  if ($(\"Webhook: Kiểm toán Hóa đơn\").isExecuted) {\n    const d = ($(\"AI Kiểm toán Hóa đơn\").first()?.json?.data || $(\"AI Kiểm toán Hóa đơn\").first()?.json || {});\n    return {\n      status: \"completed\",\n      workflow: \"WF-01: Phân Loại AI, Chuẩn Hóa PDF & Kiểm Toán Hóa Đơn\",\n      aiPipeline: \"invoice-audit\",\n      isSuspicious: Boolean(d.isSuspicious),\n      supplierName: d.supplierName || \"Nhà cung cấp\",\n      totalAmount: Number(d.totalAmount || 0),\n      outcome: d.isSuspicious ? \"invoice_suspicious\" : \"invoice_verified\",\n      timestamp: new Date().toISOString(),\n    };\n  }\n  const prep = $(\"Chuẩn bị danh sách xử lý\").first()?.json || {};\n  const ranAi = $(\"Định tuyến 6 thư mục & Kiểm định\").isExecuted;\n  const cls = ranAi ? ($(\"Định tuyến 6 thư mục & Kiểm định\").first()?.json || {}) : null;\n  return {\n    status: \"completed\",\n    workflow: \"WF-01: Phân Loại AI, Chuẩn Hóa PDF & Kiểm Toán Hóa Đơn\",\n    mode: prep.mode || \"single\",\n    processedCount: ranAi ? 1 : Number(prep.totalProcessed || 0),\n    ...(cls ? {\n      documentId: cls.documentId,\n      folderKey: cls.folderKey,\n      folderPath: cls.folderPath,\n      category: cls.category,\n      department: cls.department,\n      confidence: cls.confidence,\n      needsReview: cls.needsReview,\n      classifiedBy: cls.classifiedBy,\n    } : {}),\n    timestamp: new Date().toISOString(),\n  };\n})()) }}",
+        "options": {}
+      },
+      "id": "wf1-resp",
+      "name": "Phản hồi WF-01",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "executeOnce": true,
+      "position": [
+        3240,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "pdf-classify-rename",
+        "responseMode": "responseNode",
         "options": {
-          "timeout": 12000
+          "responseCode": 200
+        }
+      },
+      "id": "wf1-wh-pdf",
+      "name": "Webhook: Đổi tên PDF",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        80,
+        680
+      ],
+      "webhookId": "pdf-classify-rename"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://docuguard-server:3001/api/documents/pdf-classify",
+        "options": {
+          "timeout": 25000
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"workflowKey\": \"document-auto-organize\",\n  \"workflowName\": \"DocuGuard — Tự Động Phân Loại & Sắp Xếp Thư Mục Tài Liệu\",\n  \"status\": \"success\",\n  \"triggerSource\": \"webhook\",\n  \"scannedDocumentsCount\": {{ Number($json.processedCount || 1) }},\n  \"payload\": {{ JSON.stringify($json) }}\n}"
+        "jsonBody": "={ \"documentId\": {{ JSON.stringify($json.body?.documentId || $json.documentId || \"\") }}, \"ownerEmail\": {{ JSON.stringify($json.body?.ownerEmail || $json.ownerEmail || \"\") }} }"
       },
-      "id": "wf1-log",
-      "name": "Record Execution in Automation Logs",
+      "id": "wf1-pdf-call",
+      "name": "AI Chuẩn hóa tên PDF",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        3380,
-        40
+        380,
+        680
       ],
       "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "respondWith": "json",
-        "responseBody": "={{ JSON.stringify($('Aggregate Routing Summary').first().json) }}",
-        "options": {}
+        "httpMethod": "POST",
+        "path": "invoice-audit",
+        "responseMode": "responseNode",
+        "options": {
+          "responseCode": 200
+        }
       },
-      "id": "wf1-respond",
-      "name": "Respond to Organize Webhook",
-      "type": "n8n-nodes-base.respondToWebhook",
-      "typeVersion": 1.1,
+      "id": "wf1-wh-inv",
+      "name": "Webhook: Kiểm toán Hóa đơn",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
       "position": [
-        3580,
-        40
+        80,
+        860
+      ],
+      "webhookId": "invoice-audit"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://docuguard-server:3001/api/documents/invoice-audit",
+        "options": {
+          "timeout": 25000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"documentId\": {{ JSON.stringify($json.body?.documentId || $json.documentId || \"\") }}, \"ownerEmail\": {{ JSON.stringify($json.body?.ownerEmail || $json.ownerEmail || \"\") }} }"
+      },
+      "id": "wf1-inv-call",
+      "name": "AI Kiểm toán Hóa đơn",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        380,
+        860
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "wf1-inv-if-cond",
+              "leftValue": "={{ Boolean(($json.data || $json).isSuspicious) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "wf1-inv-if",
+      "name": "Hóa đơn bất thường?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        660,
+        860
       ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://docuguard-server:3001/api/google/gmail/send",
+        "options": {
+          "timeout": 8000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"toEmail\": {{ JSON.stringify($(\"Webhook: Kiểm toán Hóa đơn\").first().json.body?.ownerEmail || ($json.data || $json).ownerEmail || \"\") }},\n  \"subject\": {{ JSON.stringify(\"[CẢNH BÁO HÓA ĐƠN] Phát hiện bất thường từ \" + (($json.data || $json).supplierName || \"Nhà cung cấp\")) }},\n  \"htmlBody\": {{ JSON.stringify(\"<div style='font-family:Arial,sans-serif;max-width:600px;padding:20px;border:1px solid #fecdd3;border-radius:12px;background:#fff1f2;'><h2 style='margin-top:0;color:#be123c;'>Cảnh báo Kiểm toán Hóa đơn AI</h2><p><b>Nhà cung cấp:</b> \" + (($json.data || $json).supplierName || \"Nhà cung cấp\") + \"</p><p><b>Giá trị:</b> \" + Number(($json.data || $json).totalAmount || 0).toLocaleString(\"vi-VN\") + \" VNĐ</p><p>Vui lòng kiểm tra chứng từ gốc trên DocuGuard trước khi thanh toán.</p></div>\") }}\n}"
+      },
+      "id": "wf1-inv-gmail",
+      "name": "Gửi Gmail cảnh báo hóa đơn",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        940,
+        800
+      ],
+      "onError": "continueRegularOutput"
     }
   ],
   "connections": {
-    "Webhook: Auto-Organize": {
+    "Webhook: Phân loại tài liệu": {
       "main": [
         [
           {
-            "node": "Normalize Organize Request",
+            "node": "Tải ngữ cảnh tài liệu",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Schedule: Every 6 Hours": {
+    "Lịch chạy mỗi 6 giờ": {
       "main": [
         [
           {
-            "node": "Normalize Organize Request",
+            "node": "Tải ngữ cảnh tài liệu",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Normalize Organize Request": {
+    "Tải ngữ cảnh tài liệu": {
       "main": [
         [
           {
-            "node": "Mode Switch (Summary / Single / Batch)",
+            "node": "Chuẩn bị danh sách xử lý",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Mode Switch (Summary / Single / Batch)": {
+    "Chuẩn bị danh sách xử lý": {
       "main": [
         [
           {
-            "node": "Aggregate Routing Summary",
+            "node": "Có tài liệu xử lý?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Có tài liệu xử lý?": {
+      "main": [
+        [
+          {
+            "node": "Lặp từng tài liệu",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Fetch Single Document Context",
+            "node": "Ghi nhật ký phân loại",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lặp từng tài liệu": {
+      "main": [
+        [
+          {
+            "node": "Ghi nhật ký phân loại",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Fetch Active Documents Batch",
+            "node": "Tải tệp nhị phân",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Fetch Single Document Context": {
+    "Tải tệp nhị phân": {
       "main": [
         [
           {
-            "node": "Prepare Queue Items for Loop",
+            "node": "Phân nhánh định dạng",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Fetch Active Documents Batch": {
+    "Phân nhánh định dạng": {
       "main": [
         [
           {
-            "node": "Prepare Queue Items for Loop",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Prepare Queue Items for Loop": {
-      "main": [
-        [
-          {
-            "node": "Loop Over Documents",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Loop Over Documents": {
-      "main": [
-        [
-          {
-            "node": "Aggregate Routing Summary",
+            "node": "Trích xuất PDF",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Download Document Binary",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Download Document Binary": {
-      "main": [
-        [
-          {
-            "node": "File Type Switch (PDF / Text / Other)",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "File Type Switch (PDF / Text / Other)": {
-      "main": [
-        [
-          {
-            "node": "Extract PDF Content",
+            "node": "Đọc chữ OCR cục bộ",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Extract Text / CSV Content",
+            "node": "Trích xuất văn bản",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Use Metadata Fallback",
+            "node": "AI Phân loại 6 thư mục (Groq)",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Extract PDF Content": {
+    "Trích xuất PDF": {
       "main": [
         [
           {
-            "node": "AI Document Classifier (Groq)",
+            "node": "PDF scan cần OCR?",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Extract Text / CSV Content": {
+    "PDF scan cần OCR?": {
       "main": [
         [
           {
-            "node": "AI Document Classifier (Groq)",
+            "node": "Đọc chữ OCR cục bộ",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "AI Phân loại 6 thư mục (Groq)",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Use Metadata Fallback": {
+    "Đọc chữ OCR cục bộ": {
       "main": [
         [
           {
-            "node": "AI Document Classifier (Groq)",
+            "node": "AI Phân loại 6 thư mục (Groq)",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Groq Chat Model (Classifier)": {
+    "Trích xuất văn bản": {
+      "main": [
+        [
+          {
+            "node": "AI Phân loại 6 thư mục (Groq)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Qwen 3.8 (Phân loại)": {
       "ai_languageModel": [
         [
           {
-            "node": "AI Document Classifier (Groq)",
+            "node": "AI Phân loại 6 thư mục (Groq)",
             "type": "ai_languageModel",
             "index": 0
           }
         ]
       ]
     },
-    "AI Document Classifier (Groq)": {
+    "AI Phân loại 6 thư mục (Groq)": {
       "main": [
         [
           {
-            "node": "Parse & Validate AI Classification",
+            "node": "Định tuyến 6 thư mục & Kiểm định",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Parse & Validate AI Classification": {
+    "Định tuyến 6 thư mục & Kiểm định": {
       "main": [
         [
           {
-            "node": "Confidence Gate (>= 75%)",
+            "node": "Độ tin cậy >= 75%?",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Confidence Gate (>= 75%)": {
+    "Độ tin cậy >= 75%?": {
       "main": [
         [
           {
-            "node": "6-Folder Smart Routing Switch",
+            "node": "Lưu phân loại vào Kho",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Flag Needs Review (< 75%)",
+            "node": "Gửi Gmail cần duyệt",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Flag Needs Review (< 75%)": {
+    "Gửi Gmail cần duyệt": {
       "main": [
         [
           {
-            "node": "Apply Classification to Vault",
+            "node": "Lưu phân loại vào Kho",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "6-Folder Smart Routing Switch": {
+    "Lưu phân loại vào Kho": {
       "main": [
         [
           {
-            "node": "Set: Tài chính & Hóa đơn",
+            "node": "Lặp từng tài liệu",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ghi nhật ký phân loại": {
+      "main": [
+        [
+          {
+            "node": "Gọi từ Webhook?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gọi từ Webhook?": {
+      "main": [
+        [
+          {
+            "node": "Phản hồi WF-01",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Webhook: Đổi tên PDF": {
+      "main": [
+        [
+          {
+            "node": "AI Chuẩn hóa tên PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Chuẩn hóa tên PDF": {
+      "main": [
+        [
+          {
+            "node": "Phản hồi WF-01",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook: Kiểm toán Hóa đơn": {
+      "main": [
+        [
+          {
+            "node": "AI Kiểm toán Hóa đơn",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Kiểm toán Hóa đơn": {
+      "main": [
+        [
+          {
+            "node": "Hóa đơn bất thường?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hóa đơn bất thường?": {
+      "main": [
+        [
+          {
+            "node": "Gửi Gmail cảnh báo hóa đơn",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Set: Hợp đồng & Pháp lý",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Set: Nhân sự & Hồ sơ",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Set: Dự án & Kỹ thuật",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Set: Học tập & Nghiên cứu",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Set: Tài liệu chung",
+            "node": "Phản hồi WF-01",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Set: Tài chính & Hóa đơn": {
+    "Gửi Gmail cảnh báo hóa đơn": {
       "main": [
         [
           {
-            "node": "Apply Classification to Vault",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Set: Hợp đồng & Pháp lý": {
-      "main": [
-        [
-          {
-            "node": "Apply Classification to Vault",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Set: Nhân sự & Hồ sơ": {
-      "main": [
-        [
-          {
-            "node": "Apply Classification to Vault",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Set: Dự án & Kỹ thuật": {
-      "main": [
-        [
-          {
-            "node": "Apply Classification to Vault",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Set: Học tập & Nghiên cứu": {
-      "main": [
-        [
-          {
-            "node": "Apply Classification to Vault",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Set: Tài liệu chung": {
-      "main": [
-        [
-          {
-            "node": "Apply Classification to Vault",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Apply Classification to Vault": {
-      "main": [
-        [
-          {
-            "node": "Loop Over Documents",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Aggregate Routing Summary": {
-      "main": [
-        [
-          {
-            "node": "Record Execution in Automation Logs",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Record Execution in Automation Logs": {
-      "main": [
-        [
-          {
-            "node": "Respond to Organize Webhook",
+            "node": "Phản hồi WF-01",
             "type": "main",
             "index": 0
           }
@@ -1281,6 +1007,6 @@
     "executionOrder": "v1",
     "saveManualExecutions": true,
     "callerPolicy": "workflowsFromSameOwner",
-    "errorWorkflow": "DocuGuardWF0006"
+    "errorWorkflow": "DocuGuardWF0005"
   }
 }
