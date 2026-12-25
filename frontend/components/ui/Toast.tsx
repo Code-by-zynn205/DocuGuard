@@ -48,27 +48,27 @@ const VARIANT_STYLES: Record<
   { container: string; iconWrap: string; title: string; icon: React.ReactNode }
 > = {
   success: {
-    container: 'border-[#C2DFD0] dark:border-[#2E4D40]',
-    iconWrap: 'bg-[#E6F2EC] dark:bg-[#1E332A] text-[#21634A] dark:text-[#86CFAF]',
-    title: 'text-[#1D5740] dark:text-[#96DABF]',
+    container: 'border-success-border',
+    iconWrap: 'bg-success-soft text-success-text',
+    title: 'text-success-text',
     icon: <CheckCircle2 className="h-4 w-4" aria-hidden="true" />,
   },
   error: {
-    container: 'border-[#E5C2C7] dark:border-[#523238]',
-    iconWrap: 'bg-[#F7E7E9] dark:bg-[#362125] text-[#9E3542] dark:text-[#E2939D]',
-    title: 'text-[#8E2F3B] dark:text-[#EBA3AC]',
+    container: 'border-danger-border',
+    iconWrap: 'bg-danger-soft text-danger-text',
+    title: 'text-danger-text',
     icon: <XCircle className="h-4 w-4" aria-hidden="true" />,
   },
   warning: {
-    container: 'border-[#E6D4B2] dark:border-[#4F402A]',
-    iconWrap: 'bg-[#F7EFE0] dark:bg-[#332A1D] text-[#8F5312] dark:text-[#E2B474]',
-    title: 'text-[#7D470E] dark:text-[#EBC288]',
+    container: 'border-warning-border',
+    iconWrap: 'bg-warning-soft text-warning-text',
+    title: 'text-warning-text',
     icon: <AlertTriangle className="h-4 w-4" aria-hidden="true" />,
   },
   info: {
-    container: 'border-[#C6D6E8] dark:border-[#33445C]',
-    iconWrap: 'bg-[#E6EEF6] dark:bg-[#222D3D] text-[#2E4A73] dark:text-[#96B8E5]',
-    title: 'text-[#2A4266] dark:text-[#A8C6EE]',
+    container: 'border-brand-border',
+    iconWrap: 'bg-brand-soft text-brand-text',
+    title: 'text-brand-text',
     icon: <Info className="h-4 w-4" aria-hidden="true" />,
   },
 };
@@ -164,7 +164,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               key={item.id}
               role="status"
               className={[
-                'pointer-events-auto flex items-start gap-3 rounded-xl border bg-[#FAF9F5]/98 dark:bg-[#23262C]/98 p-3.5 shadow-lg backdrop-blur-md transition-all',
+                'pointer-events-auto flex items-start gap-3 rounded-xl border bg-surface/95 p-3.5 text-ink shadow-lg backdrop-blur-md transition-all',
                 style.container,
               ].join(' ')}
             >
@@ -179,7 +179,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                   {item.title}
                 </p>
                 {item.description && (
-                  <p className="mt-0.5 text-xs leading-relaxed text-[#57534E] dark:text-[#B5B1A7]">
+                  <p className="mt-0.5 text-xs leading-relaxed text-ink-secondary">
                     {item.description}
                   </p>
                 )}
@@ -189,7 +189,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 type="button"
                 onClick={() => dismiss(item.id)}
                 aria-label="Đóng thông báo"
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[#78716C] hover:bg-[#EAE7E0] dark:hover:bg-[#2F343D] hover:text-[#24231F] dark:hover:text-[#EAE8E3] cursor-pointer"
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-brand cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
               </button>

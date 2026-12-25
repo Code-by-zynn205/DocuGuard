@@ -18,6 +18,7 @@ import { StatCard } from '@/components/common/StatCard';
 import { Modal } from '@/components/common/Modal';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { Skeleton } from '@/components/ui/Skeleton';
 import { useApi } from '@/hooks/useApi';
 import { useToast } from '@/hooks/useToast';
 import { apiClient, normalizeApiError } from '@/lib/api';
@@ -209,22 +210,22 @@ export default function RecoveryPage() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
+    <div className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6">
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-              Safe Recovery Center
+            <h1 className="text-2xl font-bold tracking-tight text-ink">
+              Khôi phục dữ liệu
             </h1>
             {isMock && (
               <Badge status="active" showDot>
-                Standalone Vault
+                Chế độ thử
               </Badge>
             )}
           </div>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Quản lý các điểm khôi phục (Snapshots) theo mốc thời gian với xác thực 2 bước và hậu kiểm SHA-256.
+          <p className="mt-1 text-sm text-ink-secondary">
+            Quản lý các điểm khôi phục theo mốc thời gian với xác thực 2 bước và hậu kiểm SHA-256.
           </p>
         </div>
       </div>
@@ -233,7 +234,7 @@ export default function RecoveryPage() {
       {banner && (
         <div
           role="status"
-          className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-300"
+          className="flex items-center justify-between gap-3 rounded-xl border border-success-border bg-success-soft px-4 py-3 text-sm text-success-text"
         >
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 shrink-0" />
@@ -250,7 +251,7 @@ export default function RecoveryPage() {
       )}
 
       {/* Stat Cards (Interactive — click to filter recovery snapshots) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 overflow-hidden rounded-2xl border border-[#DFDCD3] dark:border-[#323741] bg-[#FAF9F5] dark:bg-[#23262C] divide-y sm:divide-y-0 sm:divide-x divide-[#E5E2D9] dark:divide-[#323741]">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 overflow-hidden rounded-2xl border border-border-subtle bg-surface divide-y sm:divide-y-0 sm:divide-x divide-border-subtle">
         <StatCard
           title="Tổng điểm khôi phục"
           value={stats.total}
@@ -296,7 +297,7 @@ export default function RecoveryPage() {
           tone="emerald"
           loading={loading}
           icon={<DatabaseBackup className="h-5 w-5" />}
-          subtitle="Đã hậu kiểm hash"
+          subtitle="Đã hậu kiểm mã băm"
           active={snapshotFilter === 'completed'}
           actionLabel="Lọc hoàn tất"
           onClick={() =>
@@ -306,11 +307,11 @@ export default function RecoveryPage() {
       </div>
 
       {/* Snapshots Timeline */}
-      <section className="rounded-2xl border border-[#DFDCD3] dark:border-[#323741] bg-[#FAF9F5] dark:bg-[#23262C] p-5 sm:p-6">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E2D9] dark:border-[#323741] pb-4">
+      <section className="rounded-2xl border border-border-subtle bg-surface p-5 sm:p-6">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-4">
           <div className="flex items-center gap-2">
-            <Clock className="h-4 w-4 text-[#36537E] dark:text-[#8FB3E6]" />
-            <h2 className="text-base font-semibold text-[#24231F] dark:text-[#EAE8E3]">
+            <Clock className="h-4 w-4 text-brand-text" />
+            <h2 className="text-base font-semibold text-ink">
               Dòng thời gian điểm khôi phục ({filteredSnapshots.length})
             </h2>
           </div>
@@ -319,12 +320,12 @@ export default function RecoveryPage() {
               <button
                 type="button"
                 onClick={() => setSnapshotFilter('all')}
-                className="text-xs font-semibold text-[#36537E] dark:text-[#8FB3E6] hover:underline cursor-pointer"
+                className="text-xs font-semibold text-brand-text hover:underline cursor-pointer"
               >
                 Hiện tất cả ({snapshots.length})
               </button>
             )}
-            <span className="text-xs text-[#6B665E] dark:text-[#969288]">
+            <span className="text-xs text-ink-muted">
               Sắp xếp từ mới nhất đến cũ nhất
             </span>
           </div>
@@ -333,20 +334,17 @@ export default function RecoveryPage() {
         {loading ? (
           <div className="space-y-4">
             {Array.from({ length: 3 }).map((_, i) => (
-              <div
-                key={i}
-                className="h-28 animate-pulse rounded-xl bg-[#EAE7E0] dark:bg-[#2A2E36]"
-              />
+              <Skeleton key={i} rounded="xl" className="h-28 w-full" />
             ))}
           </div>
         ) : filteredSnapshots.length === 0 ? (
-          <div className="py-12 text-center text-sm text-[#57534E] dark:text-[#A8A49B]">
+          <div className="py-12 text-center text-sm text-ink-secondary">
             {snapshotFilter !== 'all'
               ? 'Không có điểm khôi phục nào khớp với nhóm đang chọn.'
               : 'Chưa có điểm khôi phục nào được ghi nhận.'}
           </div>
         ) : (
-          <ol className="relative ml-3 space-y-6 border-l-2 border-[#DFDCD3] dark:border-[#323741] pl-6">
+          <ol className="relative ml-3 space-y-6 border-l-2 border-border-subtle pl-6">
             {filteredSnapshots.map((point) => {
               const isCompleted = point.status === 'completed';
 
@@ -355,20 +353,20 @@ export default function RecoveryPage() {
                   {/* Timeline Node */}
                   <span
                     className={[
-                      'absolute -left-[33px] top-4 flex h-4 w-4 items-center justify-center rounded-full ring-4 ring-white dark:ring-slate-900',
-                      isCompleted ? 'bg-emerald-500' : 'bg-amber-500',
+                      'absolute -left-[33px] top-4 flex h-4 w-4 items-center justify-center rounded-full ring-4 ring-surface',
+                      isCompleted ? 'bg-success-dot' : 'bg-warning-dot',
                     ].join(' ')}
                   />
 
-                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/60 p-4 sm:p-5 transition-all hover:border-cyan-500/40">
+                  <div className="rounded-xl border border-border-subtle bg-surface-subtle p-4 sm:p-5 transition-colors hover:border-brand-border">
                     <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                       <div className="min-w-0 space-y-2">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-xs font-bold text-cyan-600 dark:text-cyan-400">
+                          <span className="font-mono text-xs font-bold text-brand-text">
                             {point.recoveryCode ?? point._id}
                           </span>
                           <Badge status="intact" showDot>
-                            SHA-256 Verified
+                            Đã xác minh SHA-256
                           </Badge>
                           <Badge
                             status={point.status}
@@ -376,7 +374,7 @@ export default function RecoveryPage() {
                             pulse={point.status === 'pending_approval'}
                           />
                           {point.isConfidentialDocument && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                            <span className="inline-flex items-center gap-1 rounded-full border border-warning-border bg-warning-soft px-2 py-0.5 text-[11px] font-medium text-warning-text">
                               <Lock className="h-3 w-3" />
                               Tối mật
                             </span>
@@ -384,42 +382,42 @@ export default function RecoveryPage() {
                         </div>
 
                         <div>
-                          <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                          <h3 className="text-base font-semibold text-ink">
                             {getDocumentTitle(point)}
                           </h3>
-                          <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
+                          <p className="mt-0.5 text-xs text-ink-secondary">
                             {point.reason}
                           </p>
                         </div>
 
                         <div className="grid grid-cols-1 gap-2 pt-1 text-xs sm:grid-cols-3">
                           <div>
-                            <span className="text-slate-400">Mốc tạo Snapshot: </span>
-                            <span className="font-mono text-slate-700 dark:text-slate-200">
+                            <span className="text-ink-muted">Mốc tạo bản sao lưu: </span>
+                            <span className="font-mono text-ink">
                               {formatDateTime(point.createdAt)}
                             </span>
                           </div>
                           <div>
-                            <span className="text-slate-400">Phiên bản / Dung lượng: </span>
-                            <span className="font-mono text-slate-700 dark:text-slate-200">
+                            <span className="text-ink-muted">Phiên bản / Dung lượng: </span>
+                            <span className="font-mono text-ink">
                               v{point.versionNumber ?? 1} ({formatBytes(point.backupSize)})
                             </span>
                           </div>
                           <div>
-                            <span className="text-slate-400">Phòng ban: </span>
-                            <span className="font-medium text-slate-700 dark:text-slate-200">
+                            <span className="text-ink-muted">Phòng ban: </span>
+                            <span className="font-medium text-ink">
                               {point.department ?? 'Hệ thống'}
                             </span>
                           </div>
                         </div>
 
-                        <div className="rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 text-[11px] font-mono space-y-1">
-                          <div className="truncate text-emerald-600 dark:text-emerald-400">
-                            Backup Hash: {point.sourceBackupHash}
+                        <div className="rounded-lg border border-border-subtle bg-surface px-3 py-2 text-[11px] font-mono space-y-1">
+                          <div className="truncate text-success-text">
+                            Mã băm bản gốc: {point.sourceBackupHash}
                           </div>
                           {point.corruptedFileHash && (
-                            <div className="truncate text-rose-600 dark:text-rose-400">
-                              Corrupted Hash: {point.corruptedFileHash}
+                            <div className="truncate text-danger-text">
+                              Mã băm sai lệch: {point.corruptedFileHash}
                             </div>
                           )}
                         </div>
@@ -432,10 +430,10 @@ export default function RecoveryPage() {
                           onClick={() => openRestoreModal(point)}
                           leftIcon={<RotateCcw className="h-4 w-4" />}
                         >
-                          Restore to this point
+                          Khôi phục về mốc này
                         </Button>
                         {point.restoredAt && (
-                          <span className="font-mono text-[11px] text-emerald-600 dark:text-emerald-400">
+                          <span className="font-mono text-[11px] text-success-text">
                             Đã khôi phục: {formatDateTime(point.restoredAt)}
                           </span>
                         )}
@@ -456,11 +454,11 @@ export default function RecoveryPage() {
         closeOnBackdropClick={modalStep !== 'executing'}
         title={
           modalStep === 'step1'
-            ? 'Xác nhận khôi phục (Bước 1/2): Kiểm tra điểm Snapshot'
+            ? 'Xác nhận khôi phục (Bước 1/2): Kiểm tra điểm sao lưu'
             : modalStep === 'step2'
               ? 'Xác nhận khôi phục (Bước 2/2): Xác thực thao tác ghi đè'
               : modalStep === 'executing'
-                ? 'Đang thực hiện Safe Recovery...'
+                ? 'Đang thực hiện khôi phục an toàn...'
                 : 'Khôi phục an toàn hoàn tất'
         }
         description={
@@ -478,21 +476,21 @@ export default function RecoveryPage() {
                 className={[
                   'rounded-full px-2.5 py-1 font-semibold',
                   modalStep === 'step1'
-                    ? 'bg-cyan-600 text-white'
-                    : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
+                    ? 'bg-brand text-brand-foreground'
+                    : 'border border-success-border bg-success-soft text-success-text',
                 ].join(' ')}
               >
-                Bước 1: Kiểm tra Snapshot
+                Bước 1: Kiểm tra bản sao lưu
               </span>
-              <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
+              <ArrowRight className="h-3.5 w-3.5 text-ink-muted" />
               <span
                 className={[
                   'rounded-full px-2.5 py-1 font-semibold',
                   modalStep === 'step2'
-                    ? 'bg-cyan-600 text-white'
+                    ? 'bg-brand text-brand-foreground'
                     : modalStep === 'executing' || modalStep === 'done'
-                      ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-500',
+                      ? 'border border-success-border bg-success-soft text-success-text'
+                      : 'bg-surface-muted text-ink-muted',
                 ].join(' ')}
               >
                 Bước 2: Xác thực &amp; Khôi phục
@@ -501,11 +499,11 @@ export default function RecoveryPage() {
 
             {modalStep === 'step1' && (
               <>
-                <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2.5">
+                <div className="rounded-xl border border-warning-border bg-warning-soft p-3.5 text-xs text-warning-text flex items-start gap-2.5">
                   <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
                   <div>
                     <p className="font-semibold">
-                      Cảnh báo ghi đè tệp hiện tại trong Document Vault
+                      Cảnh báo ghi đè tệp hiện tại trong Kho tài liệu
                     </p>
                     <p className="mt-1 leading-relaxed">
                       Thao tác này sẽ thay thế tệp đang bị hỏng/chỉnh sửa bằng bản sao lưu gốc đã kiểm chứng chữ ký SHA-256.
@@ -513,46 +511,46 @@ export default function RecoveryPage() {
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 p-4 text-xs space-y-2">
+                <div className="rounded-xl border border-border-subtle bg-surface-subtle p-4 text-xs space-y-2">
                   <div>
-                    <span className="text-slate-400">Đường dẫn Backup Vault:</span>
-                    <p className="font-mono text-slate-700 dark:text-slate-200 break-all">
+                    <span className="text-ink-muted">Đường dẫn kho sao lưu:</span>
+                    <p className="font-mono text-ink break-all">
                       {activeSnapshot.sourceBackupPath}
                     </p>
                   </div>
                   <div>
-                    <span className="text-slate-400">SHA-256 sẽ được khôi phục:</span>
-                    <p className="font-mono text-emerald-600 dark:text-emerald-400 break-all">
+                    <span className="text-ink-muted">SHA-256 sẽ được khôi phục:</span>
+                    <p className="font-mono text-success-text break-all">
                       {activeSnapshot.sourceBackupHash}
                     </p>
                   </div>
                 </div>
 
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Lý do thực hiện khôi phục (lưu vào Audit Log)
+                  <label className="mb-1.5 block text-xs font-semibold text-ink-secondary">
+                    Lý do thực hiện khôi phục (lưu vào Nhật ký hoạt động)
                   </label>
                   <input
                     type="text"
                     value={restoreReason}
                     onChange={(e) => setRestoreReason(e.target.value)}
-                    className="h-9 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-xs text-slate-900 dark:text-white focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
+                    className="h-9 w-full rounded-lg border border-border-strong bg-surface px-3 text-xs text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
                   />
                 </div>
 
-                <label className="flex items-start gap-2.5 rounded-xl border border-slate-200 dark:border-slate-800 p-3 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+                <label className="flex items-start gap-2.5 rounded-xl border border-border-subtle bg-surface-subtle p-3 text-xs text-ink-secondary cursor-pointer">
                   <input
                     type="checkbox"
                     checked={ackChecked}
                     onChange={(e) => setAckChecked(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 rounded border-slate-300 text-cyan-600 focus:ring-cyan-500"
+                    className="mt-0.5 h-4 w-4 rounded border-border-strong accent-brand"
                   />
                   <span>
-                    Tôi đã kiểm tra thông tin Snapshot và đồng ý chuyển sang bước xác thực khôi phục cuối cùng.
+                    Tôi đã kiểm tra thông tin bản sao lưu và đồng ý chuyển sang bước xác thực khôi phục cuối cùng.
                   </span>
                 </label>
 
-                <div className="flex justify-end gap-2.5 border-t border-slate-200 dark:border-slate-800 pt-4">
+                <div className="flex justify-end gap-2.5 border-t border-border-subtle pt-4">
                   <Button variant="secondary" onClick={closeRestoreModal}>
                     Hủy
                   </Button>
@@ -570,21 +568,21 @@ export default function RecoveryPage() {
 
             {modalStep === 'step2' && (
               <>
-                <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs text-rose-700 dark:text-rose-300 space-y-2">
+                <div className="rounded-xl border border-danger-border bg-danger-soft p-4 text-xs text-danger-text space-y-2">
                   <p className="font-semibold">
                     Xác thực an toàn lần cuối trước khi ghi đè tệp
                   </p>
                   <p>
                     Nhập chính xác từ khóa{' '}
-                    <code className="rounded bg-rose-500/20 px-1.5 py-0.5 font-mono font-bold">
+                    <code className="rounded border border-danger-border bg-surface px-1.5 py-0.5 font-mono font-bold text-danger-text">
                       RESTORE
                     </code>{' '}
-                    vào ô bên dưới để kích hoạt quy trình Safe Recovery.
+                    vào ô bên dưới để kích hoạt quy trình khôi phục an toàn.
                   </p>
                 </div>
 
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  <label className="mb-1.5 block text-xs font-semibold text-ink-secondary">
                     Mã xác nhận
                   </label>
                   <input
@@ -592,11 +590,11 @@ export default function RecoveryPage() {
                     value={confirmKeyword}
                     onChange={(e) => setConfirmKeyword(e.target.value)}
                     placeholder="Nhập RESTORE"
-                    className="h-10 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 font-mono text-sm text-slate-900 dark:text-white focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
+                    className="h-10 w-full rounded-lg border border-border-strong bg-surface px-3 font-mono text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
                   />
                 </div>
 
-                <div className="flex justify-between gap-2.5 border-t border-slate-200 dark:border-slate-800 pt-4">
+                <div className="flex justify-between gap-2.5 border-t border-border-subtle pt-4">
                   <Button
                     variant="ghost"
                     onClick={() => setModalStep('step1')}
@@ -622,7 +620,7 @@ export default function RecoveryPage() {
 
             {(modalStep === 'executing' || modalStep === 'done') && (
               <>
-                <div className="space-y-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 p-4">
+                <div className="space-y-3 rounded-xl border border-border-subtle bg-surface-subtle p-4">
                   {RESTORE_PIPELINE_STEPS.map((label, idx) => {
                     const completed = pipelineStage > idx || modalStep === 'done';
                     const running =
@@ -636,20 +634,20 @@ export default function RecoveryPage() {
                         <span
                           className={
                             completed
-                              ? 'font-semibold text-emerald-600 dark:text-emerald-400'
+                              ? 'font-semibold text-success-text'
                               : running
-                                ? 'font-semibold text-cyan-600 dark:text-cyan-400'
-                                : 'text-slate-400'
+                                ? 'font-semibold text-brand-text'
+                                : 'text-ink-muted'
                           }
                         >
                           {label}
                         </span>
                         {completed ? (
-                          <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
+                          <CheckCircle2 className="h-4 w-4 text-success-text shrink-0" />
                         ) : running ? (
-                          <Loader2 className="h-4 w-4 animate-spin text-cyan-500 shrink-0" />
+                          <Loader2 className="h-4 w-4 animate-spin text-brand-text shrink-0" />
                         ) : (
-                          <Clock className="h-4 w-4 text-slate-400 shrink-0" />
+                          <Clock className="h-4 w-4 text-ink-muted shrink-0" />
                         )}
                       </div>
                     );
@@ -657,7 +655,7 @@ export default function RecoveryPage() {
                 </div>
 
                 {modalStep === 'done' && (
-                  <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs text-emerald-700 dark:text-emerald-300">
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-success-border bg-success-soft p-4 text-xs text-success-text">
                     <div className="flex items-center gap-2">
                       <ShieldCheck className="h-5 w-5 shrink-0" />
                       <span>
@@ -667,7 +665,7 @@ export default function RecoveryPage() {
                   </div>
                 )}
 
-                <div className="flex justify-end border-t border-slate-200 dark:border-slate-800 pt-4">
+                <div className="flex justify-end border-t border-border-subtle pt-4">
                   <Button
                     variant="primary"
                     disabled={modalStep === 'executing'}

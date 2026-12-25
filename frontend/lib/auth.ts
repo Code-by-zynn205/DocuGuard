@@ -5,6 +5,7 @@ import {
   AUTH_TOKEN_STORAGE_KEY,
   AUTH_USER_STORAGE_KEY,
 } from '@/constants';
+import { clearApiCache } from '@/lib/api-cache';
 import type { UserRole } from '@/types';
 
 let inMemoryToken: string | null = null;
@@ -66,6 +67,12 @@ export function setAuthSession(
   user: AuthSessionUser,
   refreshToken?: string | null,
 ): void {
+  const previousUser = getAuthUser();
+  if (previousUser?._id && previousUser._id !== user._id) {
+    // Đổi sang tài khoản khác -> xóa sạch toàn bộ cache API của tài khoản cũ
+    clearApiCache();
+  }
+
   setAuthToken(token);
   if (refreshToken !== undefined) {
     setRefreshToken(refreshToken);
@@ -91,6 +98,7 @@ export function getAuthUser(): AuthSessionUser | null {
 }
 
 export function clearAuthSession(): void {
+  clearApiCache();
   clearAuthToken();
 
   if (typeof window !== 'undefined') {

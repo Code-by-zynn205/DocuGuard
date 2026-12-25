@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import {
   AlertTriangle,
@@ -12,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { NAV_ITEMS, ROUTES } from '@/constants';
+import { useAuth } from '@/contexts/AuthContext';
 import { useApi } from '@/hooks/useApi';
 import { Badge } from '@/components/ui/Badge';
 import type { AuditLog, Document, Incident } from '@/types';
@@ -36,17 +38,32 @@ const GROUP_META: Record<
   CommandResultItem['group'],
   { label: string; icon: typeof Compass }
 > = {
-  pages: { label: 'Trang & Module', icon: Compass },
-  documents: { label: 'Tài liệu (Document Vault)', icon: FileText },
-  incidents: { label: 'Sự cố bảo mật (Incidents)', icon: AlertTriangle },
-  auditLogs: { label: 'Nhật ký kiểm toán (Audit Logs)', icon: ScrollText },
+  pages: { label: 'Trang & Chức năng', icon: Compass },
+  documents: { label: 'Kho tài liệu', icon: FileText },
+  incidents: { label: 'Cảnh báo & Sự cố', icon: AlertTriangle },
+  auditLogs: { label: 'Nhật ký hoạt động', icon: ScrollText },
 };
+
+const emptySubscribe = () => () => {};
+const getClientSnapshot = () => true;
+const getServerSnapshot = () => false;
 
 export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
   const router = useRouter();
+  const { user } = useAuth();
+  const isClient = useSyncExternalStore(
+    emptySubscribe,
+    getClientSnapshot,
+    getServerSnapshot,
+  );
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   const { data: documents } = useApi<Document[]>('/documents', {
     enabled: isOpen,
@@ -59,30 +76,57 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
   });
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || !isClient) return;
+
+    const previousActiveElement =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
-    const timer = setTimeout(() => {
+    const focusRafId = window.requestAnimationFrame(() => {
       inputRef.current?.focus();
-    }, 20);
+    });
+
+    const handleGlobalKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onCloseRef.current();
+      }
+    };
+
+    window.addEventListener('keydown', handleGlobalKeyDown);
 
     return () => {
-      clearTimeout(timer);
+      window.cancelAnimationFrame(focusRafId);
+      window.removeEventListener('keydown', handleGlobalKeyDown);
       document.body.style.overflow = previousOverflow;
+
+      if (
+        previousActiveElement &&
+        document.contains(previousActiveElement) &&
+        typeof previousActiveElement.focus === 'function'
+      ) {
+        previousActiveElement.focus();
+      }
     };
-  }, [isOpen]);
+  }, [isOpen, isClient]);
 
   const results = useMemo<CommandResultItem[]>(() => {
     const q = query.trim().toLowerCase();
 
-    const pageItems: CommandResultItem[] = NAV_ITEMS.filter(
-      (item) =>
+    const pageItems: CommandResultItem[] = NAV_ITEMS.filter((item) => {
+      if (item.allowedRoles && (!user || !item.allowedRoles.includes(user.role))) {
+        return false;
+      }
+      return (
         !q ||
         item.label.toLowerCase().includes(q) ||
         item.description.toLowerCase().includes(q) ||
-        item.href.toLowerCase().includes(q),
-    ).map((item) => ({
+        item.href.toLowerCase().includes(q)
+      );
+    }).map((item) => ({
       id: `page:${item.href}`,
       group: 'pages',
       title: item.label,
@@ -94,10 +138,10 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
       .filter(
         (doc) =>
           !q ||
-          doc.title.toLowerCase().includes(q) ||
-          doc.originalFileName.toLowerCase().includes(q) ||
-          doc.department.toLowerCase().includes(q) ||
-          doc.fileHash.toLowerCase().includes(q),
+          (doc.title ?? '').toLowerCase().includes(q) ||
+          (doc.originalFileName ?? '').toLowerCase().includes(q) ||
+          (doc.department ?? '').toLowerCase().includes(q) ||
+          (doc.fileHash ?? '').toLowerCase().includes(q),
       )
       .slice(0, q ? 5 : 3)
       .map((doc) => ({
@@ -113,9 +157,9 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
       .filter(
         (inc) =>
           !q ||
-          inc.incidentCode.toLowerCase().includes(q) ||
-          inc.title.toLowerCase().includes(q) ||
-          inc.severity.toLowerCase().includes(q),
+          (inc.incidentCode ?? '').toLowerCase().includes(q) ||
+          (inc.title ?? '').toLowerCase().includes(q) ||
+          (inc.severity ?? '').toLowerCase().includes(q),
       )
       .slice(0, q ? 5 : 2)
       .map((inc) => ({
@@ -131,23 +175,23 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
       .filter(
         (log) =>
           !q ||
-          log.action.toLowerCase().includes(q) ||
+          (log.action ?? '').toLowerCase().includes(q) ||
           (log.entityName ?? '').toLowerCase().includes(q) ||
           (log.userEmail ?? '').toLowerCase().includes(q) ||
-          log.entityId.toLowerCase().includes(q),
+          (log.entityId ?? '').toLowerCase().includes(q),
       )
       .slice(0, q ? 5 : 2)
       .map((log) => ({
         id: `log:${log._id}`,
         group: 'auditLogs',
         title: log.action,
-        subtitle: `${log.userEmail ?? 'system'} • ${log.entityName ?? log.entityId}`,
+        subtitle: `${log.userEmail ?? 'Hệ thống'} • ${log.entityName ?? log.entityId}`,
         href: ROUTES.AUDIT_LOGS,
         badge: { kind: 'status', value: log.status },
       }));
 
     return [...pageItems, ...docItems, ...incidentItems, ...logItems];
-  }, [query, documents, incidents, auditLogs]);
+  }, [query, documents, incidents, auditLogs, user]);
 
   const safeActiveIndex =
     results.length > 0 ? Math.min(activeIndex, results.length - 1) : 0;
@@ -159,7 +203,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
     router.push(item.href);
   };
 
-  if (!isOpen) return null;
+  if (!isOpen || !isClient) return null;
 
   const groupedOrder: CommandResultItem['group'][] = [
     'pages',
@@ -168,23 +212,26 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
     'auditLogs',
   ];
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-[10vh]"
       role="dialog"
       aria-modal="true"
-      aria-label="Command Palette"
+      aria-label="Tìm kiếm nhanh"
     >
       <div
-        className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm"
+        className="fixed inset-0 bg-ink/45 dark:bg-black/65 backdrop-blur-xs transition-opacity"
         onClick={onClose}
         aria-hidden="true"
       />
 
-      <div className="relative z-10 w-full max-w-2xl overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl shadow-slate-950/50">
+      <div className="relative z-10 w-full max-w-2xl overflow-hidden rounded-2xl border border-border-strong bg-surface text-ink shadow-2xl">
         {/* Search Input */}
-        <div className="flex items-center gap-3 border-b border-slate-200 dark:border-slate-800 px-4 py-3.5">
-          <Search className="h-4 w-4 shrink-0 text-cyan-500" aria-hidden="true" />
+        <div className="flex items-center gap-3 border-b border-border-subtle bg-surface px-4 py-3.5">
+          <Search
+            className="h-4 w-4 shrink-0 text-brand-text"
+            aria-hidden="true"
+          />
           <input
             ref={inputRef}
             type="text"
@@ -214,14 +261,14 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
                 handleSelect(results[safeActiveIndex]);
               }
             }}
-            placeholder="Tìm nhanh trang, tài liệu, mã sự cố hoặc audit log..."
-            className="flex-1 bg-transparent text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
+            placeholder="Tìm nhanh trang, tài liệu, mã sự cố hoặc nhật ký..."
+            className="flex-1 bg-transparent text-sm text-ink placeholder:text-ink-muted focus:outline-none"
           />
           <button
             type="button"
             onClick={onClose}
-            aria-label="Đóng Command Palette"
-            className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+            aria-label="Đóng tìm kiếm nhanh"
+            className="flex h-7 w-7 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-brand cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -230,7 +277,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
         {/* Results */}
         <div className="max-h-[60vh] overflow-y-auto p-2.5 space-y-3">
           {results.length === 0 ? (
-            <div className="py-10 text-center text-xs text-slate-500 dark:text-slate-400">
+            <div className="py-10 text-center text-xs text-ink-muted">
               Không tìm thấy kết quả phù hợp cho &ldquo;{query}&rdquo;
             </div>
           ) : (
@@ -242,8 +289,8 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
 
               return (
                 <div key={group} className="space-y-1">
-                  <div className="flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                    <GroupIcon className="h-3.5 w-3.5" />
+                  <div className="flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                    <GroupIcon className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{Meta.label}</span>
                   </div>
 
@@ -261,15 +308,15 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
                             className={[
                               'flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition-colors cursor-pointer',
                               isActive
-                                ? 'bg-cyan-500/12 text-slate-900 dark:text-white ring-1 ring-cyan-500/30'
-                                : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/70',
+                                ? 'bg-brand-soft text-ink ring-1 ring-brand-border'
+                                : 'text-ink-secondary hover:bg-surface-hover hover:text-ink',
                             ].join(' ')}
                           >
                             <div className="min-w-0 flex-1">
-                              <p className="truncate text-xs font-semibold">
+                              <p className="truncate text-xs font-semibold text-ink">
                                 {item.title}
                               </p>
-                              <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
+                              <p className="mt-0.5 truncate text-[11px] text-ink-muted">
                                 {item.subtitle}
                               </p>
                             </div>
@@ -284,9 +331,10 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
                               <ArrowRight
                                 className={`h-3.5 w-3.5 transition-transform ${
                                   isActive
-                                    ? 'translate-x-0.5 text-cyan-500'
-                                    : 'text-slate-400'
+                                    ? 'translate-x-0.5 text-brand-text'
+                                    : 'text-ink-muted'
                                 }`}
+                                aria-hidden="true"
                               />
                             </div>
                           </button>
@@ -301,29 +349,30 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
         </div>
 
         {/* Keyboard Footer */}
-        <div className="flex items-center justify-between border-t border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60 px-4 py-2 text-[11px] text-slate-500 dark:text-slate-400">
+        <div className="flex items-center justify-between border-t border-border-subtle bg-surface-subtle px-4 py-2 text-[11px] text-ink-muted">
           <div className="flex items-center gap-3">
             <span>
-              <kbd className="rounded border border-slate-300 dark:border-slate-700 px-1 py-0.5 font-mono text-[10px]">
+              <kbd className="rounded border border-border-strong bg-surface px-1.5 py-0.5 font-mono text-[10px] text-ink-secondary">
                 ↑↓
               </kbd>{' '}
               Di chuyển
             </span>
             <span>
-              <kbd className="rounded border border-slate-300 dark:border-slate-700 px-1 py-0.5 font-mono text-[10px]">
+              <kbd className="rounded border border-border-strong bg-surface px-1.5 py-0.5 font-mono text-[10px] text-ink-secondary">
                 Enter
               </kbd>{' '}
               Mở
             </span>
           </div>
           <span>
-            <kbd className="rounded border border-slate-300 dark:border-slate-700 px-1 py-0.5 font-mono text-[10px]">
+            <kbd className="rounded border border-border-strong bg-surface px-1.5 py-0.5 font-mono text-[10px] text-ink-secondary">
               ESC
             </kbd>{' '}
             Đóng
           </span>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

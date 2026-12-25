@@ -68,15 +68,29 @@ export function ShareDocumentModal({
   };
 
   useEffect(() => {
-    if (!doc?._id) return;
-    setEmailInput('');
-    setPermissionInput('view');
-    void loadShares(doc._id);
-    // Tải danh sách tài khoản gợi ý trong tổ chức
-    apiClient
-      .get<LookupUser[]>('/auth/users/lookup')
-      .then((res) => setSuggestions(Array.isArray(res.data) ? res.data : []))
-      .catch(() => setSuggestions([]));
+    const docId = doc?._id;
+    if (!docId) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      if (cancelled) return;
+      setEmailInput('');
+      setPermissionInput('view');
+      void loadShares(docId);
+      apiClient
+        .get<LookupUser[]>('/auth/users/lookup')
+        .then((res) => {
+          if (!cancelled) {
+            setSuggestions(Array.isArray(res.data) ? res.data : []);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) setSuggestions([]);
+        });
+    }, 0);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doc?._id]);
 
@@ -197,18 +211,18 @@ export function ShareDocumentModal({
         <div className="space-y-5">
           {/* Form thêm người chia sẻ */}
           <form onSubmit={handleAddShare} className="space-y-3">
-            <label className="block text-xs font-semibold uppercase tracking-wider text-[#6B665E] dark:text-[#969288]">
+            <label className="block text-xs font-semibold uppercase tracking-wider text-ink-muted">
               Thêm người được phép truy cập
             </label>
             <div className="flex flex-col gap-2 sm:flex-row">
               <div className="relative flex-1">
-                <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#78716C]" />
+                <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
                 <input
                   type="email"
                   value={emailInput}
                   onChange={(e) => setEmailInput(e.target.value)}
                   placeholder="Nhập email người nhận (VD: colleague@gmail.com)"
-                  className="h-10 w-full rounded-lg border border-[#D4D0C5] dark:border-[#3A404B] bg-[#FAF9F5] dark:bg-[#1C1E22] pl-9 pr-3 text-sm text-[#24231F] dark:text-[#EAE8E3] placeholder:text-[#8E8A82] focus:border-[#36537E] focus:outline-none"
+                  className="h-10 w-full rounded-lg border border-border-strong bg-surface pl-9 pr-3 text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
                 />
               </div>
 
@@ -216,7 +230,7 @@ export function ShareDocumentModal({
                 value={permissionInput}
                 onChange={(e) => setPermissionInput(e.target.value as SharePermission)}
                 aria-label="Quyền chia sẻ"
-                className="h-10 rounded-lg border border-[#D4D0C5] dark:border-[#3A404B] bg-[#FAF9F5] dark:bg-[#1C1E22] px-3 text-sm font-medium text-[#24231F] dark:text-[#EAE8E3] focus:border-[#36537E] focus:outline-none"
+                className="h-10 rounded-lg border border-border-strong bg-surface px-3 text-sm font-medium text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
               >
                 <option value="view">Chỉ xem</option>
                 <option value="edit">Chỉnh sửa</option>
@@ -236,16 +250,16 @@ export function ShareDocumentModal({
             {/* Gợi ý nhanh tài khoản hiện có */}
             {filteredSuggestions.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                <span className="text-xs text-[#6B665E] dark:text-[#969288]">Gợi ý nhanh:</span>
+                <span className="text-xs text-ink-muted">Gợi ý nhanh:</span>
                 {filteredSuggestions.slice(0, 4).map((u) => (
                   <button
                     key={u.id}
                     type="button"
                     onClick={() => setEmailInput(u.email)}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[#D4D0C5] dark:border-[#3A404B] bg-[#F2F0EB] dark:bg-[#23262C] px-2.5 py-1 text-xs font-medium text-[#3F3C36] dark:text-[#D4D1C9] hover:border-[#36537E] hover:text-[#36537E] cursor-pointer transition-colors"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-border-strong bg-surface-subtle px-2.5 py-1 text-xs font-medium text-ink-secondary hover:border-brand hover:text-brand-text cursor-pointer transition-colors"
                   >
                     <span>{u.fullName}</span>
-                    <span className="font-mono text-[11px] text-[#6B665E]">({u.email})</span>
+                    <span className="font-mono text-[11px] text-ink-muted">({u.email})</span>
                   </button>
                 ))}
               </div>
@@ -254,33 +268,33 @@ export function ShareDocumentModal({
 
           {/* Danh sách người có quyền truy cập */}
           <div className="space-y-2.5">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-[#6B665E] dark:text-[#969288]">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
               Những người có quyền truy cập ({1 + sharedWith.length})
             </h4>
 
-            <div className="divide-y divide-[#E5E2D9] dark:divide-[#2F343D] rounded-xl border border-[#DFDCD3] dark:border-[#323741] bg-[#FAF9F5] dark:bg-[#1E2127]">
+            <div className="divide-y divide-border-subtle rounded-xl border border-border-subtle bg-surface">
               {/* Chủ sở hữu */}
               <div className="flex items-center justify-between gap-3 px-4 py-3">
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-[#24231F] dark:text-[#EAE8E3]">
+                  <p className="truncate text-sm font-semibold text-ink">
                     {ownerEmail || doc.ownerEmail || 'Chủ sở hữu tài liệu'}
                   </p>
-                  <p className="text-xs text-[#6B665E] dark:text-[#969288]">
+                  <p className="text-xs text-ink-muted">
                     Toàn quyền xem, chỉnh sửa, chia sẻ &amp; khôi phục
                   </p>
                 </div>
-                <span className="shrink-0 rounded-full bg-[#E6EEF6] dark:bg-[#222D3D] px-2.5 py-1 text-xs font-semibold text-[#2E4A73] dark:text-[#96B8E5]">
+                <span className="shrink-0 rounded-full border border-brand-border bg-brand-soft px-2.5 py-1 text-xs font-semibold text-brand-text">
                   Chủ sở hữu
                 </span>
               </div>
 
               {/* Người được chia sẻ */}
               {loading ? (
-                <p className="px-4 py-4 text-center text-xs text-[#6B665E]">
+                <p className="px-4 py-4 text-center text-xs text-ink-muted">
                   Đang tải danh sách chia sẻ...
                 </p>
               ) : sharedWith.length === 0 ? (
-                <div className="flex items-center gap-2 px-4 py-3.5 text-xs text-[#6B665E] dark:text-[#969288]">
+                <div className="flex items-center gap-2 px-4 py-3.5 text-xs text-ink-muted">
                   <Users className="h-4 w-4 shrink-0" />
                   Chưa chia sẻ trực tiếp cho tài khoản nào khác.
                 </div>
@@ -291,10 +305,10 @@ export function ShareDocumentModal({
                     className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
                   >
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-[#24231F] dark:text-[#EAE8E3]">
+                      <p className="truncate text-sm font-medium text-ink">
                         {entry.fullName || entry.email}
                       </p>
-                      <p className="truncate font-mono text-xs text-[#6B665E] dark:text-[#969288]">
+                      <p className="truncate font-mono text-xs text-ink-muted">
                         {entry.email}
                       </p>
                     </div>
@@ -309,7 +323,7 @@ export function ShareDocumentModal({
                           )
                         }
                         aria-label={`Quyền của ${entry.email}`}
-                        className="h-8 rounded-lg border border-[#D4D0C5] dark:border-[#3A404B] bg-[#F2F0EB] dark:bg-[#23262C] px-2.5 text-xs font-medium text-[#24231F] dark:text-[#EAE8E3]"
+                        className="h-8 rounded-lg border border-border-strong bg-surface-subtle px-2.5 text-xs font-medium text-ink focus:border-brand focus:outline-none"
                       >
                         <option value="view">Chỉ xem</option>
                         <option value="edit">Chỉnh sửa</option>
@@ -319,7 +333,7 @@ export function ShareDocumentModal({
                         disabled={saving}
                         onClick={() => void handleRevoke(entry.email)}
                         title="Thu hồi quyền truy cập"
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#E5C2C7] dark:border-[#523238] bg-[#F7E7E9] dark:bg-[#362125] text-[#9E3542] dark:text-[#E2939D] hover:opacity-85 cursor-pointer"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-danger-border bg-danger-soft text-danger-text hover:opacity-85 cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -331,8 +345,8 @@ export function ShareDocumentModal({
           </div>
 
           {/* Chế độ hiển thị chung */}
-          <div className="rounded-xl border border-[#DFDCD3] dark:border-[#323741] bg-[#F2F0EB] dark:bg-[#1A1C20] p-4 space-y-2.5">
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#6B665E] dark:text-[#969288]">
+          <div className="rounded-xl border border-border-subtle bg-surface-subtle p-4 space-y-2.5">
+            <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
               Quyền truy cập chung
             </p>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -343,16 +357,16 @@ export function ShareDocumentModal({
                 className={[
                   'flex items-start gap-2.5 rounded-lg border p-3 text-left transition-all cursor-pointer',
                   visibility === 'private'
-                    ? 'border-[#36537E] bg-[#FAF9F5] dark:bg-[#23262C] ring-1 ring-[#36537E]/30'
-                    : 'border-[#D8D4CA] dark:border-[#323741] bg-transparent hover:bg-[#FAF9F5]/60',
+                    ? 'border-brand bg-surface ring-1 ring-brand/25'
+                    : 'border-border-subtle bg-transparent hover:bg-surface-hover',
                 ].join(' ')}
               >
-                <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#36537E] dark:text-[#8FB3E6]" />
+                <Lock className="mt-0.5 h-4 w-4 shrink-0 text-brand-text" />
                 <div>
-                  <p className="text-xs font-semibold text-[#24231F] dark:text-[#EAE8E3]">
+                  <p className="text-xs font-semibold text-ink">
                     Riêng tư (Mặc định)
                   </p>
-                  <p className="mt-0.5 text-[11px] text-[#6B665E] dark:text-[#969288]">
+                  <p className="mt-0.5 text-[11px] text-ink-muted">
                     Chỉ chủ sở hữu và người được chia sẻ mới thấy.
                   </p>
                 </div>
@@ -365,16 +379,16 @@ export function ShareDocumentModal({
                 className={[
                   'flex items-start gap-2.5 rounded-lg border p-3 text-left transition-all cursor-pointer',
                   visibility === 'shared_org'
-                    ? 'border-[#2E7D5E] bg-[#FAF9F5] dark:bg-[#23262C] ring-1 ring-[#2E7D5E]/30'
-                    : 'border-[#D8D4CA] dark:border-[#323741] bg-transparent hover:bg-[#FAF9F5]/60',
+                    ? 'border-success-border bg-surface ring-1 ring-success-dot/30'
+                    : 'border-border-subtle bg-transparent hover:bg-surface-hover',
                 ].join(' ')}
               >
-                <Globe className="mt-0.5 h-4 w-4 shrink-0 text-[#21634A] dark:text-[#86CFAF]" />
+                <Globe className="mt-0.5 h-4 w-4 shrink-0 text-success-text" />
                 <div>
-                  <p className="text-xs font-semibold text-[#24231F] dark:text-[#EAE8E3]">
+                  <p className="text-xs font-semibold text-ink">
                     Chia sẻ toàn tổ chức
                   </p>
-                  <p className="mt-0.5 text-[11px] text-[#6B665E] dark:text-[#969288]">
+                  <p className="mt-0.5 text-[11px] text-ink-muted">
                     Mọi tài khoản trong hệ thống đều có thể xem.
                   </p>
                 </div>

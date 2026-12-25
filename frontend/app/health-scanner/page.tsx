@@ -225,17 +225,17 @@ export default function HealthScannerPage() {
 
   const gaugeStrokeColor =
     stats.overallScore >= 80
-      ? 'stroke-emerald-500'
+      ? 'stroke-success-dot'
       : stats.overallScore >= 60
-        ? 'stroke-amber-500'
-        : 'stroke-rose-500';
+        ? 'stroke-warning-dot'
+        : 'stroke-danger-dot';
 
   const gaugeTextColor =
     stats.overallScore >= 80
-      ? 'text-emerald-600 dark:text-emerald-400'
+      ? 'text-success-text'
       : stats.overallScore >= 60
-        ? 'text-amber-600 dark:text-amber-400'
-        : 'text-rose-600 dark:text-rose-400';
+        ? 'text-warning-text'
+        : 'text-danger-text';
 
   const handleRunFullScan = async () => {
     if (scanLockRef.current) return;
@@ -265,7 +265,7 @@ export default function HealthScannerPage() {
       setActiveStepIndex(3);
       toast.success(
         'Quét sức khỏe hoàn tất',
-        `Đã đối chiếu SHA-256 và chính sách cho toàn bộ ${scanResults.length} tài liệu trong Vault.`,
+        `Đã đối chiếu SHA-256 và chính sách cho toàn bộ ${scanResults.length} tài liệu trong Kho tài liệu.`,
       );
       setStatusMessage(
         'Hoàn tất quét toàn hệ thống: đã đối chiếu SHA-256, quét rò rỉ và đồng bộ kết quả từ Kho tài liệu.',
@@ -337,10 +337,10 @@ export default function HealthScannerPage() {
       header: 'Tài liệu',
       render: (row) => (
         <div className="min-w-[220px]">
-          <p className="font-semibold text-slate-900 dark:text-white truncate max-w-[280px]">
+          <p className="font-semibold text-ink truncate max-w-[280px]">
             {row.documentTitle}
           </p>
-          <p className="font-mono text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[280px]">
+          <p className="font-mono text-[11px] text-ink-muted truncate max-w-[280px]">
             {row.originalFileName ?? row.documentId} • {row.department}
           </p>
         </div>
@@ -354,10 +354,10 @@ export default function HealthScannerPage() {
           className={[
             'font-mono text-sm font-bold tabular-nums',
             row.healthScore >= 80
-              ? 'text-emerald-600 dark:text-emerald-400'
+              ? 'text-success-text'
               : row.healthScore >= 60
-                ? 'text-amber-600 dark:text-amber-400'
-                : 'text-rose-600 dark:text-rose-400',
+                ? 'text-warning-text'
+                : 'text-danger-text',
           ].join(' ')}
         >
           {row.healthScore}/100
@@ -384,7 +384,7 @@ export default function HealthScannerPage() {
       key: 'message',
       header: 'Kết quả phân tích',
       render: (row) => (
-        <span className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2 max-w-xs">
+        <span className="text-xs text-ink-secondary line-clamp-2 max-w-xs">
           {row.message}
         </span>
       ),
@@ -394,7 +394,7 @@ export default function HealthScannerPage() {
       header: 'Thời điểm quét',
       align: 'right',
       render: (row) => (
-        <span className="font-mono text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
+        <span className="font-mono text-xs text-ink-muted whitespace-nowrap">
           {formatDateTime(row.scannedAt)}
         </span>
       ),
@@ -402,19 +402,19 @@ export default function HealthScannerPage() {
   ];
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
+    <div className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6">
       {/* Page Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+            <h1 className="text-2xl font-bold tracking-tight text-ink">
               Kiểm tra an toàn
             </h1>
             <Badge status="active" showDot>
               {stats.total} tài liệu đang giám sát
             </Badge>
           </div>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-sm text-ink-secondary">
             Đối chiếu toàn vẹn SHA-256, phát hiện chỉnh sửa trái phép và rà soát hạn hiệu lực cho toàn bộ kho tài liệu.
           </p>
         </div>
@@ -445,7 +445,7 @@ export default function HealthScannerPage() {
       {statusMessage && (
         <div
           role="status"
-          className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-300"
+          className="flex items-center justify-between gap-3 rounded-xl border border-success-border bg-success-soft px-4 py-3 text-sm text-success-text"
         >
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 shrink-0" />
@@ -463,23 +463,23 @@ export default function HealthScannerPage() {
 
       {/* Multi-step Scan Progress Panel */}
       {(scanning || progressPct > 0) && (
-        <section className="rounded-xl border border-cyan-500/30 bg-white dark:bg-[#0c111d] p-5 shadow-xs space-y-4">
+        <section className="rounded-xl border border-brand-border bg-surface p-5 shadow-2xs space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-cyan-500" />
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+              <Sparkles className="h-4 w-4 text-brand-text" />
+              <h2 className="text-sm font-semibold text-ink">
                 Tiến trình quét bảo mật toàn hệ thống
               </h2>
             </div>
-            <span className="font-mono text-xs font-bold text-cyan-600 dark:text-cyan-400">
+            <span className="font-mono text-xs font-bold text-brand-text">
               {progressPct}%
             </span>
           </div>
 
-          <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+          <div className="h-2.5 w-full overflow-hidden rounded-full bg-surface-muted">
             <div
               style={{ width: `${progressPct}%` }}
-              className="h-full rounded-full bg-gradient-to-r from-cyan-500 via-sky-500 to-emerald-500 transition-all duration-500"
+              className="h-full rounded-full bg-brand transition-all duration-500"
             />
           </div>
 
@@ -494,25 +494,25 @@ export default function HealthScannerPage() {
                   className={[
                     'rounded-xl border p-3.5 transition-all',
                     isCompleted
-                      ? 'border-emerald-500/30 bg-emerald-500/5'
+                      ? 'border-success-border bg-success-soft'
                       : isRunning
-                        ? 'border-cyan-500/40 bg-cyan-500/10'
-                        : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 opacity-70',
+                        ? 'border-brand-border bg-brand-soft'
+                        : 'border-border-subtle bg-surface-subtle opacity-75',
                   ].join(' ')}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-slate-900 dark:text-white">
+                    <span className="text-xs font-semibold text-ink">
                       {step.label}
                     </span>
                     {isCompleted ? (
-                      <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
+                      <CheckCircle2 className="h-4 w-4 text-success-text shrink-0" />
                     ) : isRunning ? (
-                      <Loader2 className="h-4 w-4 animate-spin text-cyan-500 shrink-0" />
+                      <Loader2 className="h-4 w-4 animate-spin text-brand-text shrink-0" />
                     ) : (
-                      <Clock className="h-4 w-4 text-slate-400 shrink-0" />
+                      <Clock className="h-4 w-4 text-ink-muted shrink-0" />
                     )}
                   </div>
-                  <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+                  <p className="mt-1.5 text-[11px] leading-relaxed text-ink-secondary">
                     {step.detail}
                   </p>
                 </div>
@@ -522,11 +522,11 @@ export default function HealthScannerPage() {
         </section>
       )}
 
-      {/* Top Editorial Split: Minimal Gauge + Hairline Metrics + Live Alert List (No heavy boxes) */}
-      <section className="grid grid-cols-1 gap-8 border-y border-slate-200/80 dark:border-white/[0.07] py-6 lg:grid-cols-12 lg:gap-0 lg:divide-x lg:divide-slate-200/80 dark:lg:divide-white/[0.07]">
-        {/* Circular Health Gauge directly on canvas */}
+      {/* Top Editorial Split: Gauge + KPI Strip + Live Alert List */}
+      <section className="grid grid-cols-1 gap-6 rounded-2xl border border-border-subtle bg-surface p-6 lg:grid-cols-12 lg:gap-0 lg:divide-x lg:divide-border-subtle">
+        {/* Circular Health Gauge */}
         <div className="lg:col-span-4 flex flex-col items-center justify-center lg:pr-8 text-center">
-          <h2 className="text-xs font-medium uppercase tracking-wider text-slate-400 dark:text-zinc-500">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
             Điểm sức khỏe tổng thể
           </h2>
 
@@ -542,7 +542,7 @@ export default function HealthScannerPage() {
                 r={radius}
                 fill="transparent"
                 strokeWidth="10"
-                className="stroke-slate-200/80 dark:stroke-white/[0.07]"
+                className="stroke-border-subtle"
               />
               <circle
                 cx="80"
@@ -563,7 +563,7 @@ export default function HealthScannerPage() {
               >
                 {stats.overallScore}%
               </span>
-              <span className="mt-0.5 text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+              <span className="mt-0.5 text-[11px] font-medium text-ink-secondary">
                 {stats.overallScore >= 80
                   ? 'Hệ thống an toàn'
                   : stats.overallScore >= 60
@@ -573,9 +573,9 @@ export default function HealthScannerPage() {
             </div>
           </div>
 
-          <p className="mt-3 text-[11px] text-slate-400 dark:text-zinc-500">
+          <p className="mt-3 text-[11px] text-ink-muted">
             Quét gần nhất:{' '}
-            <span className="font-mono text-slate-600 dark:text-zinc-300">
+            <span className="font-mono text-ink-secondary">
               {formatDateTime(stats.latestScan)}
             </span>
           </p>
@@ -583,9 +583,9 @@ export default function HealthScannerPage() {
 
         {/* Summary Metrics + Clean Issue List */}
         <div className="lg:col-span-8 flex flex-col gap-5 lg:pl-8">
-          <div className="grid grid-cols-1 sm:grid-cols-3 overflow-hidden rounded-2xl border border-[#DFDCD3] dark:border-[#323741] bg-[#FAF9F5] dark:bg-[#23262C] divide-y sm:divide-y-0 sm:divide-x divide-[#E5E2D9] dark:divide-[#323741]">
+          <div className="grid grid-cols-1 sm:grid-cols-3 overflow-hidden rounded-2xl border border-border-subtle bg-surface-subtle divide-y sm:divide-y-0 sm:divide-x divide-border-subtle">
             <StatCard
-              title="Đạt chuẩn (Healthy)"
+              title="Đạt chuẩn"
               value={stats.passCount}
               tone="emerald"
               loading={loading}
@@ -596,7 +596,7 @@ export default function HealthScannerPage() {
               onClick={() => handleSelectHealthCard('healthy')}
             />
             <StatCard
-              title="Cảnh báo (Warning)"
+              title="Cảnh báo"
               value={stats.warningCount}
               tone="amber"
               loading={loading}
@@ -607,7 +607,7 @@ export default function HealthScannerPage() {
               onClick={() => handleSelectHealthCard('warning')}
             />
             <StatCard
-              title="Nghiêm trọng (Critical)"
+              title="Nghiêm trọng"
               value={stats.criticalCount}
               tone={stats.criticalCount > 0 ? 'rose' : 'emerald'}
               loading={loading}
@@ -623,34 +623,34 @@ export default function HealthScannerPage() {
           <div>
             <div className="flex items-center justify-between pb-2.5">
               <div className="flex items-center gap-2">
-                <FileCheck className="h-4 w-4 text-cyan-500" />
-                <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+                <FileCheck className="h-4 w-4 text-brand-text" />
+                <h2 className="text-sm font-semibold text-ink">
                   Cảnh báo cần xử lý từ Kho tài liệu
                 </h2>
               </div>
-              <span className="font-mono text-[11px] text-slate-400 dark:text-zinc-500">
+              <span className="font-mono text-[11px] text-ink-muted">
                 {stats.warningCount + stats.criticalCount} cần rà soát
               </span>
             </div>
 
             {loading ? (
-              <div className="py-6 text-center text-xs text-slate-500">
+              <div className="py-6 text-center text-xs text-ink-muted">
                 Đang đồng bộ danh sách cảnh báo từ Kho tài liệu...
               </div>
             ) : checklist.length === 0 ? (
-              <div className="flex items-center gap-3 py-6 text-xs text-emerald-600 dark:text-emerald-400">
+              <div className="flex items-center gap-3 py-6 text-xs text-success-text">
                 <CheckCircle2 className="h-5 w-5 shrink-0" />
                 <span>
                   Toàn bộ {stats.total} tài liệu đều đạt chuẩn toàn vẹn SHA-256 — không có cảnh báo nào.
                 </span>
               </div>
             ) : (
-              <div className="max-h-[260px] divide-y divide-slate-100 dark:divide-white/[0.05] overflow-y-auto">
+              <div className="max-h-[260px] divide-y divide-border-subtle overflow-y-auto">
                 {checklist.map((item) => {
                   const badgeStatus =
                     item.status === 'critical' ? 'critical' : 'warning';
                   const badgeLabel =
-                    item.status === 'critical' ? 'Critical' : 'Warning';
+                    item.status === 'critical' ? 'Nghiêm trọng' : 'Cảnh báo';
 
                   return (
                     <div
@@ -666,18 +666,18 @@ export default function HealthScannerPage() {
                           >
                             {badgeLabel}
                           </Badge>
-                          <span className="text-xs font-semibold text-slate-900 dark:text-zinc-100 truncate">
+                          <span className="text-xs font-semibold text-ink truncate">
                             {item.title}
                           </span>
                           {item.pointsImpact > 0 && (
-                            <span className="font-mono text-[11px] font-semibold text-rose-500">
+                            <span className="font-mono text-[11px] font-semibold text-danger-text">
                               -{item.pointsImpact}đ
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-slate-500 dark:text-zinc-400 line-clamp-1">
+                        <p className="text-xs text-ink-secondary line-clamp-1">
                           {item.description} •{' '}
-                          <span className="font-mono text-[11px] text-cyan-600 dark:text-cyan-400">
+                          <span className="font-mono text-[11px] text-brand-text">
                             {item.affectedTarget}
                           </span>
                         </p>
@@ -708,10 +708,10 @@ export default function HealthScannerPage() {
       {/* Per-Document Scan Logs Table (Synced 1-to-1 with Document Vault) */}
       <section ref={scanTableRef} className="space-y-3 scroll-mt-20">
         <div>
-          <h2 className="text-base font-semibold text-[#24231F] dark:text-[#EAE8E3]">
+          <h2 className="text-base font-semibold text-ink">
             Chi tiết kết quả quét từng tài liệu ({scanResults.length})
           </h2>
-          <p className="text-[13px] text-[#57534E] dark:text-[#A8A49B]">
+          <p className="text-[13px] text-ink-secondary">
             Đồng bộ 1-1 theo thứ tự mới nhất với Kho tài liệu. Bấm vào các thẻ phía trên hoặc bộ lọc bên dưới để xem từng nhóm.
           </p>
         </div>
@@ -739,7 +739,7 @@ export default function HealthScannerPage() {
             { label: 'Nghiêm trọng', value: 'critical' },
           ]}
           emptyTitle="Chưa có dữ liệu quét"
-          emptyDescription="Nhấn Run Full System Scan để bắt đầu đợt quét kiểm tra toàn diện."
+          emptyDescription="Nhấn «Quét toàn bộ kho» để bắt đầu đợt quét kiểm tra toàn diện."
         />
       </section>
     </div>

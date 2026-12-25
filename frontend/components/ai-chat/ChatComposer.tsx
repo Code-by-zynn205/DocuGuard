@@ -45,7 +45,7 @@ export function ChatComposer({ value, disabled, busy, canStop, issue, recovery, 
     <div className="border-t border-border-subtle bg-surface px-4 py-3 sm:px-6">
       <div className="mx-auto max-w-3xl">
         {issue && (
-          <p role="alert" className={`mb-2 rounded-lg border px-3 py-2 text-sm ${issue.status === 429 ? 'border-amber-500/25 bg-amber-500/10 text-amber-800 dark:text-amber-200' : 'border-rose-500/25 bg-rose-500/10 text-rose-800 dark:text-rose-200'}`}>
+          <p role="alert" className={`mb-2 rounded-lg border px-3 py-2 text-sm ${issue.status === 429 ? 'border-warning-border bg-warning-soft text-warning-text' : 'border-danger-border bg-danger-soft text-danger-text'}`}>
             {issue.message}{retryAt && <RetryDelay key={retryAt} retryAt={retryAt} />}
           </p>
         )}
@@ -55,11 +55,11 @@ export function ChatComposer({ value, disabled, busy, canStop, issue, recovery, 
           </Button>
         )}
         <form onSubmit={(event) => { event.preventDefault(); if (canSend) onSend(); }}
-          className="rounded-xl border border-border-subtle bg-surface-muted/50 p-2.5 focus-within:border-cyber-accent">
+          className="rounded-xl border border-border-strong bg-surface-subtle p-2.5 focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/20 transition-all">
           <textarea
             aria-label="Câu hỏi của bạn" value={value} disabled={disabled || busy} onChange={(event) => onChange(event.target.value)}
             maxLength={4000} rows={2} placeholder="Nhập câu hỏi của bạn..."
-            className="block w-full resize-y bg-transparent px-1.5 py-1 text-sm outline-none placeholder:text-slate-500 disabled:opacity-60"
+            className="block w-full resize-y bg-transparent px-1.5 py-1 text-sm text-ink outline-none placeholder:text-ink-muted disabled:opacity-60"
             onKeyDown={(event) => {
               if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
               event.preventDefault();
@@ -67,7 +67,7 @@ export function ChatComposer({ value, disabled, busy, canStop, issue, recovery, 
             }}
           />
           <div className="flex items-center justify-between gap-3 px-1">
-            <span className="font-mono text-xs text-slate-500 dark:text-slate-400">{value.length}/4000</span>
+            <span className="font-mono text-xs text-ink-muted">{value.length}/4000</span>
             {canStop ? (
               <Button size="sm" variant="secondary" onClick={onStop} leftIcon={<Square className="size-3.5" />}>Dừng trả lời</Button>
             ) : (

@@ -34,10 +34,10 @@ import type {
 } from "@/types";
 
 const STATUS_UI_LABELS: Record<IncidentStatus, string> = {
-  open: "Open",
-  in_progress: "Investigating",
-  resolved: "Resolved",
-  closed: "Closed",
+  open: "Đang mở",
+  in_progress: "Đang điều tra",
+  resolved: "Đã khắc phục",
+  closed: "Đã đóng",
 };
 
 function formatDateTime(value?: string): string {
@@ -51,6 +51,17 @@ function formatDateTime(value?: string): string {
     hour: "2-digit",
     minute: "2-digit",
   }).format(date);
+}
+
+function formatCompactDateTime(value?: string): string {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  const dd = String(date.getDate()).padStart(2, "0");
+  const mm = String(date.getMonth() + 1).padStart(2, "0");
+  const hh = String(date.getHours()).padStart(2, "0");
+  const min = String(date.getMinutes()).padStart(2, "0");
+  return `${dd}/${mm} ${hh}:${min}`;
 }
 
 function buildAiAuditSummary(incident: Incident): {
@@ -128,7 +139,6 @@ export default function IncidentsPage() {
   const {
     data: fetchedIncidents,
     loading,
-    isMock,
     refetch,
   } = useApi<Incident[]>("/incidents");
 
@@ -162,24 +172,6 @@ export default function IncidentsPage() {
   const [statusFilter, setStatusFilter] = useState<"all" | IncidentStatus>(
     "all",
   );
-
-  // Đồng bộ bộ lọc trạng thái & tự mở chi tiết sự cố (?status=open hoặc ?incidentId=...)
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const param = params.get("status");
-    if (
-      param === "open" ||
-      param === "in_progress" ||
-      param === "resolved" ||
-      param === "closed"
-    ) {
-      setStatusFilter(param);
-    }
-    const targetIncId = params.get("incidentId");
-    if (targetIncId) {
-      setSelectedIncidentId(targetIncId);
-    }
-  }, []);
   const [incidentOverrides, setIncidentOverrides] = useState<
     Record<string, Incident>
   >({});
@@ -189,6 +181,27 @@ export default function IncidentsPage() {
   const [resolutionNotes, setResolutionNotes] = useState("");
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [banner, setBanner] = useState<string | null>(null);
+
+  // Đồng bộ bộ lọc trạng thái & tự mở chi tiết sự cố (?status=open hoặc ?incidentId=...)
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const params = new URLSearchParams(window.location.search);
+      const param = params.get("status");
+      if (
+        param === "open" ||
+        param === "in_progress" ||
+        param === "resolved" ||
+        param === "closed"
+      ) {
+        setStatusFilter(param);
+      }
+      const targetIncId = params.get("incidentId");
+      if (targetIncId) {
+        setSelectedIncidentId(targetIncId);
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const incidents = useMemo(() => {
     const base = fetchedIncidents ?? [];
@@ -244,7 +257,7 @@ export default function IncidentsPage() {
 
     const noteText =
       nextStatus === "in_progress"
-        ? "SOC Operator đã tiếp nhận và chuyển sang trạng thái Investigating."
+        ? "Quản trị viên đã tiếp nhận và chuyển sang trạng thái Đang điều tra."
         : resolutionNotes.trim() || "Sự cố đã được xử lý và xác nhận an toàn.";
 
     const updated: Incident = {
@@ -366,7 +379,7 @@ export default function IncidentsPage() {
       key: "incidentCode",
       header: "Mã sự cố",
       render: (inc) => (
-        <span className="font-mono text-[13px] font-bold text-blue-600 dark:text-blue-400 whitespace-nowrap">
+        <span className="font-mono text-xs font-bold text-brand-text whitespace-nowrap">
           {inc.incidentCode}
         </span>
       ),
@@ -377,11 +390,17 @@ export default function IncidentsPage() {
       render: (inc) => {
         const doc = resolveDocumentInfo(inc.documentId);
         return (
-          <div className="min-w-[240px]">
-            <p className="text-[15px] font-semibold text-slate-900 dark:text-white line-clamp-1">
+          <div className="min-w-0 max-w-[195px] xl:max-w-[235px] 2xl:max-w-[300px]">
+            <p
+              title={inc.title}
+              className="truncate text-[13.5px] font-semibold text-ink"
+            >
               {inc.title}
             </p>
-            <p className="mt-1 text-[13px] text-slate-600 dark:text-slate-300 line-clamp-1">
+            <p
+              title={doc ? `Tài liệu: ${doc.originalFileName}` : inc.description}
+              className="mt-0.5 truncate text-xs text-ink-secondary"
+            >
               {doc ? `Tài liệu: ${doc.originalFileName}` : inc.description}
             </p>
           </div>
@@ -413,23 +432,25 @@ export default function IncidentsPage() {
       header: "Hạn SLA",
       render: (inc) => (
         <span
+          title={formatDateTime(inc.slaDeadline)}
           className={[
-            "font-mono text-[13px] whitespace-nowrap",
-            inc.slaBreached
-              ? "font-semibold text-rose-600 dark:text-rose-400"
-              : "text-slate-600 dark:text-slate-300",
+            "font-mono text-xs whitespace-nowrap tabular-nums",
+            inc.slaBreached ? "font-semibold text-danger-text" : "text-ink-secondary",
           ].join(" ")}
         >
-          {formatDateTime(inc.slaDeadline)}
+          {formatCompactDateTime(inc.slaDeadline)}
         </span>
       ),
     },
     {
       key: "createdAt",
-      header: "Thời gian phát hiện",
+      header: "Thời gian",
       render: (inc) => (
-        <span className="font-mono text-[13px] text-slate-600 dark:text-slate-300 whitespace-nowrap">
-          {formatDateTime(inc.createdAt)}
+        <span
+          title={formatDateTime(inc.createdAt)}
+          className="font-mono text-xs text-ink-secondary whitespace-nowrap tabular-nums"
+        >
+          {formatCompactDateTime(inc.createdAt)}
         </span>
       ),
     },
@@ -442,12 +463,14 @@ export default function IncidentsPage() {
           <Button
             variant="secondary"
             size="sm"
+            className="!h-8 !px-2.5 !text-xs"
+            title="Phân tích & Xử lý sự cố"
             onClick={(e) => {
               e.stopPropagation();
               setSelectedIncidentId(inc._id);
             }}
           >
-            Phân tích &amp; Xử lý
+            Xử lý
           </Button>
         </div>
       ),
@@ -462,16 +485,16 @@ export default function IncidentsPage() {
     : null;
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
+    <div className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6">
       {/* Page Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+            <h1 className="text-2xl font-bold tracking-tight text-ink">
               Cảnh báo &amp; Sự cố
             </h1>
           </div>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-sm text-ink-secondary">
             Trung tâm tiếp nhận, điều tra nguyên nhân và xử lý sự cố tài liệu theo thời gian thực.
           </p>
         </div>
@@ -484,24 +507,24 @@ export default function IncidentsPage() {
               setSecondsLeft(30);
             }}
             className={[
-              'inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition-colors cursor-pointer',
+              'inline-flex h-10 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition-colors cursor-pointer',
               autoRefresh
-                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300',
+                ? 'border-success-border bg-success-soft text-success-text'
+                : 'border-border-strong bg-surface text-ink-secondary hover:bg-surface-hover',
             ].join(' ')}
           >
             <span className="relative flex h-2 w-2">
               {autoRefresh && (
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success-dot opacity-75" />
               )}
               <span
                 className={`relative inline-flex h-2 w-2 rounded-full ${
-                  autoRefresh ? 'bg-emerald-500' : 'bg-slate-400'
+                  autoRefresh ? 'bg-success-dot' : 'bg-ink-muted'
                 }`}
               />
             </span>
             <span>
-              {autoRefresh ? `Auto-refresh (${secondsLeft}s)` : 'Auto-refresh: Tắt'}
+              {autoRefresh ? `Tự làm mới (${secondsLeft}s)` : 'Tự làm mới: Tắt'}
             </span>
           </button>
 
@@ -523,7 +546,7 @@ export default function IncidentsPage() {
       {banner && (
         <div
           role="status"
-          className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-300"
+          className="flex items-center justify-between gap-3 rounded-xl border border-success-border bg-success-soft px-4 py-3 text-sm text-success-text"
         >
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 shrink-0" />
@@ -540,7 +563,7 @@ export default function IncidentsPage() {
       )}
 
       {/* Stat Cards (Interactive — click to filter table immediately) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 overflow-hidden rounded-2xl border border-[#DFDCD3] dark:border-[#323741] bg-[#FAF9F5] dark:bg-[#23262C] divide-y sm:divide-y-0 sm:divide-x divide-[#E5E2D9] dark:divide-[#323741]">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 overflow-hidden rounded-2xl border border-border-subtle bg-surface divide-y sm:divide-y-0 sm:divide-x divide-border-subtle">
         <StatCard
           title="Tổng sự cố"
           value={summary.total}
@@ -556,7 +579,7 @@ export default function IncidentsPage() {
           }}
         />
         <StatCard
-          title="Open (Chưa tiếp nhận)"
+          title="Chưa tiếp nhận"
           value={summary.open}
           tone={summary.open > 0 ? "amber" : "default"}
           loading={loading}
@@ -570,12 +593,12 @@ export default function IncidentsPage() {
           }}
         />
         <StatCard
-          title="Investigating"
+          title="Đang điều tra"
           value={summary.investigating}
           tone="cyan"
           loading={loading}
           icon={<SearchCheck className="h-5 w-5" />}
-          subtitle="Đang điều tra nguyên nhân"
+          subtitle="Đang xác minh nguyên nhân"
           active={statusFilter === "in_progress"}
           actionLabel="Lọc đang xử lý"
           onClick={() => {
@@ -586,7 +609,7 @@ export default function IncidentsPage() {
           }}
         />
         <StatCard
-          title="Critical đang hoạt động"
+          title="Nghiêm trọng đang mở"
           value={summary.critical}
           tone={summary.critical > 0 ? "rose" : "emerald"}
           loading={loading}
@@ -604,19 +627,19 @@ export default function IncidentsPage() {
       </div>
 
       {/* Dual Filter Bar: Severity & Status */}
-      <section className="flex flex-col gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-xs lg:flex-row lg:items-center lg:justify-between">
+      <section className="flex flex-col gap-3 rounded-xl border border-border-subtle bg-surface p-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 mr-1">
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-muted mr-1">
             <Filter className="h-3.5 w-3.5" />
             Mức độ:
           </span>
           {(
             [
               { label: "Tất cả", value: "all" },
-              { label: "Critical", value: "critical" },
-              { label: "High", value: "high" },
-              { label: "Medium", value: "medium" },
-              { label: "Low", value: "low" },
+              { label: "Nghiêm trọng", value: "critical" },
+              { label: "Cao", value: "high" },
+              { label: "Trung bình", value: "medium" },
+              { label: "Thấp", value: "low" },
             ] as const
           ).map((item) => (
             <button
@@ -626,8 +649,8 @@ export default function IncidentsPage() {
               className={[
                 "rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer",
                 severityFilter === item.value
-                  ? "bg-cyan-600 text-white shadow-xs"
-                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700",
+                  ? "bg-brand text-brand-foreground shadow-2xs"
+                  : "bg-surface-muted text-ink-secondary hover:bg-surface-hover hover:text-ink",
               ].join(" ")}
             >
               {item.label}
@@ -636,15 +659,15 @@ export default function IncidentsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 mr-1">
+          <span className="text-xs font-semibold text-ink-muted mr-1">
             Trạng thái:
           </span>
           {(
             [
               { label: "Tất cả", value: "all" },
-              { label: "Open", value: "open" },
-              { label: "Investigating", value: "in_progress" },
-              { label: "Resolved", value: "resolved" },
+              { label: "Đang mở", value: "open" },
+              { label: "Đang điều tra", value: "in_progress" },
+              { label: "Đã khắc phục", value: "resolved" },
             ] as const
           ).map((item) => (
             <button
@@ -654,8 +677,8 @@ export default function IncidentsPage() {
               className={[
                 "rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer",
                 statusFilter === item.value
-                  ? "bg-slate-900 dark:bg-cyan-500/20 text-white dark:text-cyan-300 ring-1 ring-cyan-500/40"
-                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700",
+                  ? "border border-brand-border bg-brand-soft text-brand-text font-semibold"
+                  : "bg-surface-muted text-ink-secondary hover:bg-surface-hover hover:text-ink",
               ].join(" ")}
             >
               {item.label}
@@ -777,7 +800,7 @@ export default function IncidentsPage() {
                 {STATUS_UI_LABELS[selectedIncident.status]}
               </Badge>
               {selectedIncident.slaDeadline && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/25 bg-amber-500/10 px-2.5 py-0.5 font-mono text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                <span className="inline-flex items-center gap-1 rounded-full border border-warning-border bg-warning-soft px-2.5 py-0.5 font-mono text-[11px] font-medium text-warning-text">
                   <Clock className="h-3 w-3" />
                   SLA: {formatDateTime(selectedIncident.slaDeadline)}
                 </span>
@@ -785,41 +808,41 @@ export default function IncidentsPage() {
             </div>
 
             {/* AI Audit Summary */}
-            <div className="rounded-xl border border-cyan-500/30 bg-gradient-to-br from-cyan-500/8 to-indigo-500/8 p-4 space-y-3">
+            <div className="rounded-xl border border-brand-border bg-brand-soft p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Bot className="h-4 w-4 text-cyan-500" />
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-cyan-700 dark:text-cyan-300">
-                    AI Audit Summary — Phân tích nguyên nhân
+                  <Bot className="h-4 w-4 text-brand-text" />
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-brand-text">
+                    Phân tích nguyên nhân bằng AI
                   </h3>
                 </div>
-                <span className="rounded-full bg-cyan-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-cyan-700 dark:text-cyan-300">
+                <span className="rounded-full border border-brand-border bg-surface px-2.5 py-0.5 font-mono text-[11px] font-semibold text-brand-text">
                   Độ tin cậy: {aiSummary.confidence}%
                 </span>
               </div>
 
               <div className="grid grid-cols-1 gap-3 text-xs md:grid-cols-3">
-                <div className="rounded-lg bg-white/80 dark:bg-slate-950/60 p-3 border border-slate-200/70 dark:border-slate-800">
-                  <p className="font-semibold text-slate-900 dark:text-white">
+                <div className="rounded-lg border border-border-subtle bg-surface p-3">
+                  <p className="font-semibold text-ink">
                     Nguyên nhân gốc rễ
                   </p>
-                  <p className="mt-1 leading-relaxed text-slate-600 dark:text-slate-300">
+                  <p className="mt-1 leading-relaxed text-ink-secondary">
                     {aiSummary.rootCause}
                   </p>
                 </div>
-                <div className="rounded-lg bg-white/80 dark:bg-slate-950/60 p-3 border border-slate-200/70 dark:border-slate-800">
-                  <p className="font-semibold text-slate-900 dark:text-white">
+                <div className="rounded-lg border border-border-subtle bg-surface p-3">
+                  <p className="font-semibold text-ink">
                     Phạm vi ảnh hưởng
                   </p>
-                  <p className="mt-1 leading-relaxed text-slate-600 dark:text-slate-300">
+                  <p className="mt-1 leading-relaxed text-ink-secondary">
                     {aiSummary.impact}
                   </p>
                 </div>
-                <div className="rounded-lg bg-white/80 dark:bg-slate-950/60 p-3 border border-slate-200/70 dark:border-slate-800">
-                  <p className="font-semibold text-slate-900 dark:text-white">
+                <div className="rounded-lg border border-border-subtle bg-surface p-3">
+                  <p className="font-semibold text-ink">
                     Khuyến nghị khắc phục
                   </p>
-                  <p className="mt-1 leading-relaxed text-slate-600 dark:text-slate-300">
+                  <p className="mt-1 leading-relaxed text-ink-secondary">
                     {aiSummary.recommendation}
                   </p>
                 </div>
@@ -827,16 +850,16 @@ export default function IncidentsPage() {
             </div>
 
             {/* Related Document */}
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 p-4">
+            <div className="rounded-xl border border-border-subtle bg-surface-subtle p-4">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
                   Tài liệu liên quan
                 </h3>
                 <Link
                   href={ROUTES.DOCUMENTS}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-cyan-600 dark:text-cyan-400 hover:underline"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-brand-text hover:underline"
                 >
-                  Mở Document Vault
+                  Mở Kho tài liệu
                   <ExternalLink className="h-3 w-3" />
                 </Link>
               </div>
@@ -844,35 +867,35 @@ export default function IncidentsPage() {
               {relatedDoc ? (
                 <div className="mt-3 grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
                   <div>
-                    <p className="text-slate-400">Tên tài liệu</p>
-                    <p className="mt-0.5 font-semibold text-slate-900 dark:text-white">
+                    <p className="text-ink-muted">Tên tài liệu</p>
+                    <p className="mt-0.5 font-semibold text-ink">
                       {relatedDoc.title}
                     </p>
-                    <p className="font-mono text-[11px] text-slate-500">
+                    <p className="font-mono text-[11px] text-ink-muted">
                       {relatedDoc.originalFileName}
                     </p>
                   </div>
                   <div>
-                    <p className="text-slate-400">
-                      Toàn vẹn &amp; Health Score
+                    <p className="text-ink-muted">
+                      Toàn vẹn &amp; Điểm sức khỏe
                     </p>
                     <div className="mt-1 flex items-center gap-2">
                       <Badge status={relatedDoc.integrityStatus} showDot />
-                      <span className="font-mono font-bold text-slate-700 dark:text-slate-200">
+                      <span className="font-mono font-bold text-ink">
                         {relatedDoc.healthScore}/100
                       </span>
                     </div>
                   </div>
                   <div>
-                    <p className="text-slate-400">SHA-256 hiện tại</p>
-                    <p className="mt-0.5 truncate font-mono text-[11px] text-cyan-600 dark:text-cyan-400">
+                    <p className="text-ink-muted">SHA-256 hiện tại</p>
+                    <p className="mt-0.5 truncate font-mono text-[11px] text-brand-text">
                       {relatedDoc.fileHash}
                     </p>
                   </div>
                 </div>
               ) : (
-                <p className="mt-2 font-mono text-xs text-slate-600 dark:text-slate-300">
-                  Document Ref:{" "}
+                <p className="mt-2 font-mono text-xs text-ink-secondary">
+                  Mã tài liệu:{" "}
                   {typeof selectedIncident.documentId === "string"
                     ? selectedIncident.documentId
                     : "Hệ thống tổng thể"}
@@ -882,22 +905,22 @@ export default function IncidentsPage() {
 
             {/* Incident Timeline */}
             <div>
-              <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-ink-muted">
                 Dòng thời gian xử lý sự cố
               </h3>
-              <ol className="relative ml-2.5 space-y-4 border-l border-slate-200 dark:border-slate-800 pl-5">
+              <ol className="relative ml-2.5 space-y-4 border-l border-border-subtle pl-5">
                 {selectedIncident.timeline.map((entry, idx) => (
                   <li key={`${entry.action}-${idx}`} className="relative">
-                    <span className="absolute -left-[25px] top-1 flex h-3 w-3 items-center justify-center rounded-full bg-cyan-500 ring-4 ring-white dark:ring-slate-900" />
+                    <span className="absolute -left-[25px] top-1 flex h-3 w-3 items-center justify-center rounded-full bg-brand ring-4 ring-surface" />
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-slate-900 dark:text-white">
+                      <span className="text-xs font-semibold text-ink">
                         {TIMELINE_ACTION_LABELS[entry.action] ?? entry.action}
                       </span>
-                      <span className="font-mono text-[11px] text-slate-400">
+                      <span className="font-mono text-[11px] text-ink-muted">
                         {formatDateTime(entry.timestamp)}
                       </span>
                     </div>
-                    <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                    <p className="mt-1 text-xs text-ink-secondary">
                       {entry.note}
                     </p>
                   </li>
@@ -909,15 +932,15 @@ export default function IncidentsPage() {
             {selectedIncident.status !== "resolved" &&
               selectedIncident.status !== "closed" && (
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Ghi chú xử lý (khi đánh dấu Resolve)
+                  <label className="mb-1.5 block text-xs font-semibold text-ink-secondary">
+                    Ghi chú xử lý (khi đánh dấu đã khắc phục)
                   </label>
                   <textarea
                     rows={2}
                     value={resolutionNotes}
                     onChange={(e) => setResolutionNotes(e.target.value)}
                     placeholder="Nhập tóm tắt biện pháp khắc phục hoặc mã bản sao lưu đã khôi phục..."
-                    className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-white focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
+                    className="w-full rounded-lg border border-border-strong bg-surface px-3 py-2 text-xs text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
                   />
                 </div>
               )}

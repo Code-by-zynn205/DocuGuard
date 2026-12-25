@@ -197,30 +197,30 @@ export default function AuditLogsPage() {
   const columns: DataTableColumn<AuditLog>[] = [
     {
       key: 'createdAt',
-      header: 'Timestamp',
+      header: 'Thời gian',
       render: (log) => (
-        <span className="font-mono text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
+        <span className="font-mono text-xs text-ink-secondary whitespace-nowrap">
           {formatDateTime(log.createdAt)}
         </span>
       ),
     },
     {
       key: 'userEmail',
-      header: 'Actor',
+      header: 'Tác nhân',
       render: (log) => (
         <div className="min-w-[160px]">
-          <p className="text-xs font-semibold text-slate-900 dark:text-white">
+          <p className="text-xs font-semibold text-ink">
             {log.userEmail ?? 'system@docuguard.io'}
           </p>
-          <p className="font-mono text-[11px] uppercase text-slate-400">
-            {log.userRole ?? 'system'}
+          <p className="font-mono text-[11px] uppercase text-ink-muted">
+            {log.userRole ?? 'hệ thống'}
           </p>
         </div>
       ),
     },
     {
       key: 'action',
-      header: 'Action Badge',
+      header: 'Hành động',
       render: (log) => {
         const category = classifyAuditAction(log.action);
         return (
@@ -231,7 +231,7 @@ export default function AuditLogsPage() {
               </Badge>
               <Badge status={log.status} />
             </div>
-            <p className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+            <p className="font-mono text-[11px] text-ink-muted">
               {log.action}
             </p>
           </div>
@@ -240,13 +240,13 @@ export default function AuditLogsPage() {
     },
     {
       key: 'entityId',
-      header: 'Resource ID',
+      header: 'Tài nguyên',
       render: (log) => (
         <div className="min-w-[150px]">
-          <code className="rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 font-mono text-xs text-cyan-700 dark:text-cyan-300">
+          <code className="rounded border border-brand-border bg-brand-soft px-1.5 py-0.5 font-mono text-xs text-brand-text">
             {log.entityId}
           </code>
-          <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400 max-w-[200px]">
+          <p className="mt-0.5 truncate text-[11px] text-ink-muted max-w-[200px]">
             {log.entityName ?? log.entityType}
           </p>
         </div>
@@ -254,16 +254,16 @@ export default function AuditLogsPage() {
     },
     {
       key: 'ipAddress',
-      header: 'IP Address',
+      header: 'Địa chỉ IP',
       render: (log) => (
-        <span className="font-mono text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
+        <span className="font-mono text-xs text-ink-secondary whitespace-nowrap">
           {log.ipAddress ?? '127.0.0.1'}
         </span>
       ),
     },
     {
       key: 'payload',
-      header: 'JSON Payload',
+      header: 'Dữ liệu JSON',
       align: 'right',
       render: (log) => (
         <Button
@@ -282,21 +282,21 @@ export default function AuditLogsPage() {
   ];
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
+    <div className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6">
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-              Audit Logs
+            <h1 className="text-2xl font-bold tracking-tight text-ink">
+              Nhật ký hoạt động
             </h1>
             {isMock && (
               <Badge status="active" showDot>
-                Immutable Stream
+                Chế độ thử
               </Badge>
             )}
           </div>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-sm text-ink-secondary">
             Nhật ký kiểm toán bất biến ghi nhận toàn bộ truy cập, tải lên, quét rủi ro và khôi phục tài liệu.
           </p>
         </div>
@@ -309,24 +309,24 @@ export default function AuditLogsPage() {
               setSecondsLeft(30);
             }}
             className={[
-              'inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition-colors cursor-pointer',
+              'inline-flex h-10 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition-colors cursor-pointer',
               autoRefresh
-                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300',
+                ? 'border-success-border bg-success-soft text-success-text'
+                : 'border-border-strong bg-surface text-ink-secondary hover:bg-surface-hover',
             ].join(' ')}
           >
             <span className="relative flex h-2 w-2">
               {autoRefresh && (
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success-dot opacity-75" />
               )}
               <span
                 className={`relative inline-flex h-2 w-2 rounded-full ${
-                  autoRefresh ? 'bg-emerald-500' : 'bg-slate-400'
+                  autoRefresh ? 'bg-success-dot' : 'bg-ink-muted'
                 }`}
               />
             </span>
             <span>
-              {autoRefresh ? `Auto-refresh (${secondsLeft}s)` : 'Auto-refresh: Tắt'}
+              {autoRefresh ? `Tự làm mới (${secondsLeft}s)` : 'Tự làm mới: Tắt'}
             </span>
           </button>
 
@@ -349,13 +349,13 @@ export default function AuditLogsPage() {
             disabled={filteredLogs.length === 0}
             leftIcon={<Download className="h-4 w-4" />}
           >
-            Export CSV
+            Xuất CSV
           </Button>
         </div>
       </div>
 
       {/* Stat Cards (Interactive — click to filter audit logs) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 overflow-hidden rounded-2xl border border-[#DFDCD3] dark:border-[#323741] bg-[#FAF9F5] dark:bg-[#23262C] divide-y sm:divide-y-0 sm:divide-x divide-[#E5E2D9] dark:divide-[#323741]">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 overflow-hidden rounded-2xl border border-border-subtle bg-surface divide-y sm:divide-y-0 sm:divide-x divide-border-subtle">
         <StatCard
           title="Tổng bản ghi nhật ký"
           value={stats.total}
@@ -412,8 +412,8 @@ export default function AuditLogsPage() {
       </div>
 
       {/* Action Category Filter Bar */}
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-3.5 shadow-xs">
-        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 mr-1">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border-subtle bg-surface p-3.5">
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-muted mr-1">
           <Filter className="h-3.5 w-3.5" />
           Loại hành động:
         </span>
@@ -427,8 +427,8 @@ export default function AuditLogsPage() {
             className={[
               'rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer',
               actionFilter === category
-                ? 'bg-cyan-600 text-white shadow-xs'
-                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700',
+                ? 'bg-brand text-brand-foreground shadow-2xs'
+                : 'bg-surface-muted text-ink-secondary hover:bg-surface-hover hover:text-ink',
             ].join(' ')}
           >
             {category === 'ALL' ? 'Tất cả' : category}
@@ -442,7 +442,7 @@ export default function AuditLogsPage() {
         columns={columns}
         loading={loading}
         searchable
-        searchPlaceholder="Tìm kiếm actor, resource ID, IP hoặc mô tả..."
+        searchPlaceholder="Tìm kiếm tác nhân, mã tài nguyên, IP hoặc mô tả..."
         searchPredicate={(log, q) =>
           (log.userEmail ?? '').toLowerCase().includes(q) ||
           log.action.toLowerCase().includes(q) ||
@@ -454,10 +454,10 @@ export default function AuditLogsPage() {
         filterLabel="Kết quả"
         filterKey="status"
         filterOptions={[
-          { label: 'Success', value: 'success' },
-          { label: 'Failure', value: 'failure' },
+          { label: 'Thành công', value: 'success' },
+          { label: 'Thất bại', value: 'failure' },
         ]}
-        emptyTitle="Không có nhật ký kiểm toán phù hợp"
+        emptyTitle="Không có nhật ký hoạt động phù hợp"
         emptyDescription="Thử thay đổi bộ lọc hành động hoặc từ khóa tìm kiếm."
       />
 
@@ -465,7 +465,7 @@ export default function AuditLogsPage() {
       <Modal
         isOpen={Boolean(selectedLog)}
         onClose={() => setSelectedLog(null)}
-        title="Chi tiết Audit Log Payload (JSON)"
+        title="Chi tiết bản ghi nhật ký (JSON)"
         description={
           selectedLog
             ? `${selectedLog.action} • ${formatDateTime(selectedLog.createdAt)}`
@@ -480,7 +480,7 @@ export default function AuditLogsPage() {
                 onClick={() => void handleCopyJson(selectedLog)}
                 leftIcon={
                   copiedPayload ? (
-                    <Check className="h-4 w-4 text-emerald-500" />
+                    <Check className="h-4 w-4 text-success-text" />
                   ) : (
                     <Copy className="h-4 w-4" />
                   )
@@ -507,12 +507,12 @@ export default function AuditLogsPage() {
                 {classifyAuditAction(selectedLog.action)}
               </Badge>
               <Badge status={selectedLog.status} showDot />
-              <span className="font-mono text-xs text-slate-500">
+              <span className="font-mono text-xs text-ink-muted">
                 IP: {selectedLog.ipAddress ?? '127.0.0.1'}
               </span>
             </div>
 
-            <pre className="max-h-96 overflow-auto rounded-xl border border-slate-800 bg-slate-950 p-4 font-mono text-xs leading-relaxed text-cyan-300">
+            <pre className="max-h-96 overflow-auto rounded-xl border border-border-strong bg-surface-muted p-4 font-mono text-xs leading-relaxed text-ink">
               {JSON.stringify(selectedLog, null, 2)}
             </pre>
           </div>

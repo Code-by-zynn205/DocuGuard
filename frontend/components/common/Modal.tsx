@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useId, useRef, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
 export type ModalSize = 'sm' | 'md' | 'lg' | 'xl' | '2xl';
@@ -25,6 +26,34 @@ const SIZE_CLASSES: Record<ModalSize, string> = {
   '2xl': 'max-w-6xl',
 };
 
+const FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'area[href]',
+  'button:not([disabled])',
+  'input:not([disabled]):not([type="hidden"])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  'iframe',
+  'object',
+  'embed',
+  '[contenteditable="true"]',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ');
+
+const emptySubscribe = () => () => {};
+const getClientSnapshot = () => true;
+const getServerSnapshot = () => false;
+
+function getFocusableElements(container: HTMLElement): HTMLElement[] {
+  return Array.from(
+    container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
+  ).filter(
+    (el) =>
+      el.getClientRects().length > 0 &&
+      el.getAttribute('aria-hidden') !== 'true',
+  );
+}
+
 export function Modal({
   isOpen,
   onClose,
@@ -36,46 +65,132 @@ export function Modal({
   footer,
   className = '',
 }: ModalProps) {
-  useEffect(() => {
-    if (!isOpen) return;
+  const isClient = useSyncExternalStore(
+    emptySubscribe,
+    getClientSnapshot,
+    getServerSnapshot,
+  );
+  const titleId = useId();
+  const descriptionId = useId();
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
 
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    if (!isOpen || !isClient) return;
+
+    const previousActiveElement =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
+    const focusRafId = window.requestAnimationFrame(() => {
+      const panel = panelRef.current;
+      if (!panel) return;
+      if (panel.contains(document.activeElement)) return;
+      const focusables = getFocusableElements(panel);
+      if (focusables.length > 0) {
+        focusables[0].focus();
+      } else {
+        panel.focus();
+      }
+    });
+
     const handleKeyDown = (event: KeyboardEvent) => {
+      const dialogs = document.querySelectorAll('[data-docuguard-modal="true"]');
+      const isTopmostDialog =
+        dialogs.length === 0 || dialogs[dialogs.length - 1] === dialogRef.current;
+      if (!isTopmostDialog) return;
+
       if (event.key === 'Escape') {
-        onClose();
+        event.preventDefault();
+        event.stopPropagation();
+        onCloseRef.current();
+        return;
+      }
+
+      if (event.key === 'Tab') {
+        const panel = panelRef.current;
+        if (!panel) return;
+
+        const focusables = getFocusableElements(panel);
+        if (focusables.length === 0) {
+          event.preventDefault();
+          panel.focus();
+          return;
+        }
+
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement;
+
+        if (!panel.contains(active)) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+        } else if (event.shiftKey && active === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && active === last) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
 
     return () => {
-      document.body.style.overflow = previousOverflow;
+      window.cancelAnimationFrame(focusRafId);
       window.removeEventListener('keydown', handleKeyDown);
+
+      const remainingDialogs = document.querySelectorAll(
+        '[data-docuguard-modal="true"]',
+      );
+      if (remainingDialogs.length <= 1) {
+        document.body.style.overflow = previousOverflow;
+      }
+
+      if (
+        previousActiveElement &&
+        document.contains(previousActiveElement) &&
+        typeof previousActiveElement.focus === 'function'
+      ) {
+        previousActiveElement.focus();
+      }
     };
-  }, [isOpen, onClose]);
+  }, [isOpen, isClient]);
 
-  if (!isOpen) return null;
+  if (!isOpen || !isClient) return null;
 
-  return (
+  return createPortal(
     <div
+      ref={dialogRef}
+      data-docuguard-modal="true"
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
-      aria-labelledby={title ? 'modal-title' : undefined}
+      aria-labelledby={title ? titleId : undefined}
+      aria-describedby={description ? descriptionId : undefined}
     >
-      {/* Soft Backdrop */}
+      {/* Soft Warm Backdrop */}
       <div
-        className="fixed inset-0 bg-[#1C1E22]/55 backdrop-blur-xs transition-opacity"
+        className="fixed inset-0 bg-ink/45 dark:bg-black/65 backdrop-blur-xs transition-opacity"
         onClick={closeOnBackdropClick ? onClose : undefined}
         aria-hidden="true"
       />
 
       {/* Warm Matte Modal Panel */}
       <div
+        ref={panelRef}
+        tabIndex={-1}
         className={[
-          'relative z-10 w-full overflow-hidden rounded-2xl border border-[#D8D4CA] dark:border-[#343943] bg-[#FAF9F5] dark:bg-[#23262C] shadow-2xl',
+          'relative z-10 w-full overflow-hidden rounded-2xl border border-border-strong bg-surface text-ink shadow-2xl focus:outline-none',
           SIZE_CLASSES[size],
           className,
         ]
@@ -83,18 +198,21 @@ export function Modal({
           .join(' ')}
       >
         {(title || description) && (
-          <div className="flex items-start justify-between gap-4 border-b border-[#E5E2D9] dark:border-[#323741] bg-[#F5F3ED] dark:bg-[#1E2127] px-6 py-4">
+          <div className="flex items-start justify-between gap-4 border-b border-border-subtle bg-surface-subtle px-6 py-4">
             <div className="min-w-0">
               {title && (
                 <h2
-                  id="modal-title"
-                  className="truncate text-base font-bold text-[#24231F] dark:text-[#EAE8E3]"
+                  id={titleId}
+                  className="truncate text-base font-bold text-ink"
                 >
                   {title}
                 </h2>
               )}
               {description && (
-                <p className="mt-1 text-[13px] text-[#57534E] dark:text-[#A8A49B]">
+                <p
+                  id={descriptionId}
+                  className="mt-1 text-[13px] text-ink-secondary"
+                >
                   {description}
                 </p>
               )}
@@ -104,7 +222,7 @@ export function Modal({
               type="button"
               onClick={onClose}
               aria-label="Đóng hộp thoại"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#6B665E] transition-colors hover:bg-[#E5E2D9] dark:hover:bg-[#2F343D] hover:text-[#24231F] dark:hover:text-[#EAE8E3] cursor-pointer"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>
@@ -116,22 +234,23 @@ export function Modal({
             type="button"
             onClick={onClose}
             aria-label="Đóng hộp thoại"
-            className="absolute right-4 top-4 z-10 flex h-8 w-8 items-center justify-center rounded-lg text-[#6B665E] transition-colors hover:bg-[#E5E2D9] dark:hover:bg-[#2F343D] hover:text-[#24231F] dark:hover:text-[#EAE8E3] cursor-pointer"
+            className="absolute right-4 top-4 z-10 flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
         )}
 
-        <div className="max-h-[76vh] overflow-y-auto px-6 py-5 text-sm text-[#24231F] dark:text-[#E6E4DF]">
+        <div className="max-h-[76vh] overflow-y-auto px-6 py-5 text-sm text-ink">
           {children}
         </div>
 
         {footer && (
-          <div className="flex items-center justify-end gap-2.5 border-t border-[#E5E2D9] dark:border-[#323741] bg-[#F5F3ED] dark:bg-[#1E2127] px-6 py-3.5">
+          <div className="flex items-center justify-end gap-2.5 border-t border-border-subtle bg-surface-subtle px-6 py-3.5">
             {footer}
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

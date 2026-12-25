@@ -22,6 +22,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { NAV_ITEMS, ROUTES, type NavItem } from '@/constants';
+import { useAuth } from '@/contexts/AuthContext';
 import { AUTH_CHANGE_EVENT, getAuthUser } from '@/lib/auth';
 import type { UserRole } from '@/types';
 
@@ -59,22 +60,28 @@ export interface SidebarProps {
 }
 
 /**
- * Minimal Linear / Vercel Navigation Rail (w-60)
- * Không hộp lồng hộp, không viền thừa — tập trung vào chữ rõ, icon mảnh, khoảng thở rộng.
+ * Thanh điều hướng tinh gọn theo hệ Warm Matte Paper (w-64).
+ * Đồng bộ vai trò tức thì qua AuthContext mà không unmount khi chuyển trang.
  */
 export function Sidebar({ mobileOpen = false, onClose }: SidebarProps) {
   const pathname = usePathname() ?? '';
-  const [userRole, setUserRole] = useState<UserRole>('viewer');
+  const { user: authUser } = useAuth();
+  const [fallbackRole, setFallbackRole] = useState<UserRole>('viewer');
 
   useEffect(() => {
-    const syncRole = () => {
-      const user = getAuthUser();
-      setUserRole(user?.role ?? 'viewer');
+    if (authUser) return;
+    const syncFallbackRole = () => {
+      setFallbackRole(getAuthUser()?.role ?? 'viewer');
     };
-    syncRole();
-    window.addEventListener(AUTH_CHANGE_EVENT, syncRole);
-    return () => window.removeEventListener(AUTH_CHANGE_EVENT, syncRole);
-  }, []);
+    const timer = window.setTimeout(syncFallbackRole, 0);
+    window.addEventListener(AUTH_CHANGE_EVENT, syncFallbackRole);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener(AUTH_CHANGE_EVENT, syncFallbackRole);
+    };
+  }, [authUser]);
+
+  const userRole: UserRole = authUser?.role ?? fallbackRole;
 
   useEffect(() => {
     if (mobileOpen && onClose) {
@@ -90,18 +97,18 @@ export function Sidebar({ mobileOpen = false, onClose }: SidebarProps) {
     !item.allowedRoles || item.allowedRoles.includes(userRole);
 
   const renderSidebarContent = () => (
-    <div className="flex h-full flex-col bg-[#EAE7E0] dark:bg-[#16181C] text-[#3F3C36] dark:text-[#D4D1C9] border-r border-[#DCD8CE] dark:border-[#2C3039]">
-      {/* Brand Header */}
-      <div className="flex h-16 shrink-0 items-center justify-between px-5 border-b border-[#DCD8CE] dark:border-[#2C3039]">
+    <div className="flex h-full flex-col border-r border-border-subtle bg-surface-muted text-ink-secondary">
+      {/* Đầu thanh điều hướng */}
+      <div className="flex h-16 shrink-0 items-center justify-between border-b border-border-subtle px-5">
         <Link
           href={ROUTES.HOME}
-          className="flex items-center gap-2.5 group"
+          className="group flex items-center gap-2.5"
           onClick={onClose}
         >
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#36537E] dark:bg-[#4A6FA5] text-[#FAF9F5] shadow-2xs">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-brand-foreground shadow-2xs">
             <Shield className="h-4 w-4" aria-hidden="true" />
           </div>
-          <span className="text-base font-bold tracking-tight text-[#24231F] dark:text-[#EAE8E3]">
+          <span className="text-base font-bold tracking-tight text-ink">
             DocuGuard
           </span>
         </Link>
@@ -111,14 +118,14 @@ export function Sidebar({ mobileOpen = false, onClose }: SidebarProps) {
             type="button"
             onClick={onClose}
             aria-label="Đóng thanh điều hướng"
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-[#57534E] hover:bg-[#DFDCD3] dark:hover:bg-[#23262C] hover:text-[#24231F] dark:hover:text-[#EAE8E3] lg:hidden cursor-pointer"
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-secondary hover:bg-surface-hover hover:text-ink lg:hidden cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
         )}
       </div>
 
-      {/* Navigation Sections */}
+      {/* Các nhóm điều hướng */}
       <nav
         aria-label="Điều hướng chính"
         className="flex-1 space-y-6 overflow-y-auto px-3 py-4"
@@ -131,7 +138,7 @@ export function Sidebar({ mobileOpen = false, onClose }: SidebarProps) {
 
           return (
             <div key={section}>
-              <p className="mb-2 px-3 text-xs font-semibold uppercase tracking-wider text-[#6B665E] dark:text-[#8E8A82]">
+              <p className="mb-2 px-3 text-xs font-semibold uppercase tracking-wider text-ink-muted">
                 {SECTION_LABELS[section]}
               </p>
 
@@ -149,16 +156,16 @@ export function Sidebar({ mobileOpen = false, onClose }: SidebarProps) {
                         className={[
                           'group relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-[14.5px] font-medium transition-colors duration-150',
                           active
-                            ? 'bg-[#DDE4EE] dark:bg-[#242E3E] text-[#2A4266] dark:text-[#A3C0EA] font-semibold'
-                            : 'text-[#3F3C36] dark:text-[#C5C2B9] hover:bg-[#E0DDD5] dark:hover:bg-[#22252B] hover:text-[#1F1E1A] dark:hover:text-[#EAE8E3]',
+                            ? 'bg-brand-soft text-brand-text font-semibold'
+                            : 'text-ink-secondary hover:bg-surface-hover hover:text-ink',
                         ].join(' ')}
                       >
                         <Icon
                           className={[
                             'h-[18px] w-[18px] shrink-0 transition-colors',
                             active
-                              ? 'text-[#36537E] dark:text-[#8FB3E6]'
-                              : 'text-[#6B665E] dark:text-[#8E8A82] group-hover:text-[#24231F] dark:group-hover:text-[#E6E4DF]',
+                              ? 'text-brand-text'
+                              : 'text-ink-muted group-hover:text-ink',
                           ].join(' ')}
                           aria-hidden="true"
                         />
@@ -173,15 +180,15 @@ export function Sidebar({ mobileOpen = false, onClose }: SidebarProps) {
         })}
       </nav>
 
-      {/* Clean Single-Line Status Footer */}
-      <div className="shrink-0 border-t border-[#DCD8CE] dark:border-[#2C3039] px-5 py-3.5">
+      {/* Chân thanh trạng thái bảo vệ */}
+      <div className="shrink-0 border-t border-border-subtle px-5 py-3.5">
         <div className="flex items-center justify-between text-[13px]">
-          <span className="font-medium text-[#57534E] dark:text-[#A8A49B]">
+          <span className="font-medium text-ink-secondary">
             Bảo vệ SHA-256
           </span>
-          <span className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-[#21634A] dark:text-[#86CFAF]">
-            <span className="h-2 w-2 rounded-full bg-[#2E7D5E] dark:bg-[#6BC4A0]" />
-            ONLINE
+          <span className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-success-text">
+            <span className="h-2 w-2 rounded-full bg-success-dot" />
+            TRỰC TUYẾN
           </span>
         </div>
       </div>
@@ -197,7 +204,7 @@ export function Sidebar({ mobileOpen = false, onClose }: SidebarProps) {
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity"
+            className="fixed inset-0 bg-ink/45 dark:bg-black/60 backdrop-blur-xs transition-opacity"
             onClick={onClose}
             aria-hidden="true"
           />

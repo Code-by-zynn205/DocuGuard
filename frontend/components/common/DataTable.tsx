@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import { Inbox, Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { TableSkeleton } from '@/components/ui/Skeleton';
 
 export interface DataTableColumn<T> {
   key: string;
@@ -161,7 +162,7 @@ export function DataTable<T>({
   return (
     <div
       className={[
-        'w-full overflow-hidden rounded-xl border border-[#DFDCD3] dark:border-[#323741] bg-[#FAF9F5] dark:bg-[#23262C]',
+        'w-full overflow-hidden rounded-xl border border-border-subtle bg-surface',
         className,
       ]
         .filter(Boolean)
@@ -169,12 +170,12 @@ export function DataTable<T>({
     >
       {/* Warm Matte Toolbar */}
       {(searchable || (filterOptions && filterOptions.length > 0) || toolbarRight) && (
-        <div className="flex flex-col gap-3 border-b border-[#E5E2D9] dark:border-[#323741] bg-[#FAF9F5] dark:bg-[#23262C] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 border-b border-border-subtle bg-surface px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-1 flex-wrap items-center gap-3">
             {searchable && (
               <div className="relative min-w-[240px] flex-1 max-w-sm">
                 <Search
-                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#78716C] dark:text-[#8E8A82]"
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted"
                   aria-hidden="true"
                 />
                 <input
@@ -183,14 +184,14 @@ export function DataTable<T>({
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={searchPlaceholder}
                   aria-label={searchPlaceholder}
-                  className="h-10 w-full rounded-lg border border-[#D4D0C5] dark:border-[#3A404B] bg-[#F2F0EB] dark:bg-[#1C1E22] pl-10 pr-8 text-sm text-[#24231F] dark:text-[#E6E4DF] placeholder:text-[#78716C] dark:placeholder:text-[#8E8A82] focus:border-[#36537E] dark:focus:border-[#688CC0] focus:bg-[#FAF9F5] dark:focus:bg-[#23262C] focus:outline-none transition-all"
+                  className="h-10 w-full rounded-lg border border-border-strong bg-canvas pl-10 pr-8 text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/20 transition-all"
                 />
                 {searchQuery && (
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
                     aria-label="Xóa từ khóa tìm kiếm"
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#78716C] hover:text-[#24231F] dark:hover:text-[#EAE8E3] cursor-pointer"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink transition-colors cursor-pointer"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -203,7 +204,7 @@ export function DataTable<T>({
               <div
                 role="group"
                 aria-label={`Lọc theo ${filterLabel}`}
-                className="inline-flex flex-wrap items-center gap-1 rounded-lg bg-[#EAE7E0] dark:bg-[#1A1C20] p-1"
+                className="inline-flex flex-wrap items-center gap-1 rounded-lg bg-surface-muted p-1"
               >
                 <button
                   type="button"
@@ -211,8 +212,8 @@ export function DataTable<T>({
                   className={[
                     'rounded-md px-3 py-1.5 text-[13px] font-medium transition-all cursor-pointer',
                     selectedFilter === 'all'
-                      ? 'bg-[#FAF9F5] dark:bg-[#2D313A] text-[#24231F] dark:text-[#EAE8E3] shadow-2xs'
-                      : 'text-[#57534E] dark:text-[#9E9A90] hover:text-[#24231F] dark:hover:text-[#EAE8E3]',
+                      ? 'bg-surface text-ink shadow-2xs'
+                      : 'text-ink-secondary hover:text-ink',
                   ].join(' ')}
                 >
                   Tất cả
@@ -225,8 +226,8 @@ export function DataTable<T>({
                     className={[
                       'rounded-md px-3 py-1.5 text-[13px] font-medium transition-all cursor-pointer',
                       selectedFilter === opt.value
-                        ? 'bg-[#FAF9F5] dark:bg-[#2D313A] text-[#24231F] dark:text-[#EAE8E3] shadow-2xs'
-                        : 'text-[#57534E] dark:text-[#9E9A90] hover:text-[#24231F] dark:hover:text-[#EAE8E3]',
+                        ? 'bg-surface text-ink shadow-2xs'
+                        : 'text-ink-secondary hover:text-ink',
                     ].join(' ')}
                   >
                     {opt.label}
@@ -239,7 +240,7 @@ export function DataTable<T>({
               <button
                 type="button"
                 onClick={resetFilters}
-                className="inline-flex items-center gap-1 text-[13px] font-medium text-[#36537E] hover:underline dark:text-[#8FB3E6] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 text-[13px] font-medium text-brand-text hover:underline transition-colors cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
                 Đặt lại
@@ -248,7 +249,7 @@ export function DataTable<T>({
           </div>
 
           <div className="flex items-center justify-between gap-3 sm:justify-end">
-            <span className="font-mono text-xs font-medium text-[#6B665E] dark:text-[#969288] tabular-nums">
+            <span className="font-mono text-xs font-medium text-ink-muted tabular-nums">
               {loading ? 'Đang tải...' : `${filteredData.length} / ${data.length} mục`}
             </span>
             {toolbarRight}
@@ -257,95 +258,94 @@ export function DataTable<T>({
       )}
 
       {/* Warm Matte High-Readability Table */}
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-sm">
-          <thead>
-            <tr className="border-b border-[#DFDCD3] dark:border-[#323741] bg-[#EFECE5] dark:bg-[#2A2E36]">
-              {columns.map((col) => (
-                <th
-                  key={col.key}
-                  style={col.width ? { width: col.width } : undefined}
-                  className={`px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#B5B1A7] whitespace-nowrap ${ALIGN_CLASS[col.align ?? 'left']}`}
-                >
-                  {col.header}
-                </th>
-              ))}
-            </tr>
-          </thead>
-
-          <tbody className="divide-y divide-[#EAE7E0] dark:divide-[#2E333C]">
-            {loading ? (
-              Array.from({ length: 5 }).map((_, rowIdx) => (
-                <tr key={`skeleton-${rowIdx}`}>
-                  {columns.map((col) => (
-                    <td key={col.key} className="px-4 py-4">
-                      <div className="h-4 w-full max-w-[180px] animate-pulse rounded bg-[#E6E3DA] dark:bg-[#323741]" />
-                    </td>
-                  ))}
-                </tr>
-              ))
-            ) : filteredData.length === 0 ? (
-              <tr>
-                <td colSpan={columns.length} className="px-6 py-16 text-center">
-                  <div className="mx-auto flex max-w-sm flex-col items-center">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#EAE7E0] dark:bg-[#2A2E36] text-[#78716C]">
-                      {emptyIcon ?? <Inbox className="h-6 w-6" />}
-                    </div>
-                    <h3 className="mt-3.5 text-base font-semibold text-[#24231F] dark:text-[#EAE8E3]">
-                      {emptyTitle}
-                    </h3>
-                    <p className="mt-1.5 text-sm text-[#57534E] dark:text-[#A8A49B]">
-                      {emptyDescription}
-                    </p>
-                    <div className="mt-4 flex items-center gap-2">
-                      {hasActiveFilters && (
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={resetFilters}
-                        >
-                          Xóa bộ lọc
-                        </Button>
-                      )}
-                      {emptyAction}
-                    </div>
-                  </div>
-                </td>
+      {loading ? (
+        <TableSkeleton
+          rows={5}
+          cols={Math.max(columns.length, 1)}
+          showToolbar={false}
+          className="rounded-none border-0"
+        />
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-sm">
+            <thead>
+              <tr className="border-b border-border-subtle bg-surface-hover">
+                {columns.map((col) => (
+                  <th
+                    key={col.key}
+                    style={col.width ? { width: col.width } : undefined}
+                    className={`px-3.5 py-3 text-xs font-semibold uppercase tracking-wider text-ink-secondary whitespace-nowrap ${ALIGN_CLASS[col.align ?? 'left']}`}
+                  >
+                    {col.header}
+                  </th>
+                ))}
               </tr>
-            ) : (
-              filteredData.map((row, rowIdx) => (
-                <tr
-                  key={resolveRowKey(row, rowIdx)}
-                  onClick={onRowClick ? () => onRowClick(row) : undefined}
-                  className={[
-                    'transition-colors',
-                    onRowClick
-                      ? 'cursor-pointer hover:bg-[#EFECE5] dark:hover:bg-[#2A2E36]'
-                      : 'hover:bg-[#F3F1EC] dark:hover:bg-[#282C33]',
-                  ].join(' ')}
-                >
-                  {columns.map((col) => {
-                    const fallbackValue = col.accessor
-                      ? col.accessor(row)
-                      : (row as Record<string, unknown>)[col.key];
+            </thead>
 
-                    return (
-                      <td
-                        key={col.key}
-                        className={`px-4 py-3.5 text-sm text-[#24231F] dark:text-[#E6E4DF] ${ALIGN_CLASS[col.align ?? 'left']}`}
-                      >
-                        {col.render
-                          ? col.render(row, rowIdx)
-                          : (fallbackValue as React.ReactNode) ?? '—'}
-                      </td>
-                    );
-                  })}
+            <tbody className="divide-y divide-border-subtle">
+              {filteredData.length === 0 ? (
+                <tr>
+                  <td colSpan={columns.length} className="px-6 py-16 text-center">
+                    <div className="mx-auto flex max-w-sm flex-col items-center">
+                      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-surface-muted text-ink-muted">
+                        {emptyIcon ?? <Inbox className="h-6 w-6" />}
+                      </div>
+                      <h3 className="mt-3.5 text-base font-semibold text-ink">
+                        {emptyTitle}
+                      </h3>
+                      <p className="mt-1.5 text-sm text-ink-secondary">
+                        {emptyDescription}
+                      </p>
+                      <div className="mt-4 flex items-center gap-2">
+                        {hasActiveFilters && (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={resetFilters}
+                          >
+                            Xóa bộ lọc
+                          </Button>
+                        )}
+                        {emptyAction}
+                      </div>
+                    </div>
+                  </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+              ) : (
+                filteredData.map((row, rowIdx) => (
+                  <tr
+                    key={resolveRowKey(row, rowIdx)}
+                    onClick={onRowClick ? () => onRowClick(row) : undefined}
+                    className={[
+                      'transition-colors',
+                      onRowClick
+                        ? 'cursor-pointer hover:bg-surface-hover'
+                        : 'hover:bg-surface-subtle',
+                    ].join(' ')}
+                  >
+                    {columns.map((col) => {
+                      const fallbackValue = col.accessor
+                        ? col.accessor(row)
+                        : (row as Record<string, unknown>)[col.key];
+
+                      return (
+                        <td
+                          key={col.key}
+                          className={`px-3.5 py-3 text-sm text-ink ${ALIGN_CLASS[col.align ?? 'left']}`}
+                        >
+                          {col.render
+                            ? col.render(row, rowIdx)
+                            : (fallbackValue as React.ReactNode) ?? '—'}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }
