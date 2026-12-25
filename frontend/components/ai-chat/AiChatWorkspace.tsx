@@ -85,18 +85,23 @@ export function AiChatWorkspace({ initialDocumentId }: { initialDocumentId?: str
   }
 
   return (
-    <div className="mx-auto flex h-[calc(100dvh-3.5rem)] min-h-[29rem] max-w-7xl flex-col gap-4 p-4 sm:p-6 lg:p-8">
+    <div className="mx-auto flex h-[calc(100dvh-4rem)] min-h-[29rem] max-w-7xl flex-col gap-4 p-4 sm:p-6">
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <span className="flex size-10 items-center justify-center rounded-xl bg-cyan-500/10 text-cyber-accent">
+          <span className="flex size-10 items-center justify-center rounded-xl border border-brand-border bg-brand-soft text-brand-text">
             <MessagesSquare className="size-5" aria-hidden />
           </span>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Chat AI</h1>
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-ink">Trợ lý AI</h1>
+            <p className="text-xs text-ink-secondary">
+              Hỏi đáp thông minh trên tài liệu của bạn có trích dẫn nguồn
+            </p>
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex flex-wrap items-center gap-2 rounded-xl border border-border-subtle bg-surface px-3 py-1.5 text-xs">
-            <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-300">
-              <Database className="size-3.5 text-cyber-accent" aria-hidden />
+            <span className="inline-flex items-center gap-1.5 font-medium text-ink-secondary">
+              <Database className="size-3.5 text-brand-text" aria-hidden />
               {ragStatusLoading && !ragStatus
                 ? 'RAG: Đang kiểm tra chỉ mục...'
                 : `RAG: ${ragStatus?.indexedDocs ?? 0}/${ragStatus?.totalEligibleDocs ?? eligibleDocuments.length} tài liệu · ${ragStatus?.totalChunks ?? 0} đoạn`}
@@ -105,7 +110,7 @@ export function AiChatWorkspace({ initialDocumentId }: { initialDocumentId?: str
               type="button"
               disabled={reindexing}
               onClick={() => void handleReindexRag()}
-              className="inline-flex items-center gap-1 rounded-md border border-border-subtle bg-surface-muted px-2 py-0.5 font-semibold text-cyber-accent transition-opacity hover:opacity-85 disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-md border border-border-subtle bg-surface-subtle px-2 py-0.5 font-semibold text-brand-text transition-colors hover:bg-surface-hover disabled:opacity-50 cursor-pointer"
             >
               <RefreshCw className={`size-3 ${reindexing ? 'animate-spin' : ''}`} aria-hidden />
               {reindexing ? 'Đang cập nhật...' : 'Cập nhật chỉ mục'}
@@ -118,7 +123,7 @@ export function AiChatWorkspace({ initialDocumentId }: { initialDocumentId?: str
         </div>
       </div>
       <div className="grid min-h-0 flex-1 overflow-hidden rounded-xl border border-border-subtle bg-surface lg:grid-cols-[minmax(16rem,18rem)_minmax(0,1fr)]">
-        <aside id="chat-sessions" aria-label="Phiên hội thoại" className={`min-h-0 bg-surface-muted/35 lg:block lg:border-r lg:border-border-subtle ${showHistory ? 'block' : 'hidden'}`}>
+        <aside id="chat-sessions" aria-label="Phiên hội thoại" className={`min-h-0 bg-surface-subtle lg:block lg:border-r lg:border-border-subtle ${showHistory ? 'block' : 'hidden'}`}>
           <ChatSessionList sessions={chat.sessions} activeId={chat.session?.id} loading={chat.sessionsLoading}
             issue={chat.sessionsIssue} hasMore={chat.sessionCursor !== null} disabled={chat.busy || deleting}
             onNew={() => { chat.selectSession(); setShowHistory(false); }}
@@ -126,21 +131,21 @@ export function AiChatWorkspace({ initialDocumentId }: { initialDocumentId?: str
             onDelete={setDeleteTarget} onLoadMore={() => void chat.loadSessions(chat.sessionCursor ?? undefined)} />
         </aside>
         <section aria-label="Khung Chat AI" className={`min-h-0 min-w-0 flex-col lg:flex ${showHistory ? 'hidden' : 'flex'}`}>
-          <header className="shrink-0 border-b border-border-subtle px-4 py-3 sm:px-6">
+          <header className="shrink-0 border-b border-border-subtle bg-surface px-4 py-3 sm:px-6">
             {isDraft ? (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <label htmlFor="chat-document" className="text-sm font-semibold">Ngữ cảnh</label>
+                <label htmlFor="chat-document" className="text-sm font-semibold text-ink">Ngữ cảnh</label>
                 <select id="chat-document" value={chat.documentId} disabled={chat.busy}
                   onChange={(event) => chat.setDocumentId(event.target.value)}
-                  className="max-w-full rounded-lg border border-border-subtle bg-surface-muted px-2 py-1.5 text-sm focus:border-cyber-accent">
+                  className="h-9 max-w-full rounded-lg border border-border-strong bg-surface px-2.5 text-sm text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20">
                   <option value="">Tìm kiếm toàn kho tài liệu (RAG)</option>
                   {invalidDocument && <option value={chat.documentId}>{currentDocument?.title ?? 'Tài liệu được chọn'}</option>}
                   {eligibleDocuments.map(({ _id, title }) => <option key={_id} value={_id}>{title}</option>)}
                 </select>
-                {documentsLoading && <span role="status" className="text-xs text-slate-500">Đang tải tài liệu...</span>}
+                {documentsLoading && <span role="status" className="text-xs text-ink-muted">Đang tải tài liệu...</span>}
                 {documentsError && <Button size="sm" variant="ghost" onClick={() => void refetch()}>Tải lại tài liệu</Button>}
                 {invalidDocument && !documentsLoading && (
-                  <p role="alert" className="basis-full text-xs text-rose-700 dark:text-rose-300">
+                  <p role="alert" className="basis-full text-xs text-danger-text">
                     {documentsError ? 'Chưa thể xác minh quyền truy cập tài liệu.' : currentDocument
                       ? 'Tài liệu chưa được xác minh toàn vẹn, vượt giới hạn 5 MB hoặc có định dạng chưa hỗ trợ.'
                       : 'Tài liệu không tồn tại hoặc bạn không có quyền hỏi đáp về tài liệu này.'}
@@ -149,10 +154,10 @@ export function AiChatWorkspace({ initialDocumentId }: { initialDocumentId?: str
               </div>
             ) : (
               <div className="flex min-w-0 items-center gap-2">
-                {isScoped ? <FileText className="size-4 shrink-0 text-cyber-accent" aria-hidden /> : <MessageCircle className="size-4 shrink-0 text-cyber-accent" aria-hidden />}
+                {isScoped ? <FileText className="size-4 shrink-0 text-brand-text" aria-hidden /> : <MessageCircle className="size-4 shrink-0 text-brand-text" aria-hidden />}
                 <div className="min-w-0">
-                  <h2 className="truncate text-sm font-semibold">{chat.session?.title}</h2>
-                  <p className="truncate text-xs text-slate-500 dark:text-slate-400">{modeLabel}</p>
+                  <h2 className="truncate text-sm font-semibold text-ink">{chat.session?.title}</h2>
+                  <p className="truncate text-xs text-ink-muted">{modeLabel}</p>
                 </div>
               </div>
             )}
@@ -162,7 +167,8 @@ export function AiChatWorkspace({ initialDocumentId }: { initialDocumentId?: str
             canGenerate={!chat.busy && !blocked}
             onLoadMore={() => { if (chat.session && chat.messageCursor) void chat.loadHistory(chat.session.id, chat.messageCursor); }}
             onRetry={() => { if (chat.session) void chat.loadHistory(chat.session.id, chat.messageCursor ?? undefined); }}
-            onRegenerate={(content) => void chat.send(content)} />
+            onRegenerate={(content) => void chat.send(content)}
+            onSelectPrompt={(prompt) => void chat.send(prompt)} />
           <ChatComposer value={chat.draft} disabled={blocked} busy={chat.busy} canStop={attempt?.stage === 'sending'}
             issue={chat.turnIssue} recovery={recovery} onChange={chat.setDraft} onStop={chat.stop}
             onSend={() => void chat.send(chat.draft)} />

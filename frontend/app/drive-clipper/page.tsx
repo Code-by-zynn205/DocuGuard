@@ -169,14 +169,14 @@ export default function DriveClipperPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Google Drive Sync &amp; Smart Web Clipper AI
+          <h1 className="text-2xl font-bold tracking-tight text-ink">
+            Google Drive &amp; Lưu web thông minh
           </h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Đồng bộ Google Drive bằng tài khoản Gmail, cảnh báo SHA-256 qua Gmail và lưu đoạn bôi đen từ Google/Facebook.
+          <p className="mt-1 text-sm text-ink-secondary">
+            Đồng bộ Google Drive bằng tài khoản Gmail, cảnh báo SHA-256 qua Gmail và lưu đoạn nội dung từ Google/Facebook.
           </p>
         </div>
 
@@ -187,7 +187,7 @@ export default function DriveClipperPage() {
             loading={testingGmail}
             onClick={handleTestGmail}
           >
-            Test gửi Gmail
+            Kiểm tra gửi Gmail
           </Button>
           <Button
             variant="primary"
@@ -200,7 +200,7 @@ export default function DriveClipperPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 overflow-hidden rounded-2xl border border-[#DFDCD3] dark:border-[#323741] bg-[#FAF9F5] dark:bg-[#23262C] divide-y sm:divide-y-0 sm:divide-x divide-[#E5E2D9] dark:divide-[#323741]">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 overflow-hidden rounded-2xl border border-border-subtle bg-surface divide-y sm:divide-y-0 sm:divide-x divide-border-subtle">
         <StatCard
           title="Kết nối Gmail & Drive"
           value={status?.connected ? 'Đã kết nối' : 'Chưa kết nối'}
@@ -228,7 +228,7 @@ export default function DriveClipperPage() {
           actionLabel="Xem trong kho"
         />
         <StatCard
-          title="Dữ liệu Web Clipper"
+          title="Dữ liệu Lưu web"
           value={clips.length}
           subtitle="Từ Google, Facebook & Web"
           icon={<Sparkles className="h-5 w-5" />}
@@ -251,7 +251,7 @@ export default function DriveClipperPage() {
           subtitle={
             status?.googleConfigured
               ? 'Google OAuth2 đã cấu hình'
-              : 'Thiếu GOOGLE_CLIENT_ID trong .env'
+              : 'Chưa cấu hình Google OAuth'
           }
           icon={<RefreshCw className="h-5 w-5" />}
           tone="emerald"
@@ -261,13 +261,13 @@ export default function DriveClipperPage() {
         />
       </div>
 
-      <div id="web-clipper-section" className="grid grid-cols-1 gap-6 lg:grid-cols-2 scroll-mt-20">
+      <div id="web-clipper-section" className="grid grid-cols-1 gap-5 lg:grid-cols-2 scroll-mt-20">
         {/* Form Smart Web Clipper */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center justify-between">
-            <h2 className="flex items-center gap-2 text-base font-bold text-slate-900 dark:text-white">
-              <Sparkles className="h-5 w-5 text-cyan-500" />
-              Trình lưu nhanh Web Clipper AI (Google / Facebook)
+        <div className="rounded-2xl border border-border-subtle bg-surface p-6">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-base font-bold text-ink">
+              <Sparkles className="h-5 w-5 text-brand-text" />
+              Trình lưu nhanh nội dung web bằng AI
             </h2>
             {!status?.connected && (
               <Button variant="secondary" size="sm" onClick={handleConnectGoogle}>
@@ -275,20 +275,24 @@ export default function DriveClipperPage() {
               </Button>
             )}
           </div>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            Cài tiện ích trong thư mục <code className="rounded bg-slate-100 px-1 py-0.5 dark:bg-slate-800">chrome-extension/</code> để bôi đen trực tiếp trên Google/Facebook, hoặc thử nghiệm ngay bên dưới:
+          <p className="mt-1 text-xs text-ink-secondary">
+            Cài tiện ích trong thư mục{' '}
+            <code className="rounded border border-border-subtle bg-surface-muted px-1.5 py-0.5 font-mono text-[11px] text-ink">
+              chrome-extension/
+            </code>{' '}
+            để bôi đen trực tiếp trên Google/Facebook, hoặc thử nghiệm ngay bên dưới:
           </p>
 
           <form onSubmit={handleSubmitClip} className="mt-4 space-y-3">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                <label className="mb-1 block text-xs font-semibold text-ink-secondary">
                   Nền tảng nguồn
                 </label>
                 <select
                   value={sourcePlatform}
                   onChange={(e) => setSourcePlatform(e.target.value as 'google' | 'facebook' | 'web')}
-                  className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                  className="h-9 w-full rounded-lg border border-border-strong bg-surface px-3 text-sm text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
                 >
                   <option value="facebook">Facebook</option>
                   <option value="google">Google</option>
@@ -296,7 +300,7 @@ export default function DriveClipperPage() {
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                <label className="mb-1 block text-xs font-semibold text-ink-secondary">
                   Tiêu đề trang (tuỳ chọn)
                 </label>
                 <input
@@ -304,25 +308,25 @@ export default function DriveClipperPage() {
                   value={pageTitle}
                   onChange={(e) => setPageTitle(e.target.value)}
                   placeholder="VD: Thông tư thuế 2026 trên Facebook"
-                  className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                  className="h-9 w-full rounded-lg border border-border-strong bg-surface px-3 text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
                 />
               </div>
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <label className="mb-1 block text-xs font-semibold text-ink-secondary">
                 URL nguồn
               </label>
               <input
                 type="url"
                 value={sourceUrl}
                 onChange={(e) => setSourceUrl(e.target.value)}
-                className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                className="h-9 w-full rounded-lg border border-border-strong bg-surface px-3 text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <label className="mb-1 block text-xs font-semibold text-ink-secondary">
                 Đoạn dữ liệu đã chọn
               </label>
               <textarea
@@ -331,15 +335,16 @@ export default function DriveClipperPage() {
                 value={selectedText}
                 onChange={(e) => setSelectedText(e.target.value)}
                 placeholder="Dán đoạn văn bản từ Google hoặc Facebook để AI phân loại, tạo SHA-256 và lưu vào kho cá nhân..."
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                className="w-full rounded-lg border border-border-strong bg-surface p-3 text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
               />
             </div>
 
-            <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+            <label className="flex items-center gap-2 text-xs text-ink-secondary cursor-pointer">
               <input
                 type="checkbox"
                 checked={notifyGmail}
                 onChange={(e) => setNotifyGmail(e.target.checked)}
+                className="h-4 w-4 rounded border-border-strong accent-brand"
               />
               Gửi bản tóm tắt về Gmail sau khi phân loại
             </label>
@@ -351,40 +356,40 @@ export default function DriveClipperPage() {
         </div>
 
         {/* Google Drive Files & Recent Clips */}
-        <div className="space-y-6">
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <h2 className="flex items-center gap-2 text-base font-bold text-slate-900 dark:text-white">
-              <FileCode2 className="h-5 w-5 text-emerald-500" />
-              Dữ liệu đã lưu từ Web Clipper ({clips.length})
+        <div className="space-y-5">
+          <div className="rounded-2xl border border-border-subtle bg-surface p-6">
+            <h2 className="flex items-center gap-2 text-base font-bold text-ink">
+              <FileCode2 className="h-5 w-5 text-success-text" />
+              Dữ liệu đã lưu từ web ({clips.length})
             </h2>
             <div className="mt-3 max-h-64 space-y-2.5 overflow-y-auto pr-1">
               {clips.length === 0 ? (
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-ink-muted">
                   Chưa có đoạn dữ liệu nào được lưu từ Google hoặc Facebook.
                 </p>
               ) : (
                 clips.map((clip) => (
                   <div
                     key={clip._id}
-                    className="rounded-xl border border-slate-200 p-3 dark:border-slate-800 dark:bg-slate-950/60"
+                    className="rounded-xl border border-border-subtle bg-surface-subtle p-3"
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                      <p className="text-sm font-semibold text-ink">
                         {clip.title}
                       </p>
-                      <span className="rounded-full bg-cyan-500/15 px-2 py-0.5 text-[10px] font-bold uppercase text-cyan-500">
+                      <span className="rounded-full border border-brand-border bg-brand-soft px-2 py-0.5 text-[10px] font-bold uppercase text-brand-text">
                         {clip.category}
                       </span>
                     </div>
-                    <p className="mt-1 line-clamp-2 text-xs text-slate-500 dark:text-slate-400">
+                    <p className="mt-1 line-clamp-2 text-xs text-ink-secondary">
                       {clip.description}
                     </p>
-                    <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
+                    <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px] text-ink-muted">
                       <span className="flex items-center gap-1">
                         <Globe className="h-3 w-3" />
                         {String(clip.metadata?.sourcePlatform || 'web').toUpperCase()}
                       </span>
-                      <span className="flex items-center gap-1 text-emerald-500">
+                      <span className="flex items-center gap-1 text-success-text">
                         <CheckCircle2 className="h-3 w-3" />
                         SHA-256: {clip.fileHash.slice(0, 10)}...
                       </span>
@@ -393,7 +398,7 @@ export default function DriveClipperPage() {
                           href={String(clip.metadata?.driveWebViewLink)}
                           target="_blank"
                           rel="noreferrer"
-                          className="flex items-center gap-1 text-cyan-400 hover:underline"
+                          className="flex items-center gap-1 text-brand-text hover:underline"
                         >
                           Drive <ExternalLink className="h-3 w-3" />
                         </a>
@@ -405,14 +410,14 @@ export default function DriveClipperPage() {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <h2 className="flex items-center gap-2 text-base font-bold text-slate-900 dark:text-white">
-              <Cloud className="h-5 w-5 text-blue-500" />
+          <div className="rounded-2xl border border-border-subtle bg-surface p-6">
+            <h2 className="flex items-center gap-2 text-base font-bold text-ink">
+              <Cloud className="h-5 w-5 text-brand-text" />
               Tệp trên Google Drive ({driveFiles.length})
             </h2>
             <div className="mt-3 max-h-48 space-y-2 overflow-y-auto pr-1">
               {driveFiles.length === 0 ? (
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-ink-muted">
                   {status?.connected
                     ? 'Không có tệp nào trong Google Drive hoặc bấm "Đồng bộ & Quét Drive".'
                     : 'Đăng nhập bằng Google để xem và quét tài liệu từ Google Drive.'}
@@ -421,9 +426,9 @@ export default function DriveClipperPage() {
                 driveFiles.map((file) => (
                   <div
                     key={file.id}
-                    className="flex items-center justify-between rounded-xl border border-slate-200 px-3 py-2 text-xs dark:border-slate-800"
+                    className="flex items-center justify-between rounded-xl border border-border-subtle bg-surface-subtle px-3 py-2 text-xs"
                   >
-                    <span className="truncate font-medium text-slate-800 dark:text-slate-200">
+                    <span className="truncate font-medium text-ink">
                       {file.name}
                     </span>
                     {file.webViewLink && (
@@ -431,7 +436,7 @@ export default function DriveClipperPage() {
                         href={file.webViewLink}
                         target="_blank"
                         rel="noreferrer"
-                        className="ml-2 shrink-0 text-cyan-500 hover:underline"
+                        className="ml-2 shrink-0 font-semibold text-brand-text hover:underline"
                       >
                         Mở Drive
                       </a>

@@ -44,9 +44,9 @@ function CodeBlock({ children }: ComponentProps<'pre'>) {
   const [copyStatus, setCopyStatus] = useState('Sao chép');
   const code = useRef<HTMLPreElement>(null);
   return (
-    <div className="overflow-hidden rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-100">
-      <div className="flex justify-end border-b border-zinc-800 px-2 py-1">
-        <Button size="sm" variant="ghost" className="text-zinc-300 hover:bg-zinc-800 hover:text-white"
+    <div className="overflow-hidden rounded-lg border border-border-strong bg-surface-muted text-ink">
+      <div className="flex justify-end border-b border-border-subtle bg-surface-subtle px-2 py-1">
+        <Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-ink-secondary hover:bg-surface-hover hover:text-ink"
           leftIcon={<Copy className="size-3.5" />} onClick={async () => {
             try {
               await navigator.clipboard.writeText(code.current?.textContent ?? '');
@@ -56,7 +56,7 @@ function CodeBlock({ children }: ComponentProps<'pre'>) {
             }
           }}>{copyStatus}</Button>
       </div>
-      <pre ref={code} className="overflow-x-auto p-3 font-mono text-xs leading-relaxed">{children}</pre>
+      <pre ref={code} className="overflow-x-auto p-3 font-mono text-xs leading-relaxed text-ink">{children}</pre>
     </div>
   );
 }
@@ -68,7 +68,7 @@ const markdownComponents: ComponentProps<typeof ReactMarkdown>['components'] = {
     const isCitation = href?.startsWith('#citation-');
     return <a href={href} target={isCitation ? undefined : '_blank'}
       rel={isCitation ? undefined : 'noopener noreferrer'}
-      className={`font-semibold text-cyber-accent hover:underline ${isCitation ? 'font-mono text-xs' : 'underline underline-offset-2'}`}>
+      className={`font-semibold text-brand-text hover:underline ${isCitation ? 'font-mono text-xs' : 'underline underline-offset-2'}`}>
       {children}
     </a>;
   },
