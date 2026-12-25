@@ -160,26 +160,26 @@ export function CsvTableEditor({
   };
 
   return (
-    <div className="overflow-hidden rounded-xl border border-[#DFDCD3] dark:border-[#323741] bg-[#FAF9F5] dark:bg-[#23262C]">
+    <div className="overflow-hidden rounded-xl border border-border-subtle bg-surface">
       {/* Clean Spreadsheet Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#E5E2D9] dark:border-[#323741] bg-[#EFECE5] dark:bg-[#2A2E36] px-4 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border-subtle bg-surface-hover px-4 py-2.5">
         <div className="flex flex-1 flex-wrap items-center gap-2.5 min-w-[200px]">
           {viewMode === 'table' && (
             <div className="relative flex-1 max-w-xs">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#78716C]" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Tìm nhanh trong bảng..."
-                className="h-8 w-full rounded-lg border border-[#D4D0C5] dark:border-[#3A404B] bg-[#FAF9F5] dark:bg-[#1C1E22] pl-8 pr-7 text-[13px] text-[#24231F] dark:text-[#E6E4DF] placeholder:text-[#8A857C] focus:border-[#36537E] focus:outline-none"
+                className="h-8 w-full rounded-lg border border-border-strong bg-surface pl-8 pr-7 text-[13px] text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
               />
               {search && (
                 <button
                   type="button"
                   onClick={() => setSearch('')}
                   aria-label="Xóa tìm kiếm"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-[#78716C] hover:text-[#24231F] cursor-pointer"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink cursor-pointer"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -187,7 +187,7 @@ export function CsvTableEditor({
             </div>
           )}
 
-          <span className="font-mono text-xs text-[#57534E] dark:text-[#A8A49B] whitespace-nowrap">
+          <span className="font-mono text-xs text-ink-secondary whitespace-nowrap">
             {dataRows.length} dòng • {headerRow.length} cột
             {fileName ? ` • ${fileName}` : ''}
           </span>
@@ -198,7 +198,7 @@ export function CsvTableEditor({
             <button
               type="button"
               onClick={handleAddRow}
-              className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#C6D6E8] dark:border-[#33445C] bg-[#E6EEF6] dark:bg-[#222D3D] px-2.5 text-xs font-semibold text-[#2E4A73] dark:text-[#96B8E5] hover:opacity-90 cursor-pointer"
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-brand-border bg-brand-soft px-2.5 text-xs font-semibold text-brand-text hover:opacity-90 cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
               Thêm dòng
@@ -206,15 +206,15 @@ export function CsvTableEditor({
           )}
 
           {/* Switch between Spreadsheet & Raw Text */}
-          <div className="inline-flex rounded-lg bg-[#E2DFD6] dark:bg-[#1C1E22] p-0.5">
+          <div className="inline-flex rounded-lg bg-surface-muted p-0.5">
             <button
               type="button"
               onClick={() => setViewMode('table')}
               className={[
                 'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer',
                 viewMode === 'table'
-                  ? 'bg-[#FAF9F5] dark:bg-[#2D313A] text-[#24231F] dark:text-[#EAE8E3] shadow-2xs'
-                  : 'text-[#57534E] dark:text-[#9E9A90] hover:text-[#24231F]',
+                  ? 'bg-surface text-ink shadow-2xs'
+                  : 'text-ink-secondary hover:text-ink',
               ].join(' ')}
             >
               <Table2 className="h-3.5 w-3.5" />
@@ -226,8 +226,8 @@ export function CsvTableEditor({
               className={[
                 'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer',
                 viewMode === 'raw'
-                  ? 'bg-[#FAF9F5] dark:bg-[#2D313A] text-[#24231F] dark:text-[#EAE8E3] shadow-2xs'
-                  : 'text-[#57534E] dark:text-[#9E9A90] hover:text-[#24231F]',
+                  ? 'bg-surface text-ink shadow-2xs'
+                  : 'text-ink-secondary hover:text-ink',
               ].join(' ')}
             >
               <Code2 className="h-3.5 w-3.5" />
@@ -244,29 +244,29 @@ export function CsvTableEditor({
             rows={14}
             value={value}
             onChange={(e) => onChange?.(e.target.value)}
-            className="w-full bg-[#F7F6F2] dark:bg-[#1C1E22] p-4 font-mono text-[13px] leading-relaxed text-[#24231F] dark:text-[#E6E4DF] focus:outline-none"
+            className="w-full bg-surface-subtle p-4 font-mono text-[13px] leading-relaxed text-ink focus:outline-none"
           />
         ) : (
-          <pre className="max-h-[58vh] overflow-auto bg-[#F7F6F2] dark:bg-[#1C1E22] p-4 font-mono text-[13px] leading-relaxed text-[#24231F] dark:text-[#E6E4DF] whitespace-pre-wrap break-words">
+          <pre className="max-h-[58vh] overflow-auto bg-surface-subtle p-4 font-mono text-[13px] leading-relaxed text-ink whitespace-pre-wrap break-words">
             {value || '(Tệp rỗng)'}
           </pre>
         )
       ) : parsedRows.length === 0 ? (
-        <div className="py-12 text-center text-sm text-[#6B665E]">
+        <div className="py-12 text-center text-sm text-ink-muted">
           Tệp bảng tính đang trống.
         </div>
       ) : (
         <div className="max-h-[54vh] overflow-auto">
           <table className="w-full border-collapse text-[13px]">
-            <thead className="sticky top-0 z-10 bg-[#EAE7E0] dark:bg-[#2A2E36]">
+            <thead className="sticky top-0 z-10 bg-surface-muted">
               <tr>
-                <th className="w-11 border-b border-r border-[#DCD8CE] dark:border-[#363C47] px-2 py-2.5 text-center font-mono text-[11px] font-semibold text-[#6B665E] dark:text-[#969288]">
+                <th className="w-11 border-b border-r border-border-subtle px-2 py-2.5 text-center font-mono text-[11px] font-semibold text-ink-muted">
                   #
                 </th>
                 {headerRow.map((col, colIdx) => (
                   <th
                     key={`h-${colIdx}`}
-                    className="min-w-[120px] max-w-[260px] border-b border-r border-[#DCD8CE] dark:border-[#363C47] px-3 py-2.5 text-left text-xs font-bold text-[#24231F] dark:text-[#EAE8E3] whitespace-nowrap"
+                    className="min-w-[120px] max-w-[260px] border-b border-r border-border-subtle px-3 py-2.5 text-left text-xs font-bold text-ink whitespace-nowrap"
                   >
                     {mode === 'edit' ? (
                       <input
@@ -275,7 +275,7 @@ export function CsvTableEditor({
                         onChange={(e) =>
                           handleCellChange(0, colIdx, e.target.value)
                         }
-                        className="w-full bg-transparent font-bold text-[#24231F] dark:text-[#EAE8E3] focus:bg-[#FAF9F5] dark:focus:bg-[#1C1E22] focus:px-1.5 focus:rounded focus:outline-none"
+                        className="w-full bg-transparent font-bold text-ink focus:bg-surface focus:px-1.5 focus:rounded focus:outline-none"
                       />
                     ) : (
                       col || `Cột ${colIdx + 1}`
@@ -283,23 +283,23 @@ export function CsvTableEditor({
                   </th>
                 ))}
                 {mode === 'edit' && (
-                  <th className="w-10 border-b border-[#DCD8CE] dark:border-[#363C47] px-2 py-2.5" />
+                  <th className="w-10 border-b border-border-subtle px-2 py-2.5" />
                 )}
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#EAE7E0] dark:divide-[#2E333C]">
+            <tbody className="divide-y divide-border-subtle">
               {visibleRows.map(({ originalRowIndex, cells }) => (
                 <tr
                   key={`r-${originalRowIndex}`}
-                  className="group hover:bg-[#F2EFE8] dark:hover:bg-[#2A2E36]/70"
+                  className="group hover:bg-surface-hover"
                 >
-                  <td className="border-r border-[#EAE7E0] dark:border-[#2E333C] bg-[#F4F2EC] dark:bg-[#1F2228] px-2 py-2 text-center font-mono text-[11px] text-[#78716C] tabular-nums">
+                  <td className="border-r border-border-subtle bg-surface-subtle px-2 py-2 text-center font-mono text-[11px] text-ink-muted tabular-nums">
                     {originalRowIndex}
                   </td>
                   {cells.map((cell, colIdx) => (
                     <td
                       key={`c-${originalRowIndex}-${colIdx}`}
-                      className="max-w-[280px] border-r border-[#EAE7E0] dark:border-[#2E333C] px-2.5 py-1.5 align-top text-[#24231F] dark:text-[#E6E4DF]"
+                      className="max-w-[280px] border-r border-border-subtle px-2.5 py-1.5 align-top text-ink"
                     >
                       {mode === 'edit' ? (
                         <input
@@ -312,11 +312,11 @@ export function CsvTableEditor({
                               e.target.value,
                             )
                           }
-                          className="w-full min-w-[90px] rounded bg-transparent px-1 py-0.5 text-[13px] text-[#24231F] dark:text-[#E6E4DF] focus:bg-[#FAF9F5] dark:focus:bg-[#1C1E22] focus:ring-1 focus:ring-[#36537E] focus:outline-none"
+                          className="w-full min-w-[90px] rounded bg-transparent px-1 py-0.5 text-[13px] text-ink focus:bg-surface focus:ring-1 focus:ring-brand focus:outline-none"
                         />
                       ) : (
                         <span className="block whitespace-pre-wrap break-words leading-snug">
-                          {cell || <span className="text-[#A8A49B]">—</span>}
+                          {cell || <span className="text-ink-muted">—</span>}
                         </span>
                       )}
                     </td>
@@ -327,7 +327,7 @@ export function CsvTableEditor({
                         type="button"
                         onClick={() => handleDeleteRow(originalRowIndex)}
                         title="Xóa dòng này"
-                        className="rounded p-1 text-[#8A857C] opacity-40 hover:bg-[#F7E7E9] hover:text-[#9E3542] group-hover:opacity-100 cursor-pointer"
+                        className="rounded p-1 text-ink-muted opacity-40 hover:bg-danger-soft hover:text-danger-text group-hover:opacity-100 cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -339,11 +339,11 @@ export function CsvTableEditor({
           </table>
 
           {filteredRows.length > visibleLimit && (
-            <div className="flex items-center justify-center border-t border-[#E5E2D9] dark:border-[#323741] bg-[#EFECE5] dark:bg-[#2A2E36] py-2.5">
+            <div className="flex items-center justify-center border-t border-border-subtle bg-surface-hover py-2.5">
               <button
                 type="button"
                 onClick={() => setVisibleLimit((prev) => prev + 100)}
-                className="rounded-lg border border-[#D4D0C5] dark:border-[#3D434F] bg-[#FAF9F5] dark:bg-[#23262C] px-4 py-1.5 text-xs font-semibold text-[#36537E] dark:text-[#8FB3E6] hover:bg-[#E6EEF6] cursor-pointer"
+                className="rounded-lg border border-border-strong bg-surface px-4 py-1.5 text-xs font-semibold text-brand-text hover:bg-brand-soft cursor-pointer"
               >
                 Hiển thị thêm ({filteredRows.length - visibleLimit} dòng còn lại)
               </button>
