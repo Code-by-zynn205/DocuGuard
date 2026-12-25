@@ -106,38 +106,49 @@ export function IntegrityPlayground() {
 
   return (
     <div className="relative">
+      {/* Subtle ambient glow behind dark terminal card */}
+      <div
+        aria-hidden="true"
+        className={[
+          'pointer-events-none absolute -inset-2 rounded-3xl blur-2xl transition-colors duration-500',
+          isIntact ? 'bg-[#36537E]/18' : 'bg-[#A63A48]/22',
+        ].join(' ')}
+      />
+
       <div
         className={[
-          'relative overflow-hidden rounded-2xl border bg-[#FAF9F5] shadow-md transition-colors duration-300',
-          isIntact ? 'border-[#D8D4CA]' : 'border-[#C97681]',
+          'relative overflow-hidden rounded-2xl border bg-[#18212F] text-[#E8EEF5] shadow-[0_24px_48px_-16px_rgba(24,33,47,0.42)] transition-colors duration-300',
+          isIntact ? 'border-[#2B3950]' : 'border-[#B84A58]',
         ].join(' ')}
       >
         {/* Top accent bar */}
         <div
           aria-hidden="true"
           className={[
-            'h-1 w-full transition-colors duration-300',
-            isIntact ? 'bg-[#36537E]' : 'bg-[#A63A48]',
+            'h-1 w-full bg-gradient-to-r transition-colors duration-300',
+            isIntact
+              ? 'from-[#4F7CC2] via-[#3AA685] to-[#4F7CC2]'
+              : 'from-[#D95367] via-[#E8915C] to-[#D95367]',
           ].join(' ')}
         />
 
         {/* Window Chrome */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#DFDCD3] bg-[#EFECE5] px-5 py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#253247] bg-[#121925] px-5 py-3.5">
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-1.5" aria-hidden="true">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#C97681]" />
-              <span className="h-2.5 w-2.5 rounded-full bg-[#D1A25A]" />
-              <span className="h-2.5 w-2.5 rounded-full bg-[#5A9E7E]" />
+              <span className="h-2.5 w-2.5 rounded-full bg-[#E06C75]" />
+              <span className="h-2.5 w-2.5 rounded-full bg-[#E5C07B]" />
+              <span className="h-2.5 w-2.5 rounded-full bg-[#56B68B]" />
             </div>
-            <div className="flex items-center gap-1.5 rounded-md border border-[#D4D0C5] bg-[#FAF9F5] px-2.5 py-1">
-              <Terminal className="h-3.5 w-3.5 text-[#36537E]" />
-              <span className="font-mono text-xs font-semibold text-[#3F3C36]">
+            <div className="flex items-center gap-1.5 rounded-md border border-[#2F3F57] bg-[#1B2536] px-2.5 py-1">
+              <Terminal className="h-3.5 w-3.5 text-[#7BA8E8]" />
+              <span className="font-mono text-xs font-semibold text-[#E2E8F0]">
                 Kiểm chứng SHA-256 trực tiếp
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-1 rounded-lg border border-[#D4D0C5] bg-[#FAF9F5] p-0.5">
+          <div className="flex items-center gap-1 rounded-lg border border-[#2C3B53] bg-[#1A2434] p-0.5">
             {SAMPLE_DOCS.map((doc) => (
               <button
                 key={doc.id}
@@ -151,8 +162,8 @@ export function IntegrityPlayground() {
                 className={[
                   'rounded-md px-3 py-1 text-xs font-semibold transition-all cursor-pointer',
                   doc.id === selectedId
-                    ? 'bg-[#36537E] text-[#FAF9F5]'
-                    : 'text-[#57534E] hover:text-[#24231F]',
+                    ? 'bg-[#4B74B3] text-[#F8FAFC] shadow-xs'
+                    : 'text-[#9BA9BE] hover:text-[#F1F5F9]',
                 ].join(' ')}
               >
                 {doc.department}
@@ -165,10 +176,10 @@ export function IntegrityPlayground() {
         <div className="p-5 sm:p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="font-mono text-sm font-semibold text-[#24231F]">
+              <p className="font-mono text-sm font-semibold text-[#F3F6FA]">
                 {selectedDoc.name}
               </p>
-              <p className="mt-0.5 text-[13px] text-[#57534E]">
+              <p className="mt-0.5 text-[13px] text-[#9BA9BE]">
                 Thử sửa bất kỳ ký tự nào bên dưới để xem mã SHA-256 phát hiện tức thì
               </p>
             </div>
@@ -177,18 +188,18 @@ export function IntegrityPlayground() {
               className={[
                 'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold tracking-tight transition-all',
                 isIntact
-                  ? 'border-[#C2DFD0] bg-[#E6F2EC] text-[#21634A]'
-                  : 'border-[#E5C2C7] bg-[#F7E7E9] text-[#9E3542]',
+                  ? 'border-[#2A6F5A] bg-[#14362C] text-[#6EE7B7]'
+                  : 'border-[#8E3544] bg-[#3B1820] text-[#FDA4AF]',
               ].join(' ')}
             >
               {isIntact ? (
                 <>
-                  <ShieldCheck className="h-4 w-4 text-[#21634A]" />
+                  <ShieldCheck className="h-4 w-4 text-[#5EEAD4]" />
                   Nguyên vẹn (Khớp 100%)
                 </>
               ) : (
                 <>
-                  <AlertTriangle className="h-4 w-4 text-[#9E3542]" />
+                  <AlertTriangle className="h-4 w-4 text-[#FDA4AF]" />
                   Phát hiện giả mạo!
                 </>
               )}
@@ -204,32 +215,32 @@ export function IntegrityPlayground() {
             rows={4}
             aria-label="Nội dung tài liệu kiểm thử SHA-256"
             className={[
-              'w-full rounded-xl border bg-[#F2F0EB] p-3.5 font-mono text-[13px] leading-relaxed text-[#24231F] focus:bg-[#FAF9F5] focus:outline-none transition-all',
+              'w-full rounded-xl border bg-[#0F1520] p-3.5 font-mono text-[13px] leading-relaxed text-[#E8EEF5] placeholder:text-[#64748B] focus:bg-[#0C121C] focus:outline-none focus:ring-2 transition-all',
               isIntact
-                ? 'border-[#D4D0C5] focus:border-[#36537E]'
-                : 'border-[#C97681] focus:border-[#A63A48]',
+                ? 'border-[#2A3950] focus:border-[#5D8AD1] focus:ring-[#5D8AD1]/25'
+                : 'border-[#B84A58] focus:border-[#E06C75] focus:ring-[#E06C75]/25',
             ].join(' ')}
           />
 
           {/* Cryptographic Hash Comparison */}
-          <div className="space-y-2.5 rounded-xl border border-[#DFDCD3] bg-[#F2F0EB] p-3.5 font-mono text-xs">
-            <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-              <span className="inline-flex items-center gap-1.5 font-semibold text-[#3F3C36] shrink-0">
-                <Fingerprint className="h-4 w-4 text-[#36537E]" />
+          <div className="space-y-2.5 rounded-xl border border-[#253247] bg-[#121925] p-3.5 font-mono text-xs">
+            <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-[#CBD5E1] shrink-0">
+                <Fingerprint className="h-4 w-4 text-[#7BA8E8]" />
                 Mã gốc SHA-256
               </span>
-              <span className="truncate text-[#57534E]">
+              <span className="truncate text-[#94A3B8]">
                 {baselineHash || 'Đang tính toán...'}
               </span>
             </div>
-            <div className="h-px bg-[#DCD8CE]" />
-            <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-              <span className="inline-flex items-center gap-1.5 font-semibold text-[#3F3C36] shrink-0">
+            <div className="h-px bg-[#253247]" />
+            <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-[#CBD5E1] shrink-0">
                 <Fingerprint
                   className={
                     isIntact
-                      ? 'h-4 w-4 text-[#21634A]'
-                      : 'h-4 w-4 text-[#9E3542]'
+                      ? 'h-4 w-4 text-[#5EEAD4]'
+                      : 'h-4 w-4 text-[#FDA4AF]'
                   }
                 />
                 Mã hiện tại
@@ -237,7 +248,7 @@ export function IntegrityPlayground() {
               <span
                 className={[
                   'truncate font-bold',
-                  isIntact ? 'text-[#21634A]' : 'text-[#9E3542]',
+                  isIntact ? 'text-[#6EE7B7]' : 'text-[#FDA4AF]',
                 ].join(' ')}
               >
                 {liveHash || 'Đang tính toán...'}
@@ -250,9 +261,9 @@ export function IntegrityPlayground() {
             <button
               type="button"
               onClick={handleTamper}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5C2C7] bg-[#F7E7E9] px-4 py-2 text-[13px] font-semibold text-[#9E3542] hover:bg-[#F1D8DC] transition-all cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#7D323E] bg-[#33181F] px-4 py-2 text-[13px] font-semibold text-[#FCA5A5] hover:bg-[#461F29] hover:border-[#9E3F4E] transition-all cursor-pointer"
             >
-              <Zap className="h-4 w-4 text-[#9E3542]" />
+              <Zap className="h-4 w-4 text-[#FB7185]" />
               Giả lập sửa đổi 1 giá trị
             </button>
 
@@ -260,7 +271,7 @@ export function IntegrityPlayground() {
               type="button"
               onClick={handleRestore}
               disabled={isIntact}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#36537E] px-4 py-2 text-[13px] font-semibold text-[#FAF9F5] hover:bg-[#2A4266] disabled:opacity-40 transition-all cursor-pointer disabled:cursor-not-allowed"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#4B74B3] px-4 py-2 text-[13px] font-semibold text-[#F8FAFC] hover:bg-[#5B85C6] disabled:bg-[#243146] disabled:text-[#7D8EA8] transition-all cursor-pointer disabled:cursor-not-allowed"
             >
               <RotateCcw className="h-4 w-4" />
               Khôi phục 1-Click
@@ -272,14 +283,14 @@ export function IntegrityPlayground() {
               className={[
                 'flex items-start gap-2.5 rounded-xl border px-4 py-3 text-[13px] leading-relaxed',
                 recoveryLog.type === 'alert'
-                  ? 'border-[#E5C2C7] bg-[#F7E7E9] text-[#8E2F3B]'
-                  : 'border-[#C2DFD0] bg-[#E6F2EC] text-[#1D5740]',
+                  ? 'border-[#8E3544] bg-[#36171F] text-[#FECDD3]'
+                  : 'border-[#2A6F5A] bg-[#133229] text-[#A7F3D0]',
               ].join(' ')}
             >
               {recoveryLog.type === 'alert' ? (
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#9E3542]" />
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#FDA4AF]" />
               ) : (
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#21634A]" />
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#6EE7B7]" />
               )}
               <span>{recoveryLog.message}</span>
             </div>
