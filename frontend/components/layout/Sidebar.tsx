@@ -97,7 +97,7 @@ export function Sidebar({ mobileOpen = false, onClose }: SidebarProps) {
     !item.allowedRoles || item.allowedRoles.includes(userRole);
 
   const renderSidebarContent = () => (
-    <div className="flex h-full flex-col border-r border-border-subtle bg-surface-muted text-ink-secondary">
+    <div className="flex h-full flex-col border-r border-border-subtle bg-surface text-ink-secondary">
       {/* Đầu thanh điều hướng */}
       <div className="flex h-16 shrink-0 items-center justify-between border-b border-border-subtle px-5">
         <Link

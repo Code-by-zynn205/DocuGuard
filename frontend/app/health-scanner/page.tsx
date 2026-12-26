@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -20,7 +20,7 @@ import { Button } from '@/components/ui/Button';
 import { useApi } from '@/hooks/useApi';
 import { useToast } from '@/hooks/useToast';
 import { apiClient, normalizeApiError } from '@/lib/api';
-import { emitDataSync } from '@/lib/auth';
+import { DOCUGUARD_SYNC_EVENT, emitDataSync } from '@/lib/auth';
 import type { HealthScanResult } from '@/types';
 
 type ChecklistSeverity = 'pass' | 'warning' | 'critical';
@@ -94,6 +94,12 @@ export default function HealthScannerPage() {
     loading,
     refetch,
   } = useApi<ApiHealthScanRow[]>('/health-scanner');
+
+  useEffect(() => {
+    const onSync = () => void refetch();
+    window.addEventListener(DOCUGUARD_SYNC_EVENT, onSync);
+    return () => window.removeEventListener(DOCUGUARD_SYNC_EVENT, onSync);
+  }, [refetch]);
 
   const [scanning, setScanning] = useState(false);
   const [checkingExpiry, setCheckingExpiry] = useState(false);
@@ -200,7 +206,7 @@ export default function HealthScannerPage() {
         ? Math.round(
             scanResults.reduce((acc, d) => acc + (d.healthScore ?? 0), 0) / total,
           )
-        : 100;
+        : 0;
 
     const latestScan = scanResults
       .map((d) => d.scannedAt)
@@ -246,26 +252,27 @@ export default function HealthScannerPage() {
     setProgressPct(20);
 
     try {
-      await new Promise((r) => setTimeout(r, 400));
-      setProgressPct(55);
+      setProgressPct(45);
       setActiveStepIndex(1);
 
-      await apiClient.post(
+      const scanRes = await apiClient.post<{ totalScanned?: number }>(
         '/health-scanner/scan',
         { triggerSource: 'manual' },
-        { mockFallback: false },
       );
 
       setProgressPct(85);
       setActiveStepIndex(2);
-      await refetch();
+      const freshRows = await refetch();
       emitDataSync('health-scan-completed');
+
+      const scannedCount =
+        scanRes.data?.totalScanned ?? freshRows?.length ?? scanResults.length;
 
       setProgressPct(100);
       setActiveStepIndex(3);
       toast.success(
         'Quét sức khỏe hoàn tất',
-        `Đã đối chiếu SHA-256 và chính sách cho toàn bộ ${scanResults.length} tài liệu trong Kho tài liệu.`,
+        `Đã đối chiếu SHA-256 và chính sách cho toàn bộ ${scannedCount} tài liệu trong Kho tài liệu.`,
       );
       setStatusMessage(
         'Hoàn tất quét toàn hệ thống: đã đối chiếu SHA-256, quét rò rỉ và đồng bộ kết quả từ Kho tài liệu.',
@@ -287,7 +294,6 @@ export default function HealthScannerPage() {
       await apiClient.post(
         '/automation/wf-contract-expiry-sentinel/trigger',
         { triggerSource: 'manual' },
-        { mockFallback: false },
       );
       await refetch();
       toast.success(
@@ -315,7 +321,6 @@ export default function HealthScannerPage() {
         {
           reason: `Khắc phục từ Health Scanner: ${item.title}`,
         },
-        { mockFallback: false },
       );
       await refetch();
       toast.success('Đã khôi phục tài liệu', item.title);
@@ -559,16 +564,20 @@ export default function HealthScannerPage() {
 
             <div className="absolute inset-0 flex flex-col items-center justify-center">
               <span
-                className={`text-3xl font-bold tabular-nums ${gaugeTextColor}`}
+                className={`text-3xl font-bold tabular-nums ${
+                  stats.total > 0 ? gaugeTextColor : 'text-ink-muted'
+                }`}
               >
-                {stats.overallScore}%
+                {stats.total > 0 ? `${stats.overallScore}%` : '—'}
               </span>
               <span className="mt-0.5 text-[11px] font-medium text-ink-secondary">
-                {stats.overallScore >= 80
-                  ? 'Hệ thống an toàn'
-                  : stats.overallScore >= 60
-                    ? 'Cần tối ưu'
-                    : 'Mức rủi ro cao'}
+                {stats.total === 0
+                  ? 'Chưa có tài liệu'
+                  : stats.overallScore >= 80
+                    ? 'Hệ thống an toàn'
+                    : stats.overallScore >= 60
+                      ? 'Cần tối ưu'
+                      : 'Mức rủi ro cao'}
               </span>
             </div>
           </div>

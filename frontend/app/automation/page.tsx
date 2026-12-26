@@ -51,7 +51,9 @@ const WORKFLOW_TYPE_LABELS: Record<WorkflowType, string> = {
 
 function formatScheduleLabel(cron?: string): string {
   if (!cron) return 'Tự động theo sự kiện';
-  if (cron === '0 2 * * *') return 'Định kỳ mỗi ngày 02:00';
+  if (cron === '*/2 * * * *') return 'Tự động kiểm tra mỗi 2 phút';
+  if (cron === '* * * * *') return 'Giám sát liên tục mỗi 1 phút (24/7)';
+  if (cron === '0 */6 * * *') return 'Định kỳ mỗi 6 giờ';
   if (cron === '0 8 * * *') return 'Định kỳ mỗi ngày 08:00';
   return 'Định kỳ tự động';
 }
@@ -126,13 +128,16 @@ export default function AutomationPage() {
     const total = workflows.length;
     const active = workflows.filter((w) => w.isActive).length;
     const running = workflows.filter((w) => w.status === 'running').length;
+    const measured = workflows.filter(
+      (w) => typeof w.successRate === 'number',
+    );
     const avgSuccessRate =
-      total > 0
-        ? (
-            workflows.reduce((sum, w) => sum + (w.successRate ?? 100), 0) /
-            total
-          ).toFixed(1)
-        : '100.0';
+      measured.length > 0
+        ? `${(
+            measured.reduce((sum, w) => sum + (w.successRate ?? 0), 0) /
+            measured.length
+          ).toFixed(1)}%`
+        : '—';
     const totalScanned = workflows.reduce(
       (sum, w) => sum + (w.scannedDocumentsCount ?? 0),
       0,
@@ -154,14 +159,22 @@ export default function AutomationPage() {
 
     try {
       await apiClient.patch(`/automation/${wf._id}`, { isActive: nextActive });
-    } catch {
-      // Giữ trạng thái cục bộ nếu đang ở chế độ sandbox
+      await refetch();
+      setBanner({
+        type: 'success',
+        message: `${nextActive ? 'Đã kích hoạt' : 'Đã tạm dừng'} luồng "${wf.workflowName}".`,
+      });
+    } catch (error) {
+      setWorkflowOverrides((prev) => {
+        const next = { ...prev };
+        delete next[wf._id];
+        return next;
+      });
+      setBanner({
+        type: 'error',
+        message: `Không thể cập nhật trạng thái "${wf.workflowName}": ${normalizeApiError(error)}`,
+      });
     }
-
-    setBanner({
-      type: 'success',
-      message: `${nextActive ? 'Đã kích hoạt' : 'Đã tạm dừng'} luồng "${wf.workflowName}".`,
-    });
   };
 
   const handleTriggerNow = async (wf: AutomationWorkflow) => {
@@ -342,7 +355,7 @@ export default function AutomationPage() {
         />
         <StatCard
           title="Tỷ lệ thành công TB"
-          value={`${stats.avgSuccessRate}%`}
+          value={stats.avgSuccessRate}
           tone="emerald"
           loading={loading}
           icon={<Activity className="h-5 w-5" />}
@@ -411,7 +424,8 @@ export default function AutomationPage() {
           ) : (
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
               {filteredWorkflows.map((wf) => {
-                const successRate = wf.successRate ?? 100;
+                const hasSuccessRate = typeof wf.successRate === 'number';
+                const successRate = hasSuccessRate ? wf.successRate! : 0;
                 const isTriggering = triggeringId === wf._id;
 
                 return (
@@ -502,7 +516,7 @@ export default function AutomationPage() {
                             Tỷ lệ thành công
                           </span>
                           <span className="font-mono font-semibold text-success-text tabular-nums">
-                            {successRate}%
+                            {hasSuccessRate ? `${successRate}%` : 'Chưa chạy'}
                           </span>
                         </div>
                         <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-muted">

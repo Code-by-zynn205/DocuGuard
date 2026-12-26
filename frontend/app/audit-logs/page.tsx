@@ -80,7 +80,6 @@ export default function AuditLogsPage() {
   const {
     data: logs,
     loading,
-    isMock,
     refetch,
   } = useApi<AuditLog[]>('/audit-logs');
 
@@ -155,8 +154,8 @@ export default function AuditLogsPage() {
 
     const rows = filteredLogs.map((log) => [
       log.createdAt,
-      log.userEmail ?? 'system@docuguard.io',
-      log.userRole ?? 'system',
+      log.userEmail || log.actorEmail || log.actorName || 'Hệ thống',
+      log.userRole || log.actorRole || 'system',
       classifyAuditAction(log.action),
       log.action,
       log.entityType,
@@ -210,10 +209,10 @@ export default function AuditLogsPage() {
       render: (log) => (
         <div className="min-w-[160px]">
           <p className="text-xs font-semibold text-ink">
-            {log.userEmail ?? 'system@docuguard.io'}
+            {log.userEmail || log.actorEmail || log.actorName || 'Hệ thống'}
           </p>
           <p className="font-mono text-[11px] uppercase text-ink-muted">
-            {log.userRole ?? 'hệ thống'}
+            {log.userRole || log.actorRole || 'hệ thống'}
           </p>
         </div>
       ),
@@ -257,7 +256,7 @@ export default function AuditLogsPage() {
       header: 'Địa chỉ IP',
       render: (log) => (
         <span className="font-mono text-xs text-ink-secondary whitespace-nowrap">
-          {log.ipAddress ?? '127.0.0.1'}
+          {log.ipAddress || '—'}
         </span>
       ),
     },
@@ -290,11 +289,6 @@ export default function AuditLogsPage() {
             <h1 className="text-2xl font-bold tracking-tight text-ink">
               Nhật ký hoạt động
             </h1>
-            {isMock && (
-              <Badge status="active" showDot>
-                Chế độ thử
-              </Badge>
-            )}
           </div>
           <p className="mt-1 text-sm text-ink-secondary">
             Nhật ký kiểm toán bất biến ghi nhận toàn bộ truy cập, tải lên, quét rủi ro và khôi phục tài liệu.
@@ -444,7 +438,7 @@ export default function AuditLogsPage() {
         searchable
         searchPlaceholder="Tìm kiếm tác nhân, mã tài nguyên, IP hoặc mô tả..."
         searchPredicate={(log, q) =>
-          (log.userEmail ?? '').toLowerCase().includes(q) ||
+          (log.userEmail || log.actorEmail || log.actorName || '').toLowerCase().includes(q) ||
           log.action.toLowerCase().includes(q) ||
           log.entityId.toLowerCase().includes(q) ||
           (log.entityName ?? '').toLowerCase().includes(q) ||
@@ -508,7 +502,7 @@ export default function AuditLogsPage() {
               </Badge>
               <Badge status={selectedLog.status} showDot />
               <span className="font-mono text-xs text-ink-muted">
-                IP: {selectedLog.ipAddress ?? '127.0.0.1'}
+                IP: {selectedLog.ipAddress || '—'}
               </span>
             </div>
 

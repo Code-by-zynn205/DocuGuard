@@ -3,127 +3,127 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * DocuGuard Design System — Warm Matte Paper & Soft Charcoal
- * Dịu mắt tuyệt đối, KHÔNG nền trắng chói #FFFFFF, KHÔNG màu neon gắt, cỡ chữ lớn dễ đọc tiếng Việt.
+ * DocuGuard Design System — Stripe / Apple Porcelain & Sapphire
+ * Nền xanh băng siêu nhẹ #F6F9FC, bề mặt trắng tinh khiết #FFFFFF, nhấn Sapphire #2563EB tươi sáng & sạch sẽ.
  */
 :root {
   color-scheme: light;
   /* Surfaces & Borders */
-  --background: #f2f0eb;
-  --foreground: #24231f;
-  --surface: #faf9f5;
-  --surface-subtle: #f5f3ed;
-  --surface-muted: #eae7e0;
-  --surface-hover: #efece5;
-  --border-subtle: #dfdcd3;
-  --border-strong: #d4d0c5;
+  --background: #f6f9fc;
+  --foreground: #0f172a;
+  --surface: #ffffff;
+  --surface-subtle: #f8fafc;
+  --surface-muted: #f1f5f9;
+  --surface-hover: #eff6ff;
+  --border-subtle: #e2e8f0;
+  --border-strong: #cbd5e1;
 
   /* Ink / Typography */
-  --ink: #24231f;
-  --ink-secondary: #57534e;
-  --ink-muted: #6b665e;
+  --ink: #0f172a;
+  --ink-secondary: #475569;
+  --ink-muted: #64748b;
 
-  /* Brand */
-  --brand: #36537e;
-  --brand-hover: #2a4266;
-  --brand-soft: #e6eef6;
-  --brand-text: #2a4266;
-  --brand-border: #c6d6e8;
-  --brand-foreground: #faf9f5;
+  /* Brand — Fresh Stripe Sapphire */
+  --brand: #2563eb;
+  --brand-hover: #1d4ed8;
+  --brand-soft: #eff6ff;
+  --brand-text: #1d4ed8;
+  --brand-border: #bfdbfe;
+  --brand-foreground: #ffffff;
 
   /* Legacy accent aliases */
   --accent: var(--brand);
   --accent-secondary: var(--brand-hover);
   --accent-foreground: var(--brand-foreground);
 
-  /* Semantic Status — Muted Eye-Friendly Tones */
-  --success-soft: #e6f2ec;
-  --success-text: #21634a;
-  --success-border: #c2dfd0;
-  --success-dot: #2e7d5e;
+  /* Semantic Status — Crisp Modern SaaS Tones */
+  --success-soft: #ecfdf5;
+  --success-text: #047857;
+  --success-border: #a7f3d0;
+  --success-dot: #10b981;
 
-  --warning-soft: #f7efe0;
-  --warning-text: #8f5312;
-  --warning-border: #e6d4b2;
-  --warning-dot: #b87323;
+  --warning-soft: #fffbeb;
+  --warning-text: #b45309;
+  --warning-border: #fde68a;
+  --warning-dot: #f59e0b;
 
-  --danger: #a63a48;
-  --danger-hover: #8e2f3b;
-  --danger-soft: #f7e7e9;
-  --danger-text: #9e3542;
-  --danger-border: #e5c2c7;
-  --danger-dot: #b84a58;
+  --danger: #e11d48;
+  --danger-hover: #be123c;
+  --danger-soft: #fff1f2;
+  --danger-text: #be123c;
+  --danger-border: #fecdd3;
+  --danger-dot: #f43f5e;
 
-  /* Elevated / Process muted tones (high severity, stuck, executing, auditor) */
-  --high-soft: #f7ebe0;
-  --high-text: #9a4e1a;
-  --high-border: #e8ceb8;
-  --high-dot: #b5652e;
+  /* Elevated / Process tones */
+  --high-soft: #fff7ed;
+  --high-text: #c2410c;
+  --high-border: #fed7aa;
+  --high-dot: #f97316;
 
-  --process-soft: #eae9f5;
-  --process-text: #45417a;
-  --process-border: #cecce6;
-  --process-dot: #5b5696;
+  --process-soft: #eef2ff;
+  --process-text: #4338ca;
+  --process-border: #c7d2fe;
+  --process-dot: #6366f1;
 }
 
 :root.dark {
   color-scheme: dark;
-  /* Surfaces & Borders */
-  --background: #1c1e22;
-  --foreground: #e6e4df;
-  --surface: #23262c;
-  --surface-subtle: #1e2127;
-  --surface-muted: #16181c;
-  --surface-hover: #2a2e36;
-  --border-subtle: #323741;
-  --border-strong: #3d434f;
+  /* Surfaces & Borders — Crisp Midnight Slate */
+  --background: #0b1120;
+  --foreground: #f1f5f9;
+  --surface: #111827;
+  --surface-subtle: #0f172a;
+  --surface-muted: #1e293b;
+  --surface-hover: #1e293b;
+  --border-subtle: #1f2937;
+  --border-strong: #334155;
 
   /* Ink / Typography */
-  --ink: #e6e4df;
-  --ink-secondary: #a8a49b;
-  --ink-muted: #8e8a82;
+  --ink: #f1f5f9;
+  --ink-secondary: #cbd5e1;
+  --ink-muted: #94a3b8;
 
   /* Brand */
-  --brand: #5277ad;
-  --brand-hover: #6489bf;
-  --brand-soft: #222d3d;
-  --brand-text: #8fb3e6;
-  --brand-border: #33445c;
-  --brand-foreground: #f4f3ef;
+  --brand: #3b82f6;
+  --brand-hover: #60a5fa;
+  --brand-soft: #172554;
+  --brand-text: #93c5fd;
+  --brand-border: #1e3a8a;
+  --brand-foreground: #ffffff;
 
   /* Legacy accent aliases */
   --accent: var(--brand);
   --accent-secondary: var(--brand-hover);
   --accent-foreground: var(--brand-foreground);
 
-  /* Semantic Status — Soft Dark Mode */
-  --success-soft: #1e332a;
-  --success-text: #86cfaf;
-  --success-border: #2e4d40;
-  --success-dot: #6bc4a0;
+  /* Semantic Status — Crisp Dark Mode */
+  --success-soft: #064e3b;
+  --success-text: #6ee7b7;
+  --success-border: #065f46;
+  --success-dot: #34d399;
 
-  --warning-soft: #332a1d;
-  --warning-text: #e2b474;
-  --warning-border: #4f402a;
-  --warning-dot: #d9a762;
+  --warning-soft: #451a03;
+  --warning-text: #fcd34d;
+  --warning-border: #78350f;
+  --warning-dot: #fbbf24;
 
-  --danger: #9e3d4a;
-  --danger-hover: #b24957;
-  --danger-soft: #362125;
-  --danger-text: #e2939d;
-  --danger-border: #523238;
-  --danger-dot: #d8828d;
+  --danger: #e11d48;
+  --danger-hover: #f43f5e;
+  --danger-soft: #4c0519;
+  --danger-text: #fda4af;
+  --danger-border: #881337;
+  --danger-dot: #fb7185;
 
-  /* Elevated / Process muted tones */
-  --high-soft: #36271c;
-  --high-text: #e2a578;
-  --high-border: #523b2a;
-  --high-dot: #d99666;
+  /* Elevated / Process tones */
+  --high-soft: #431407;
+  --high-text: #fdba74;
+  --high-border: #7c2d12;
+  --high-dot: #fb923c;
 
-  --process-soft: #272638;
-  --process-text: #aba7dc;
-  --process-border: #3d3b57;
-  --process-dot: #9c97d4;
+  --process-soft: #1e1b4b;
+  --process-text: #a5b4fc;
+  --process-border: #312e81;
+  --process-dot: #818cf8;
 }
 
 @theme inline {

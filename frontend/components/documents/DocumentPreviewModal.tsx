@@ -212,7 +212,6 @@ export function DocumentPreviewModal({
       const res = await apiClient.patch<Document>(
         `/documents/${targetDoc._id}/folder`,
         { folderPath: targetFolder, approveReview },
-        { mockFallback: false },
       );
       const updatedDoc = res.data;
       setOverrideFolderPath(getFolderName(updatedDoc));

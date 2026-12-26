@@ -342,7 +342,7 @@ export class WebClipperService {
       ownerUser?.email ||
       viewer?.email?.toLowerCase().trim() ||
       dto.userEmail?.toLowerCase().trim() ||
-      'admin@docuguard.io';
+      '';
     const clippedAt = new Date();
 
     const markdownHeader = [
@@ -350,7 +350,7 @@ export class WebClipperService {
       '',
       `- **Nguồn**: ${dto.sourceUrl || 'Trình duyệt web'} (${platform.toUpperCase()})`,
       `- **Trang**: ${dto.pageTitle || 'Không rõ'}`,
-      `- **Chủ sở hữu**: ${ownerEmail}`,
+      `- **Chủ sở hữu**: ${ownerEmail || 'Chưa xác định'}`,
       `- **Phân loại AI (${aiResult.classifierMode})**: ${aiResult.category} — ${aiResult.department}`,
       `- **Tags**: ${aiResult.tags.map((t) => `#${t}`).join(' ')}`,
       `- **Độ nhạy cảm**: ${aiResult.isConfidential ? 'Tối mật' : 'Tiêu chuẩn'}`,
@@ -513,6 +513,9 @@ export class WebClipperService {
         sourceUrl: dto.sourceUrl || '',
         userEmail: ownerEmail,
         ownerEmail,
+        isConfidential: aiResult.isConfidential,
+        hasSensitivePii: aiResult.isConfidential,
+        fileHash,
         saveToDrive: false,
         notifyGmail: false,
         driveSynced: Boolean(driveUploadResult),

@@ -346,6 +346,9 @@ export interface AuditLog {
   userId?: string | User;
   userEmail?: string;
   userRole?: UserRole | string;
+  actorName?: string;
+  actorEmail?: string;
+  actorRole?: UserRole | string;
   ipAddress?: string;
   userAgent?: string;
   status: "success" | "failure";
@@ -378,11 +381,11 @@ export interface AutomationWorkflow {
   incidentsCreatedCount: number;
   notificationsSentCount: number;
   retryCount: number;
-  successRate?: number;
+  successRate?: number | null;
   errorDetails?: string;
   lastRunAt?: string;
   nextRunAt?: string;
-  startedAt: string;
+  startedAt?: string;
   completedAt?: string;
   durationMs?: number;
   payload?: Record<string, unknown>;

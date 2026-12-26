@@ -43,6 +43,55 @@ export class GoogleController {
     return this.googleService.syncUserDrive(this.resolveTarget(user, email));
   }
 
+  @Post('drive/watch-all')
+  async watchAllDrives(
+    @Body('includeDiscovery') includeDiscovery?: boolean,
+    @Body('dispatchAlert') dispatchAlert?: boolean,
+  ) {
+    return this.googleService.watchAllConnectedUsersDrive({
+      includeDiscovery: includeDiscovery ?? true,
+      dispatchAlert: dispatchAlert ?? true,
+    });
+  }
+
+  @Get('drive/inbox/status')
+  async getDriveInboxStatus(
+    @Query('email') email?: string,
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
+    return this.googleService.getDriveInboxStatus(this.resolveTarget(user, email));
+  }
+
+  @Post('drive/inbox/ingest')
+  async ingestDriveInbox(
+    @Body() body?: { email?: string; maxFiles?: number },
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
+    return this.googleService.ingestDriveInbox(
+      this.resolveTarget(user, body?.email),
+      { maxFiles: body?.maxFiles },
+    );
+  }
+
+  @Post('drive/inbox/move')
+  async moveDriveInboxFile(
+    @Body()
+    body: {
+      documentId: string;
+      folderPath?: string;
+      category?: string;
+      needsReview?: boolean;
+    },
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
+    return this.googleService.moveDriveInboxFile({
+      ...body,
+      requesterId: user?.id,
+      requesterEmail: user?.email,
+      requesterRole: user?.role,
+    });
+  }
+
   @Post('gmail/test')
   async sendTestEmail(
     @Body('email') email?: string,

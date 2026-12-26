@@ -1,0 +1,489 @@
+{
+  "id": "DocuGuardWF0006",
+  "name": "WF-06: Thu Nhận Tự Động Google Drive INBOX & OCR",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 1. Quét Google Drive INBOX (2 phút)\n- Chỉ quét thư mục `DocuGuard INBOX`, tự OCR ảnh/PDF scan & niêm phong SHA-256\n- Không có tệp mới → im lặng (không spam)",
+        "width": 920,
+        "height": 540,
+        "color": 5
+      },
+      "id": "st6-1",
+      "name": "Khung 1: Quét DocuGuard INBOX & OCR",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        20,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Điều Phối Từng Tệp INBOX & Báo Cáo Chủ Sở Hữu\n- Lặp từng tệp: Gọi WF-01 phân loại AI → Gọi WF-04 lập chỉ mục RAG → Di chuyển sang đúng thư mục Drive\n- Gửi Gmail tổng kết riêng theo từng chủ sở hữu & ghi nhật ký",
+        "width": 2020,
+        "height": 560,
+        "color": 4
+      },
+      "id": "st6-2",
+      "name": "Khung 2: Chuỗi Tự Động WF-01 → WF-04 → Di Chuyển Drive → Gmail",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        980,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 2
+            }
+          ]
+        }
+      },
+      "id": "wf6-sch",
+      "name": "Quét INBOX (2 phút)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        80,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "drive-inbox-ingest",
+        "responseMode": "responseNode",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "wf6-wh",
+      "name": "Webhook: Quét Drive INBOX",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        80,
+        260
+      ],
+      "webhookId": "drive-inbox-ingest"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://docuguard-server:3001/api/google/drive/inbox/ingest",
+        "options": {
+          "timeout": 60000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"maxFiles\": {{ Number(($json.body || $json).maxFiles || 10) }},\n  \"email\": {{ JSON.stringify(($json.body || $json).ownerEmail || ($json.body || $json).email || \"\") }}\n}"
+      },
+      "id": "wf6-ingest",
+      "name": "Thu nhận tệp INBOX & OCR",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        380,
+        160
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "wf6-has-new-cond",
+              "leftValue": "={{ (() => { const d = $json.data || $json; const arr = d.items || d.ingestedFiles || d.files || []; return Array.isArray(arr) && arr.length > 0; })() }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "wf6-has-new",
+      "name": "Có tệp mới?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        680,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first()?.json || {};\nconst d = raw.data !== undefined ? raw.data : raw;\nconst arr = Array.isArray(d.items) ? d.items : (Array.isArray(d.ingestedFiles) ? d.ingestedFiles : (Array.isArray(d.files) ? d.files : []));\nreturn arr\n  .filter((f) => f && (f.documentId || f._id || f.id))\n  .map((f) => ({\n    json: {\n      documentId: String(f.documentId || f._id || f.id),\n      title: String(f.title || f.originalFileName || f.name || 'Tài liệu INBOX'),\n      ownerEmail: String(f.ownerEmail || f.userEmail || ''),\n      ocrUsed: Boolean(f.ocrUsed || f.hasOcrText),\n      driveFileId: String(f.driveFileId || ''),\n    },\n  }));"
+      },
+      "id": "wf6-split",
+      "name": "Tách danh sách tệp INBOX",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "wf6-loop",
+      "name": "Lặp từng tệp INBOX",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1280,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://n8n:5678/webhook/document-auto-organize",
+        "options": {
+          "timeout": 45000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"mode\": \"single\",\n  \"documentId\": {{ JSON.stringify($json.documentId) }},\n  \"ownerEmail\": {{ JSON.stringify($json.ownerEmail || \"\") }},\n  \"triggerSource\": \"drive-inbox\"\n}"
+      },
+      "id": "wf6-wf1",
+      "name": "Gọi WF-01 Phân loại AI",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1520,
+        240
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://n8n:5678/webhook/rag-index-document",
+        "options": {
+          "timeout": 30000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"documentId\": {{ JSON.stringify($(\"Lặp từng tệp INBOX\").item.json.documentId) }},\n  \"title\": {{ JSON.stringify($(\"Lặp từng tệp INBOX\").item.json.title) }},\n  \"triggerSource\": \"drive-inbox\"\n}"
+      },
+      "id": "wf6-wf4",
+      "name": "Gọi WF-04 Lập chỉ mục RAG",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1780,
+        240
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://docuguard-server:3001/api/google/drive/inbox/move",
+        "options": {
+          "timeout": 20000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"documentId\": {{ JSON.stringify($(\"Lặp từng tệp INBOX\").item.json.documentId) }},\n  \"folderPath\": {{ JSON.stringify($(\"Gọi WF-01 Phân loại AI\").first().json.folderPath || \"Tài liệu chung\") }},\n  \"category\": {{ JSON.stringify($(\"Gọi WF-01 Phân loại AI\").first().json.category || \"other\") }},\n  \"needsReview\": {{ Boolean($(\"Gọi WF-01 Phân loại AI\").first().json.needsReview) }}\n}"
+      },
+      "id": "wf6-move",
+      "name": "Di chuyển tệp trên Drive",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2040,
+        240
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const files = $('Tách danh sách tệp INBOX').all().map((i) => i.json);\nconst moves = $input.all().map((i) => i.json?.data || i.json || {});\nconst moveById = new Map(moves.filter((m) => m.documentId).map((m) => [String(m.documentId), m]));\n\nconst groups = new Map();\nfor (let idx = 0; idx < files.length; idx++) {\n  const f = files[idx];\n  const mv = moveById.get(f.documentId) || moves[idx] || {};\n  const row = {\n    documentId: f.documentId,\n    title: f.title,\n    ownerEmail: f.ownerEmail,\n    ocrUsed: f.ocrUsed,\n    targetFolder: String(mv.targetFolderName || 'DocuGuard'),\n    moved: Boolean(mv.moved !== false),\n  };\n  if (!groups.has(row.ownerEmail)) groups.set(row.ownerEmail, []);\n  groups.get(row.ownerEmail).push(row);\n}\n\nconst out = [];\nfor (const [email, list] of groups.entries()) {\n  const rowsHtml = list\n    .map((x) => \"<tr><td style='padding:8px;border-bottom:1px solid #e2e8f0;'><b>\" + x.title + \"</b></td><td style='padding:8px;border-bottom:1px solid #e2e8f0;'>\" + (x.ocrUsed ? 'OCR' : 'Văn bản') + \"</td><td style='padding:8px;border-bottom:1px solid #e2e8f0;'>DocuGuard/\" + x.targetFolder + \"</td></tr>\")\n    .join('');\n  out.push({\n    json: {\n      toEmail: email,\n      filesCount: list.length,\n      subject: '[DocuGuard INBOX] Đã thu nhận & phân loại tự động ' + list.length + ' tệp mới',\n      htmlBody: \"<div style='font-family:Arial,sans-serif;max-width:640px;padding:20px;border:1px solid #cbd5e1;border-radius:12px;'><h2 style='margin-top:0;color:#0f766e;'>Báo Cáo Thu Nhận Google Drive INBOX (\" + list.length + \" tệp)</h2><table style='width:100%;border-collapse:collapse;font-size:13px;'><thead><tr style='background:#f1f5f9;text-align:left;'><th style='padding:8px;'>Tài liệu</th><th style='padding:8px;'>Trích xuất</th><th style='padding:8px;'>Thư mục Drive</th></tr></thead><tbody>\" + rowsHtml + \"</tbody></table></div>\",\n      items: list,\n    },\n  });\n}\nreturn out.length > 0 ? out : [{ json: { toEmail: '', filesCount: 0, subject: '', htmlBody: '', items: [] } }];"
+      },
+      "id": "wf6-digest-prep",
+      "name": "Tổng hợp báo cáo chủ sở hữu",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1780,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://docuguard-server:3001/api/google/gmail/send",
+        "options": {
+          "timeout": 10000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"toEmail\": {{ JSON.stringify($json.toEmail || \"\") }},\n  \"subject\": {{ JSON.stringify($json.subject || \"[DocuGuard INBOX] Báo cáo thu nhận tệp mới\") }},\n  \"htmlBody\": {{ JSON.stringify($json.htmlBody || \"<p>Đã thu nhận tệp mới từ DocuGuard INBOX.</p>\") }}\n}"
+      },
+      "id": "wf6-gmail",
+      "name": "Gửi Gmail tổng kết INBOX",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2040,
+        40
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://docuguard-server:3001/api/automation/log-execution",
+        "options": {
+          "timeout": 8000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"workflowKey\": \"drive-inbox-ingest\",\n  \"workflowName\": \"DocuGuard — Thu Nhận Tự Động Google Drive INBOX & OCR\",\n  \"status\": \"success\",\n  \"triggerSource\": {{ JSON.stringify($(\"Webhook: Quét Drive INBOX\").isExecuted ? \"webhook\" : \"cron\") }},\n  \"scannedDocumentsCount\": {{ Number($(\"Tách danh sách tệp INBOX\").all().length) }},\n  \"notificationsSentCount\": {{ Number($(\"Tổng hợp báo cáo chủ sở hữu\").all().filter((x) => x.json.toEmail).length) }}\n}"
+      },
+      "id": "wf6-log",
+      "name": "Ghi nhật ký INBOX",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2300,
+        40
+      ],
+      "onError": "continueRegularOutput",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "wf6-is-wh-cond",
+              "leftValue": "={{ $(\"Webhook: Quét Drive INBOX\").isExecuted }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "wf6-is-wh",
+      "name": "Gọi từ Webhook?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "executeOnce": true,
+      "position": [
+        2540,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify((() => {\n  const ran = $(\"Tách danh sách tệp INBOX\").isExecuted;\n  const count = ran ? $(\"Tách danh sách tệp INBOX\").all().length : 0;\n  return {\n    status: \"completed\",\n    workflow: \"WF-06: Thu Nhận Tự Động Google Drive INBOX & OCR\",\n    ingestedCount: count,\n    message: count > 0 ? (\"Đã thu nhận, phân loại AI, lập chỉ mục RAG và di chuyển \" + count + \" tệp từ DocuGuard INBOX.\") : \"Không có tệp mới trong DocuGuard INBOX\",\n    timestamp: new Date().toISOString(),\n  };\n})()) }}",
+        "options": {}
+      },
+      "id": "wf6-resp",
+      "name": "Phản hồi Drive INBOX",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "executeOnce": true,
+      "position": [
+        2780,
+        140
+      ]
+    }
+  ],
+  "connections": {
+    "Quét INBOX (2 phút)": {
+      "main": [
+        [
+          {
+            "node": "Thu nhận tệp INBOX & OCR",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook: Quét Drive INBOX": {
+      "main": [
+        [
+          {
+            "node": "Thu nhận tệp INBOX & OCR",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Thu nhận tệp INBOX & OCR": {
+      "main": [
+        [
+          {
+            "node": "Có tệp mới?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Có tệp mới?": {
+      "main": [
+        [
+          {
+            "node": "Tách danh sách tệp INBOX",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gọi từ Webhook?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tách danh sách tệp INBOX": {
+      "main": [
+        [
+          {
+            "node": "Lặp từng tệp INBOX",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lặp từng tệp INBOX": {
+      "main": [
+        [
+          {
+            "node": "Tổng hợp báo cáo chủ sở hữu",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gọi WF-01 Phân loại AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gọi WF-01 Phân loại AI": {
+      "main": [
+        [
+          {
+            "node": "Gọi WF-04 Lập chỉ mục RAG",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gọi WF-04 Lập chỉ mục RAG": {
+      "main": [
+        [
+          {
+            "node": "Di chuyển tệp trên Drive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Di chuyển tệp trên Drive": {
+      "main": [
+        [
+          {
+            "node": "Lặp từng tệp INBOX",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tổng hợp báo cáo chủ sở hữu": {
+      "main": [
+        [
+          {
+            "node": "Gửi Gmail tổng kết INBOX",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gửi Gmail tổng kết INBOX": {
+      "main": [
+        [
+          {
+            "node": "Ghi nhật ký INBOX",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ghi nhật ký INBOX": {
+      "main": [
+        [
+          {
+            "node": "Gọi từ Webhook?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gọi từ Webhook?": {
+      "main": [
+        [
+          {
+            "node": "Phản hồi Drive INBOX",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "DocuGuardWF0005"
+  }
+}

@@ -8,13 +8,12 @@
 
 export interface ApiCacheEntry<T = unknown> {
   data: T;
-  isMock: boolean;
   updatedAt: number;
   requestStartedAt: number;
 }
 
 export interface ApiInFlightEntry<T = unknown> {
-  promise: Promise<{ data: T; isMock: boolean }>;
+  promise: Promise<{ data: T }>;
   controller: AbortController;
   subscribers: number;
   epoch: number;

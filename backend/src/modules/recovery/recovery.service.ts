@@ -184,9 +184,10 @@ export class RecoveryService {
     const backupPath = this.resolveLocalPath(recovery.sourceBackupPath || doc.backupFilePath, 'backups');
     const filePath = this.resolveLocalPath(doc.filePath, 'documents');
     let restoredHash = doc.backupHash || recovery.sourceBackupHash;
+    let backupBuffer: Buffer | null = null;
 
     if (fs.existsSync(backupPath)) {
-      const backupBuffer = fs.readFileSync(backupPath);
+      backupBuffer = fs.readFileSync(backupPath);
       restoredHash = crypto.createHash('sha256').update(backupBuffer).digest('hex');
       fs.mkdirSync(path.dirname(filePath), { recursive: true });
       fs.writeFileSync(filePath, backupBuffer);
@@ -197,9 +198,34 @@ export class RecoveryService {
       );
     }
 
+    const nextMeta: Record<string, unknown> = {
+      ...((doc.metadata ?? {}) as Record<string, unknown>),
+      lastAlertedTamperMarker: undefined,
+      lastTamperSource: undefined,
+    };
+
+    if (doc.driveFileId && backupBuffer && this.googleService) {
+      const driveRestore = await this.googleService.restoreFileContentToDrive(
+        doc.driveFileId,
+        backupBuffer,
+        doc.mimeType,
+        {
+          userId: doc.uploadedBy ? String(doc.uploadedBy) : undefined,
+          email: doc.ownerEmail,
+        },
+      );
+      if (driveRestore.updated) {
+        if (driveRestore.modifiedTime) nextMeta.driveModifiedTime = driveRestore.modifiedTime;
+        if (driveRestore.md5Checksum) nextMeta.driveMd5Checksum = driveRestore.md5Checksum;
+        if (driveRestore.headRevisionId) nextMeta.driveHeadRevisionId = driveRestore.headRevisionId;
+      }
+    }
+
     doc.fileHash = restoredHash;
     doc.integrityStatus = IntegrityStatus.INTACT;
     doc.isMissing = false;
+    doc.metadata = nextMeta;
+    doc.markModified('metadata');
     doc.healthDeductions = doc.healthDeductions.filter(
       (d) => d.rule !== 'INTEGRITY_TAMPERED' && d.rule !== 'MISSING_FILE',
     );

@@ -181,5 +181,40 @@ describe('PdfIntelligenceService', () => {
       }),
     );
   });
+
+  it('fallback sang OcrService khi kiểm toán ảnh chụp hóa đơn không có text layer', async () => {
+    const mockOcrService: any = {
+      extractTextForFile: vi.fn().mockResolvedValue({
+        text: 'HOA DON GTGT Nha cung cap: Viettel IDC MST: 0100109106 Ngay: 2026-12-01 Tong tien thanh toan: 18500000 VND',
+        usedOcr: true,
+        pagesProcessed: 1,
+        engine: 'tesseract-vie+eng',
+        ocrAvailable: true,
+      }),
+    };
+
+    const serviceWithOcr = new PdfIntelligenceService(
+      mockDocModel,
+      mockVersionModel,
+      mockIncidentModel,
+      mockAuditService,
+      mockGoogleService,
+      mockOcrService,
+    );
+
+    const fakeImageFile = {
+      buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      originalname: 'hoa-don-chup.png',
+      mimetype: 'image/png',
+      size: 8,
+    } as Express.Multer.File;
+
+    const result = await serviceWithOcr.auditInvoicePdf(fakeImageFile, {});
+
+    expect(mockOcrService.extractTextForFile).toHaveBeenCalledTimes(1);
+    expect(result.success).toBe(true);
+    expect(result.totalAmount).toBe(18500000);
+    expect(result.taxCode).toBe('0100109106');
+  });
 });
 

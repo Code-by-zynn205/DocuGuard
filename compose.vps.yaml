@@ -1,0 +1,117 @@
+# compose.vps.yaml — DocuGuard All-in-One VPS Deployment
+# Gồm đủ 5 dịch vụ độc lập: MongoDB + n8n + Backend (NestJS + Tesseract OCR) + Frontend (Next.js) + Nginx Gateway (port 80)
+#
+# Cách chạy nhanh trên VPS Ubuntu:
+#   bash deploy/vps-setup.sh
+# Hoặc thủ công:
+#   VPS_PUBLIC_URL=http://<IP_VPS> docker compose -f compose.vps.yaml up -d --build
+
+services:
+  mongodb:
+    image: mongo:8.2
+    container_name: mongodb
+    restart: unless-stopped
+    environment:
+      - MONGO_INITDB_ROOT_USERNAME=admin
+      - MONGO_INITDB_ROOT_PASSWORD=123
+      - MONGO_INITDB_DATABASE=docuguard
+    volumes:
+      - docuguard-mongo-data:/data/db
+    networks:
+      - docuguard-network
+    healthcheck:
+      test: ["CMD", "mongosh", "-u", "admin", "-p", "123", "--authenticationDatabase", "admin", "--eval", "db.adminCommand('ping')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    container_name: n8n
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    environment:
+      - GENERIC_TIMEZONE=Asia/Ho_Chi_Minh
+      - TZ=Asia/Ho_Chi_Minh
+      - N8N_SECURE_COOKIE=false
+      - N8N_HOST=${VPS_HOST:-localhost}
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=${VPS_PROTOCOL:-http}
+      - WEBHOOK_URL=${N8N_PUBLIC_URL:-http://localhost:5678/}
+      - N8N_RUNNERS_ENABLED=true
+    volumes:
+      - docuguard-n8n-data:/home/node/.n8n
+      - ./n8n/workflows:/tmp/dg_wf:ro
+    networks:
+      - docuguard-network
+
+  server:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: docuguard-server
+    container_name: docuguard-server
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    env_file:
+      - ./backend/.env
+    environment:
+      - NODE_ENV=production
+      - PORT=3001
+      - MONGODB_URI=mongodb://admin:123@mongodb:27017/docuguard?authSource=admin
+      - N8N_BASE_URL=http://n8n:5678
+      - FRONTEND_ORIGIN=${VPS_PUBLIC_URL:-http://localhost},http://localhost:3000
+      - DOCUMENT_STORAGE_PATH=/app/storage/documents
+    volumes:
+      - ./backend/storage/documents:/app/storage/documents
+      - ./backend/storage/backups:/app/storage/backups
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      n8n:
+        condition: service_started
+    networks:
+      - docuguard-network
+
+  client:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: docuguard-client
+    container_name: docuguard-client
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      # Frontend tự dùng same-origin (/api/* qua Nginx gateway) khi truy cập qua IP/domain VPS
+      - NEXT_PUBLIC_API_URL=${VPS_PUBLIC_URL:-http://localhost:3001}
+    depends_on:
+      - server
+    networks:
+      - docuguard-network
+
+  gateway:
+    image: nginx:1.27-alpine
+    container_name: docuguard-gateway
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./deploy/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - client
+      - server
+    networks:
+      - docuguard-network
+
+volumes:
+  docuguard-mongo-data:
+    name: docuguard-mongo-data
+  docuguard-n8n-data:
+    name: docuguard-n8n-data
+
+networks:
+  docuguard-network:
+    name: docuguard-network

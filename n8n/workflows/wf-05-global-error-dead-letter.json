@@ -1,0 +1,195 @@
+{
+  "id": "DocuGuardWF0005",
+  "name": "WF-05: Giám Sát Lỗi Toàn Cục (Global Error Guard)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## WF-05: Giám Sát Lỗi Toàn Cục (WF-01, WF-02, WF-03, WF-04, WF-06)\n- Global Error Trigger + Webhook `/error-dead-letter-guard` → Phân loại lỗi mạng (retryable) vs lỗi logic (fatal) → Lưu Nhật ký Audit",
+        "width": 1480,
+        "height": 440,
+        "color": 3
+      },
+      "id": "st5-1",
+      "name": "Khung WF-05: Bắt Lỗi Toàn Cục & Dead-Letter Audit",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        20,
+        -40
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "wf5-err",
+      "name": "Bắt lỗi toàn cục",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        80,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "error-dead-letter-guard",
+        "responseMode": "responseNode",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "wf5-wh",
+      "name": "Webhook: Kiểm thử bắt lỗi",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        80,
+        260
+      ],
+      "webhookId": "error-dead-letter-guard"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first()?.json || {};\nconst p = raw.body || raw;\nconst msg = String(p.errorMessage || p.execution?.error?.message || 'Lỗi không xác định trong workflow n8n');\nconst isRetryable = /(timeout|econnrefused|econnreset|etimedout|502|503|504|network)/i.test(msg);\nreturn [{\n  json: {\n    workflowId: String(p.workflowId || p.workflow?.id || 'unknown'),\n    workflowName: String(p.workflowName || p.workflow?.name || 'DocuGuard n8n Workflow'),\n    executionId: String(p.executionId || p.execution?.id || ('err-' + Date.now())),\n    lastNodeExecuted: String(p.lastNodeExecuted || p.execution?.lastNodeExecuted || 'unknown'),\n    errorMessage: msg,\n    errorClass: isRetryable ? 'retryable' : 'fatal',\n    failedAt: new Date().toISOString(),\n  }\n}];"
+      },
+      "id": "wf5-classify",
+      "name": "Phân loại lỗi (Mạng / Logic)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://docuguard-server:3001/api/automation/error-report",
+        "options": {
+          "timeout": 8000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"workflowId\": {{ JSON.stringify($json.workflowId) }},\n  \"workflowName\": {{ JSON.stringify($json.workflowName) }},\n  \"executionId\": {{ JSON.stringify($json.executionId) }},\n  \"lastNodeExecuted\": {{ JSON.stringify($json.lastNodeExecuted) }},\n  \"errorMessage\": {{ JSON.stringify($json.errorMessage) }},\n  \"errorClass\": {{ JSON.stringify($json.errorClass) }},\n  \"failedAt\": {{ JSON.stringify($json.failedAt) }}\n}"
+      },
+      "id": "wf5-persist",
+      "name": "Lưu Nhật ký lỗi (Audit)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        700,
+        180
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "wf5-if-wh-cond",
+              "leftValue": "={{ $(\"Webhook: Kiểm thử bắt lỗi\").isExecuted }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "wf5-if-wh",
+      "name": "Gọi từ Webhook?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        980,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"status\": \"recorded\",\n  \"workflow\": \"WF-05: Giám Sát Lỗi Toàn Cục (Global Error Guard)\",\n  \"executionId\": {{ JSON.stringify($(\"Phân loại lỗi (Mạng / Logic)\").first().json.executionId) }},\n  \"errorClass\": {{ JSON.stringify($(\"Phân loại lỗi (Mạng / Logic)\").first().json.errorClass) }},\n  \"persisted\": true,\n  \"timestamp\": {{ JSON.stringify($now.toISO()) }}\n}",
+        "options": {}
+      },
+      "id": "wf5-resp",
+      "name": "Phản hồi Bắt lỗi",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1260,
+        180
+      ]
+    }
+  ],
+  "connections": {
+    "Bắt lỗi toàn cục": {
+      "main": [
+        [
+          {
+            "node": "Phân loại lỗi (Mạng / Logic)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook: Kiểm thử bắt lỗi": {
+      "main": [
+        [
+          {
+            "node": "Phân loại lỗi (Mạng / Logic)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Phân loại lỗi (Mạng / Logic)": {
+      "main": [
+        [
+          {
+            "node": "Lưu Nhật ký lỗi (Audit)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lưu Nhật ký lỗi (Audit)": {
+      "main": [
+        [
+          {
+            "node": "Gọi từ Webhook?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gọi từ Webhook?": {
+      "main": [
+        [
+          {
+            "node": "Phản hồi Bắt lỗi",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  }
+}

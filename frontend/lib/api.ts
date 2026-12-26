@@ -88,7 +88,6 @@ export interface ApiResponse<T> {
   success: boolean;
   data: T;
   timestamp: string;
-  isMock?: boolean;
 }
 
 export interface ApiError {
@@ -105,7 +104,6 @@ export interface RequestOptions extends Omit<RequestInit, "body" | "method"> {
   params?: Record<string, QueryParamValue>;
   token?: string;
   timeoutMs?: number;
-  mockFallback?: boolean;
 }
 
 export class ApiException extends Error {
@@ -203,11 +201,8 @@ async function request<T>(
     signal: externalSignal,
     method = "GET",
     body,
-    // Giữ tương thích chữ ký tham số nhưng luôn tắt hoàn toàn mock fallback
-    mockFallback: _ignoredMockFallback,
     ...fetchInit
   } = options;
-  void _ignoredMockFallback;
 
   const url = buildUrl(path, params);
   const bearerToken = token ?? getAuthToken();
@@ -269,7 +264,6 @@ async function request<T>(
         success: true,
         data: undefined as T,
         timestamp: new Date().toISOString(),
-        isMock: false,
       };
     }
 
@@ -280,14 +274,13 @@ async function request<T>(
       "success" in json &&
       "data" in json
     ) {
-      return { ...(json as ApiResponse<T>), isMock: false };
+      return json as ApiResponse<T>;
     }
 
     return {
       success: true,
       data: json as T,
       timestamp: new Date().toISOString(),
-      isMock: false,
     };
   } catch (err) {
     if (err instanceof ApiException || externalSignal?.aborted) {

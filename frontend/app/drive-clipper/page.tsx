@@ -2,23 +2,29 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import {
+  Check,
   CheckCircle2,
   Cloud,
+  Copy,
   ExternalLink,
   FileCode2,
   FolderSync,
   Globe,
+  Inbox,
   Mail,
+  Puzzle,
   RefreshCw,
+  ScanSearch,
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
 import { StatCard } from '@/components/common/StatCard';
 import { Button } from '@/components/ui/Button';
+import { DOCUMENT_CATEGORY_LABELS } from '@/constants';
 import { useToast } from '@/hooks/useToast';
 import { apiClient, getApiBaseUrl } from '@/lib/api';
-import { getAuthUser } from '@/lib/auth';
-import type { Document } from '@/types';
+import { getAuthToken, getAuthUser, getRefreshToken } from '@/lib/auth';
+import type { Document, DocumentCategory } from '@/types';
 
 interface GoogleStatus {
   googleConfigured: boolean;
@@ -37,20 +43,77 @@ interface DriveFileItem {
   webViewLink?: string;
 }
 
+interface DriveInboxStatus {
+  connected?: boolean;
+  inboxFolderId?: string | null;
+  inboxFolderName?: string;
+  inboxWebViewLink?: string | null;
+  pendingCount: number;
+  ingestedCount: number;
+  lastIngestedAt?: string | null;
+}
+
+interface DriveInboxIngestResult {
+  ingestedCount?: number;
+  createdCount?: number;
+  ocrCount?: number;
+  ocrProcessedCount?: number;
+  scannedCount?: number;
+  skippedCount?: number;
+  failedCount?: number;
+  inboxWebViewLink?: string | null;
+  message?: string;
+}
+
+function encodeBase64Utf8(value: string): string {
+  const bytes = new TextEncoder().encode(value);
+  let binary = '';
+  for (const byte of bytes) {
+    binary += String.fromCharCode(byte);
+  }
+  return window.btoa(binary);
+}
+
+async function copyTextToClipboard(text: string): Promise<boolean> {
+  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fallback sang textarea nếu trình duyệt chặn Clipboard API
+    }
+  }
+
+  if (typeof document === 'undefined') return false;
+  const textarea = document.createElement('textarea');
+  textarea.value = text;
+  textarea.setAttribute('readonly', '');
+  textarea.style.position = 'fixed';
+  textarea.style.opacity = '0';
+  document.body.appendChild(textarea);
+  textarea.select();
+  const copied = document.execCommand('copy');
+  textarea.remove();
+  return copied;
+}
+
 export default function DriveClipperPage() {
   const toast = useToast();
   const [status, setStatus] = useState<GoogleStatus | null>(null);
+  const [inboxStatus, setInboxStatus] = useState<DriveInboxStatus | null>(null);
   const [driveFiles, setDriveFiles] = useState<DriveFileItem[]>([]);
   const [clips, setClips] = useState<Document[]>([]);
   const [loading, setLoading] = useState(true);
   const [syncingDrive, setSyncingDrive] = useState(false);
+  const [ingestingInbox, setIngestingInbox] = useState(false);
   const [testingGmail, setTestingGmail] = useState(false);
   const [clipping, setClipping] = useState(false);
+  const [copiedExtCode, setCopiedExtCode] = useState(false);
 
   const [selectedText, setSelectedText] = useState('');
   const [pageTitle, setPageTitle] = useState('');
-  const [sourceUrl, setSourceUrl] = useState('https://www.facebook.com/');
-  const [sourcePlatform, setSourcePlatform] = useState<'google' | 'facebook' | 'web'>('facebook');
+  const [sourceUrl, setSourceUrl] = useState('');
+  const [sourcePlatform, setSourcePlatform] = useState<'google' | 'facebook' | 'web'>('web');
   const [notifyGmail, setNotifyGmail] = useState(false);
 
   const currentUser = getAuthUser();
@@ -58,21 +121,28 @@ export default function DriveClipperPage() {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [statusRes, clipsRes] = await Promise.all([
-        apiClient.get<GoogleStatus>('/google/status', { mockFallback: false }).catch(() => null),
-        apiClient.get<Document[]>('/web-clipper/clips', { mockFallback: false }).catch(() => null),
+      const [statusRes, clipsRes, inboxRes] = await Promise.all([
+        apiClient.get<GoogleStatus>('/google/status').catch(() => null),
+        apiClient.get<Document[]>('/web-clipper/clips').catch(() => null),
+        apiClient.get<DriveInboxStatus>('/google/drive/inbox/status').catch(() => null),
       ]);
 
       if (statusRes?.data) {
         setStatus(statusRes.data);
         if (statusRes.data.connected) {
           const filesRes = await apiClient
-            .get<DriveFileItem[]>('/google/drive/files', { mockFallback: false })
+            .get<DriveFileItem[]>('/google/drive/files')
             .catch(() => null);
           if (Array.isArray(filesRes?.data)) {
             setDriveFiles(filesRes.data);
           }
+        } else {
+          setDriveFiles([]);
         }
+      }
+
+      if (inboxRes?.data) {
+        setInboxStatus(inboxRes.data);
       }
 
       if (Array.isArray(clipsRes?.data)) {
@@ -101,9 +171,9 @@ export default function DriveClipperPage() {
         createdCount: number;
         verifiedCount: number;
         tamperedCount: number;
-      }>('/google/drive/sync', { email: currentUser?.email }, { mockFallback: false, timeoutMs: 60_000 });
+      }>('/google/drive/sync', { email: currentUser?.email }, { timeoutMs: 60_000 });
       toast.success(
-        `Đã quét ${res.data.scannedFiles} file Drive: thêm mới ${res.data.createdCount}, nguyên vẹn ${res.data.verifiedCount}, cảnh báo ${res.data.tamperedCount}.`,
+        `Đã quét ${res.data.scannedFiles} tệp Drive: thêm mới ${res.data.createdCount}, nguyên vẹn ${res.data.verifiedCount}, cảnh báo ${res.data.tamperedCount}.`,
       );
       await loadData();
     } catch (err) {
@@ -113,24 +183,99 @@ export default function DriveClipperPage() {
     }
   };
 
+  const handleIngestInbox = async () => {
+    setIngestingInbox(true);
+    try {
+      const res = await apiClient.post<DriveInboxIngestResult>(
+        '/google/drive/inbox/ingest',
+        { email: currentUser?.email || status?.connectedEmail || undefined },
+        { timeoutMs: 90_000 },
+      );
+      const data = res.data || {};
+      const ingested = data.ingestedCount ?? data.createdCount ?? 0;
+      const ocrCount = data.ocrCount ?? data.ocrProcessedCount ?? 0;
+      const skipped = data.skippedCount ?? 0;
+
+      if (ingested > 0) {
+        const ocrSuffix = ocrCount > 0 ? ` (trong đó đã đọc OCR ${ocrCount} ảnh/bản scan)` : '';
+        const skippedSuffix = skipped > 0 ? `, bỏ qua ${skipped} tệp đã có` : '';
+        toast.success(
+          `Đã tự động nhập kho ${ingested} tệp từ DocuGuard INBOX${ocrSuffix}${skippedSuffix}!`,
+        );
+      } else if (data.message) {
+        toast.info(data.message);
+      } else {
+        toast.info('Hộp thư DocuGuard INBOX hiện chưa có tệp mới nào cần xử lý.');
+      }
+
+      await loadData();
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : 'Không thể quét hộp thư DocuGuard INBOX lúc này.',
+      );
+    } finally {
+      setIngestingInbox(false);
+    }
+  };
+
   const handleTestGmail = async () => {
     setTestingGmail(true);
     try {
       const res = await apiClient.post<{ sent: boolean; reason?: string }>(
         '/google/gmail/test',
         { email: status?.connectedEmail || currentUser?.email },
-        { mockFallback: false, timeoutMs: 25_000 },
+        { timeoutMs: 25_000 },
       );
       if (res.data.sent) {
         toast.success('Đã gửi email kiểm tra qua Gmail thành công!');
       } else {
-        toast.warning(res.data.reason || 'Chưa kết nối Gmail OAuth.');
+        toast.warning(res.data.reason || 'Chưa kết nối tài khoản Gmail.');
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Không gửi được Gmail kiểm tra.');
     } finally {
       setTestingGmail(false);
     }
+  };
+
+  const handleCopyExtensionCode = async () => {
+    const accessToken = getAuthToken();
+    if (!accessToken) {
+      toast.error('Bạn cần đăng nhập DocuGuard trước khi sao chép mã kết nối tiện ích.');
+      return;
+    }
+
+    const refreshToken = getRefreshToken();
+    const user = getAuthUser();
+    const apiBaseUrl = getApiBaseUrl();
+
+    const connectionData = {
+      accessToken,
+      refreshToken: refreshToken || undefined,
+      apiBaseUrl,
+      user: user
+        ? {
+            email: user.email,
+            fullName: user.fullName,
+          }
+        : undefined,
+    };
+
+    const code = `dg_ext_${encodeBase64Utf8(JSON.stringify(connectionData))}`;
+    const copied = await copyTextToClipboard(code);
+
+    if (!copied) {
+      toast.error('Không thể tự động sao chép vào bộ nhớ tạm. Vui lòng thử lại.');
+      return;
+    }
+
+    setCopiedExtCode(true);
+    toast.success(
+      'Đã sao chép mã kết nối! Mở tiện ích DocuGuard trên Chrome và dán mã để lưu trực tiếp từ Facebook/Web.',
+    );
+    window.setTimeout(() => setCopiedExtCode(false), 2500);
   };
 
   const handleSubmitClip = async (e: React.FormEvent) => {
@@ -140,7 +285,11 @@ export default function DriveClipperPage() {
     try {
       const res = await apiClient.post<{
         document: Document;
-        classification: { category: string; department: string; classifierMode: string };
+        classification: {
+          category: DocumentCategory;
+          department: string;
+          isConfidential?: boolean;
+        };
         driveSynced: boolean;
       }>(
         '/web-clipper/clip',
@@ -153,10 +302,16 @@ export default function DriveClipperPage() {
           saveToDrive: true,
           notifyGmail,
         },
-        { mockFallback: false, timeoutMs: 30_000 },
+        { timeoutMs: 30_000 },
       );
+      const catLabel =
+        DOCUMENT_CATEGORY_LABELS[res.data.classification.category] ||
+        res.data.classification.category;
+      const confidentialSuffix = res.data.classification.isConfidential
+        ? ' · Phát hiện dữ liệu nhạy cảm'
+        : '';
       toast.success(
-        `AI (${res.data.classification.classifierMode}) đã phân loại [${res.data.classification.category}] & lưu thành công${res.data.driveSynced ? ' + đồng bộ Drive' : ''}!`,
+        `AI đã phân loại [${catLabel}] & lưu thành công${res.data.driveSynced ? ' + đồng bộ Drive' : ''}${confidentialSuffix}!`,
       );
       setSelectedText('');
       setPageTitle('');
@@ -168,19 +323,21 @@ export default function DriveClipperPage() {
     }
   };
 
+  const isInboxConnected = Boolean(inboxStatus?.connected ?? status?.connected);
+
   return (
     <div className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+        <div className="min-w-0">
           <h1 className="text-2xl font-bold tracking-tight text-ink">
             Google Drive &amp; Lưu web thông minh
           </h1>
           <p className="mt-1 text-sm text-ink-secondary">
-            Đồng bộ Google Drive bằng tài khoản Gmail, cảnh báo SHA-256 qua Gmail và lưu đoạn nội dung từ Google/Facebook.
+            Đồng bộ Google Drive bằng tài khoản Gmail, hộp thư đến tự động và lưu nhanh đoạn nội dung từ Google/Facebook.
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 shrink-0">
           <Button
             variant="secondary"
             leftIcon={<Mail className="h-4 w-4" />}
@@ -250,8 +407,8 @@ export default function DriveClipperPage() {
           }
           subtitle={
             status?.googleConfigured
-              ? 'Google OAuth2 đã cấu hình'
-              : 'Chưa cấu hình Google OAuth'
+              ? 'Kết nối Google đã sẵn sàng'
+              : 'Chưa cấu hình kết nối Google'
           }
           icon={<RefreshCw className="h-5 w-5" />}
           tone="emerald"
@@ -260,6 +417,92 @@ export default function DriveClipperPage() {
           onClick={() => void handleSyncDrive()}
         />
       </div>
+
+      {/* Hộp thư đến tự động (DocuGuard INBOX trên Google Drive) */}
+      <section className="rounded-2xl border border-border-subtle bg-surface p-5 sm:p-6">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="min-w-0 space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-brand-border bg-brand-soft text-brand-text">
+                <Inbox className="h-4 w-4" />
+              </span>
+              <h2 className="text-base font-bold text-ink">
+                Hộp thư đến tự động (DocuGuard INBOX trên Google Drive)
+              </h2>
+              <span
+                className={[
+                  'rounded-full border px-2.5 py-0.5 text-[11px] font-semibold',
+                  isInboxConnected
+                    ? 'border-success-border bg-success-soft text-success-text'
+                    : 'border-warning-border bg-warning-soft text-warning-text',
+                ].join(' ')}
+              >
+                {isInboxConnected ? 'Sẵn sàng tự động' : 'Chưa kết nối Drive'}
+              </span>
+            </div>
+            <p className="text-xs leading-relaxed text-ink-secondary">
+              Chỉ tự động xử lý &amp; sắp xếp tệp bạn thả vào thư mục DocuGuard INBOX (hỗ trợ đọc chữ trong ảnh/bản scan), không tác động tới các tệp cũ khác trên Drive.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {isInboxConnected && inboxStatus?.inboxWebViewLink ? (
+              <a
+                href={inboxStatus.inboxWebViewLink}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-border-strong bg-surface px-3.5 text-xs font-semibold text-ink transition-colors hover:bg-surface-hover"
+              >
+                <span>Mở thư mục DocuGuard INBOX</span>
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            ) : !isInboxConnected ? (
+              <Button variant="secondary" size="sm" onClick={handleConnectGoogle}>
+                Kết nối Google Drive
+              </Button>
+            ) : null}
+
+            <Button
+              variant="primary"
+              size="sm"
+              leftIcon={<ScanSearch className="h-4 w-4" />}
+              loading={ingestingInbox}
+              disabled={!isInboxConnected}
+              onClick={() => void handleIngestInbox()}
+            >
+              Quét hộp thư INBOX ngay
+            </Button>
+          </div>
+        </div>
+
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="flex items-center justify-between rounded-xl border border-border-subtle bg-surface-subtle px-4 py-3">
+            <div>
+              <p className="text-xs font-medium text-ink-secondary">Tệp đang chờ trong INBOX</p>
+              <p className="mt-0.5 text-[11px] text-ink-muted">
+                Chờ AI đọc nội dung, phân loại &amp; niêm phong SHA-256
+              </p>
+            </div>
+            <span className="font-mono text-2xl font-bold text-ink tabular-nums">
+              {loading ? '—' : (inboxStatus?.pendingCount ?? 0)}
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between rounded-xl border border-border-subtle bg-surface-subtle px-4 py-3">
+            <div>
+              <p className="text-xs font-medium text-ink-secondary">
+                Tệp đã tự động nhập kho từ INBOX
+              </p>
+              <p className="mt-0.5 text-[11px] text-ink-muted">
+                Đã lưu trữ an toàn và sắp xếp theo danh mục trên Drive
+              </p>
+            </div>
+            <span className="font-mono text-2xl font-bold text-success-text tabular-nums">
+              {loading ? '—' : (inboxStatus?.ingestedCount ?? 0)}
+            </span>
+          </div>
+        </div>
+      </section>
 
       <div id="web-clipper-section" className="grid grid-cols-1 gap-5 lg:grid-cols-2 scroll-mt-20">
         {/* Form Smart Web Clipper */}
@@ -275,13 +518,39 @@ export default function DriveClipperPage() {
               </Button>
             )}
           </div>
-          <p className="mt-1 text-xs text-ink-secondary">
-            Cài tiện ích trong thư mục{' '}
-            <code className="rounded border border-border-subtle bg-surface-muted px-1.5 py-0.5 font-mono text-[11px] text-ink">
-              chrome-extension/
-            </code>{' '}
-            để bôi đen trực tiếp trên Google/Facebook, hoặc thử nghiệm ngay bên dưới:
-          </p>
+
+          {/* Thanh kết nối nhanh Tiện ích trình duyệt */}
+          <div className="mt-3 flex flex-col gap-2.5 rounded-xl border border-brand-border bg-brand-soft/40 p-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p className="flex items-center gap-1.5 text-xs font-bold text-ink">
+                <Puzzle className="h-3.5 w-3.5 shrink-0 text-brand-text" />
+                Kết nối Tiện ích trình duyệt (Facebook / Web)
+              </p>
+              <p className="mt-0.5 text-[11px] leading-snug text-ink-secondary">
+                Tải thư mục{' '}
+                <code className="rounded border border-border-subtle bg-surface px-1 py-0.5 font-mono text-[10px] text-ink">
+                  chrome-extension/
+                </code>{' '}
+                vào Chrome/Edge, rồi sao chép mã bên cạnh để dán vào tiện ích.
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="shrink-0"
+              leftIcon={
+                copiedExtCode ? (
+                  <Check className="h-3.5 w-3.5 text-success-text" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" />
+                )
+              }
+              onClick={() => void handleCopyExtensionCode()}
+            >
+              {copiedExtCode ? 'Đã sao chép mã' : 'Sao chép mã kết nối tiện ích'}
+            </Button>
+          </div>
 
           <form onSubmit={handleSubmitClip} className="mt-4 space-y-3">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -321,6 +590,7 @@ export default function DriveClipperPage() {
                 type="url"
                 value={sourceUrl}
                 onChange={(e) => setSourceUrl(e.target.value)}
+                placeholder="https://..."
                 className="h-9 w-full rounded-lg border border-border-strong bg-surface px-3 text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
               />
             </div>
@@ -356,7 +626,7 @@ export default function DriveClipperPage() {
         </div>
 
         {/* Google Drive Files & Recent Clips */}
-        <div className="space-y-5">
+        <div className="space-y-5 min-w-0">
           <div className="rounded-2xl border border-border-subtle bg-surface p-6">
             <h2 className="flex items-center gap-2 text-base font-bold text-ink">
               <FileCode2 className="h-5 w-5 text-success-text" />
@@ -374,11 +644,11 @@ export default function DriveClipperPage() {
                     className="rounded-xl border border-border-subtle bg-surface-subtle p-3"
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <p className="text-sm font-semibold text-ink">
+                      <p className="min-w-0 truncate text-sm font-semibold text-ink">
                         {clip.title}
                       </p>
-                      <span className="rounded-full border border-brand-border bg-brand-soft px-2 py-0.5 text-[10px] font-bold uppercase text-brand-text">
-                        {clip.category}
+                      <span className="shrink-0 rounded-full border border-brand-border bg-brand-soft px-2 py-0.5 text-[10px] font-bold uppercase text-brand-text">
+                        {DOCUMENT_CATEGORY_LABELS[clip.category] || clip.category}
                       </span>
                     </div>
                     <p className="mt-1 line-clamp-2 text-xs text-ink-secondary">

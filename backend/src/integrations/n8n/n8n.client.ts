@@ -25,59 +25,69 @@ interface WorkflowMeta {
 }
 
 const ENDPOINT_WORKFLOW_MAP: Record<string, WorkflowMeta> = {
-  'document-health-scan': {
-    workflowId: 'wf-health-scanner',
-    workflowName: 'DocuGuard — Quét Sức Khỏe & Toàn Vẹn Định Kỳ',
-    workflowType: WorkflowType.HEALTH_SCANNER,
-  },
-  'incident-resolution': {
-    workflowId: 'wf-incident-resolution',
-    workflowName: 'DocuGuard — Điều Phối Xử Lý Sự Cố Tự Động',
-    workflowType: WorkflowType.AUTO_REMEDIATION,
-  },
-  'safe-recovery': {
-    workflowId: 'wf-safe-recovery',
-    workflowName: 'DocuGuard — Khôi Phục An Toàn & Phê Duyệt Gmail 1-Click',
-    workflowType: WorkflowType.RENEWAL_REMINDER,
-  },
-  'web-clipper': {
-    workflowId: 'wf-web-clipper',
-    workflowName: 'DocuGuard — Smart Web Clipper AI (Google / Facebook)',
+  'document-auto-organize': {
+    workflowId: 'wf-01-intelligent-router',
+    workflowName: 'WF-01 — Phân Loại AI, Chuẩn Hóa PDF & Kiểm Toán Hóa Đơn',
     workflowType: WorkflowType.WORKFLOW_MONITOR,
   },
   'pdf-classify-rename': {
-    workflowId: 'wf-pdf-classify',
-    workflowName: 'DocuGuard — Phân Loại PDF & Chuẩn Hóa Tên (AI)',
+    workflowId: 'wf-01-intelligent-router',
+    workflowName: 'WF-01 — Phân Loại AI, Chuẩn Hóa PDF & Kiểm Toán Hóa Đơn',
     workflowType: WorkflowType.WORKFLOW_MONITOR,
   },
   'invoice-audit': {
-    workflowId: 'wf-invoice-audit',
-    workflowName: 'DocuGuard — Kế Toán AI Bóc Tách & Kiểm Toán Hóa Đơn',
+    workflowId: 'wf-01-intelligent-router',
+    workflowName: 'WF-01 — Phân Loại AI, Chuẩn Hóa PDF & Kiểm Toán Hóa Đơn',
     workflowType: WorkflowType.AUTO_REMEDIATION,
   },
-  'contract-expiry-sentinel': {
-    workflowId: 'wf-contract-expiry-sentinel',
-    workflowName: 'DocuGuard — Giám Sát Hợp Đồng Hết Hạn & Gia Hạn AI',
+  'web-clipper': {
+    workflowId: 'wf-02-smart-web-clipper',
+    workflowName: 'WF-02 — Lưu Tài Liệu Duyệt Web & Facebook AI',
+    workflowType: WorkflowType.WORKFLOW_MONITOR,
+  },
+  'continuous-integrity-watch': {
+    workflowId: 'wf-03-integrity-lifecycle',
+    workflowName: 'WF-03 — Bảo Vệ Toàn Vẹn 24/7, Cảnh Báo AI, Khôi Phục & Gia Hạn',
+    workflowType: WorkflowType.HEALTH_SCANNER,
+  },
+  'document-health-scan': {
+    workflowId: 'wf-03-integrity-lifecycle',
+    workflowName: 'WF-03 — Bảo Vệ Toàn Vẹn 24/7, Cảnh Báo AI, Khôi Phục & Gia Hạn',
+    workflowType: WorkflowType.HEALTH_SCANNER,
+  },
+  'incident-resolution': {
+    workflowId: 'wf-03-integrity-lifecycle',
+    workflowName: 'WF-03 — Bảo Vệ Toàn Vẹn 24/7, Cảnh Báo AI, Khôi Phục & Gia Hạn',
+    workflowType: WorkflowType.AUTO_REMEDIATION,
+  },
+  'safe-recovery': {
+    workflowId: 'wf-03-integrity-lifecycle',
+    workflowName: 'WF-03 — Bảo Vệ Toàn Vẹn 24/7, Cảnh Báo AI, Khôi Phục & Gia Hạn',
     workflowType: WorkflowType.RENEWAL_REMINDER,
   },
-  'error-dead-letter-guard': {
-    workflowId: 'wf-error-dead-letter-guard',
-    workflowName: 'DocuGuard — Global Error Trigger & Dead-Letter Guard (n8n)',
-    workflowType: WorkflowType.WORKFLOW_MONITOR,
-  },
-  'document-auto-organize': {
-    workflowId: 'wf-document-auto-organize',
-    workflowName: 'DocuGuard — Tự Động Phân Loại & Sắp Xếp Thư Mục Tài Liệu',
-    workflowType: WorkflowType.WORKFLOW_MONITOR,
+  'contract-expiry-sentinel': {
+    workflowId: 'wf-03-integrity-lifecycle',
+    workflowName: 'WF-03 — Bảo Vệ Toàn Vẹn 24/7, Cảnh Báo AI, Khôi Phục & Gia Hạn',
+    workflowType: WorkflowType.RENEWAL_REMINDER,
   },
   'rag-index-document': {
-    workflowId: 'wf-rag-knowledge',
-    workflowName: 'DocuGuard — RAG Lập Chỉ Mục & Hỏi Đáp Tri Thức AI',
+    workflowId: 'wf-04-rag-knowledge',
+    workflowName: 'WF-04 — Trợ Lý Tri Thức RAG Phân Quyền',
     workflowType: WorkflowType.WORKFLOW_MONITOR,
   },
   'rag-query': {
-    workflowId: 'wf-rag-knowledge',
-    workflowName: 'DocuGuard — RAG Lập Chỉ Mục & Hỏi Đáp Tri Thức AI',
+    workflowId: 'wf-04-rag-knowledge',
+    workflowName: 'WF-04 — Trợ Lý Tri Thức RAG Phân Quyền',
+    workflowType: WorkflowType.WORKFLOW_MONITOR,
+  },
+  'error-dead-letter-guard': {
+    workflowId: 'wf-05-global-error-guard',
+    workflowName: 'WF-05 — Giám Sát Lỗi Toàn Cục & Nhật Ký Ngoại Lệ',
+    workflowType: WorkflowType.WORKFLOW_MONITOR,
+  },
+  'drive-inbox-ingest': {
+    workflowId: 'wf-06-drive-inbox-ocr',
+    workflowName: 'WF-06 — Thu Nhận Tự Động Google Drive INBOX & OCR',
     workflowType: WorkflowType.WORKFLOW_MONITOR,
   },
 };
@@ -328,5 +338,13 @@ export class N8nClient {
 
   async triggerRagQuery(payload: Record<string, unknown>): Promise<boolean> {
     return this.postWebhook('rag-query', payload);
+  }
+
+  async triggerContinuousIntegrityWatch(payload: Record<string, unknown>): Promise<boolean> {
+    return this.postWebhook('continuous-integrity-watch', payload, 45_000);
+  }
+
+  async triggerDriveInboxIngest(payload: Record<string, unknown>): Promise<boolean> {
+    return this.postWebhook('drive-inbox-ingest', payload, 45_000);
   }
 }

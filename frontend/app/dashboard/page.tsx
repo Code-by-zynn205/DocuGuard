@@ -9,11 +9,9 @@ import {
   DatabaseBackup,
   FileCheck2,
   RefreshCw,
-  RotateCcw,
   ScanSearch,
   ShieldAlert,
   ShieldCheck,
-  Upload,
 } from 'lucide-react';
 import { StatCard } from '@/components/common/StatCard';
 import { DataTable, type DataTableColumn } from '@/components/common/DataTable';
@@ -93,7 +91,6 @@ export default function DashboardPage() {
     data: stats,
     loading: statsLoading,
     isRefreshing: statsRefreshing,
-    isMock: statsIsMock,
     refetch: refetchStats,
   } = useApi<RawDashboardStats>('/dashboard/stats');
 
@@ -358,10 +355,10 @@ export default function DashboardPage() {
       render: (log) => (
         <div className="text-xs">
           <p className="font-medium text-ink">
-            {log.userEmail ?? 'system@docuguard.io'}
+            {log.userEmail || log.actorEmail || log.actorName || 'Hệ thống'}
           </p>
           <p className="font-mono text-[11px] text-ink-muted">
-            {log.ipAddress ?? '127.0.0.1'}
+            {log.ipAddress || '—'}
           </p>
         </div>
       ),
@@ -387,30 +384,24 @@ export default function DashboardPage() {
 
   const activePoint = hoveredDay ?? sevenDayTrend[sevenDayTrend.length - 1];
 
+  const criticalOpenCount = openIncidentsList.filter(
+    (i) => i.severity === 'critical',
+  ).length;
+
   return (
     <div className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6">
-      {/* Page Title & Quick Toolbar */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-bold tracking-tight text-ink">
-              Tổng quan hệ thống
-            </h1>
-            {statsIsMock && (
-              <Badge status="active" showDot>
-                Chế độ thử
-              </Badge>
-            )}
-          </div>
-          <p className="mt-1 text-sm text-ink-secondary">
-            Giám sát toàn vẹn tài liệu SHA-256, xu hướng rủi ro và khôi phục sự cố theo thời gian thực.
-          </p>
+      {/* Compact Page Title & Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <h1 className="text-2xl font-bold tracking-tight text-ink">
+            Tổng quan
+          </h1>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex items-center gap-2">
           <Button
             variant="secondary"
-            size="md"
+            size="sm"
             aria-busy={isRefreshingAny}
             onClick={handleRefreshAll}
             leftIcon={
@@ -423,12 +414,12 @@ export default function DashboardPage() {
           </Button>
           <Button
             variant="primary"
-            size="md"
+            size="sm"
             loading={scanning}
             onClick={handleRunHealthScan}
             leftIcon={<ScanSearch className="h-4 w-4" />}
           >
-            Quét sức khỏe ngay
+            Quét ngay
           </Button>
         </div>
       </div>
@@ -460,126 +451,119 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* Top Row: Soft Warm Matte KPI Strip */}
+      {/* Top Row: Clean 4-Card KPI Grid — Minimal Text, High Clarity */}
       <section
         aria-label="Chỉ số bảo mật tổng quan"
-        className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 overflow-hidden rounded-2xl border border-border-subtle bg-surface divide-y sm:divide-y-0 sm:divide-x divide-border-subtle"
+        className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
       >
-        <StatCard
-          title="Tổng tài liệu được bảo vệ"
-          value={totalProtectedDocs}
-          tone="cyan"
-          loading={statsLoading && docsLoading}
-          icon={<FileCheck2 className="h-5 w-5" />}
-          trend={{
-            value:
+        <div className="overflow-hidden rounded-2xl border border-border-subtle bg-surface shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+          <StatCard
+            title="Tài liệu"
+            value={totalProtectedDocs}
+            tone="cyan"
+            loading={statsLoading && docsLoading}
+            icon={<FileCheck2 className="h-4 w-4" />}
+            trend={
               docsAddedLast7Days > 0
-                ? `+${docsAddedLast7Days} tuần này`
-                : 'Không có tệp mới tuần này',
-            direction: docsAddedLast7Days > 0 ? 'up' : 'neutral',
-            label: 'Đã lập chỉ mục SHA-256',
-          }}
-          subtitle={`${stats?.healthyDocuments ?? 0} khỏe mạnh`}
-          href={ROUTES.DOCUMENTS}
-          actionLabel="Mở kho"
-        />
+                ? { value: `+${docsAddedLast7Days}`, direction: 'up' }
+                : undefined
+            }
+            subtitle={`${stats?.healthyDocuments ?? 0} đã xác minh`}
+            href={ROUTES.DOCUMENTS}
+            actionLabel="Mở kho"
+          />
+        </div>
 
-        <StatCard
-          title="Điểm sức khỏe hệ thống"
-          value={`${healthScorePercent}%`}
-          tone={healthTone}
-          loading={statsLoading}
-          icon={<Activity className="h-5 w-5" />}
-          trend={{
-            value: healthScorePercent >= 80 ? 'Ổn định' : 'Cần rà soát',
-            direction: healthScorePercent >= 80 ? 'up' : 'down',
-            label: '5 luật chấm điểm',
-          }}
-          subtitle="Ngưỡng an toàn ≥ 80%"
-          href={ROUTES.HEALTH_SCANNER}
-          actionLabel="Kiểm tra"
-        />
+        <div className="overflow-hidden rounded-2xl border border-border-subtle bg-surface shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+          <StatCard
+            title="Sức khỏe kho"
+            value={totalProtectedDocs > 0 ? `${healthScorePercent}%` : '—'}
+            tone={totalProtectedDocs > 0 ? healthTone : 'default'}
+            loading={statsLoading}
+            icon={<Activity className="h-4 w-4" />}
+            subtitle={
+              totalProtectedDocs === 0
+                ? 'Chưa có tài liệu'
+                : healthScorePercent >= 80
+                  ? 'Ổn định'
+                  : 'Cần rà soát'
+            }
+            href={ROUTES.HEALTH_SCANNER}
+            actionLabel="Quét an toàn"
+          />
+        </div>
 
-        <StatCard
-          title="Sự cố đang mở"
-          value={openIncidentsCount}
-          tone={openIncidentsCount > 0 ? 'rose' : 'emerald'}
-          loading={statsLoading && incidentsLoading}
-          icon={<AlertTriangle className="h-5 w-5" />}
-          trend={{
-            value:
-              openIncidentsList.filter((i) => i.severity === 'critical').length > 0
-                ? `${openIncidentsList.filter((i) => i.severity === 'critical').length} nghiêm trọng`
-                : 'Không có mức nghiêm trọng',
-            direction: openIncidentsCount > 0 ? 'down' : 'neutral',
-          }}
-          subtitle="Giám sát SLA 24/7"
-          href={`${ROUTES.INCIDENTS}?status=open`}
-          actionLabel="Xử lý ngay"
-        />
+        <div className="overflow-hidden rounded-2xl border border-border-subtle bg-surface shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+          <StatCard
+            title="Sự cố đang mở"
+            value={openIncidentsCount}
+            tone={openIncidentsCount > 0 ? 'rose' : 'emerald'}
+            loading={statsLoading && incidentsLoading}
+            icon={<AlertTriangle className="h-4 w-4" />}
+            subtitle={
+              criticalOpenCount > 0
+                ? `${criticalOpenCount} nghiêm trọng`
+                : 'Không có mức nghiêm trọng'
+            }
+            href={`${ROUTES.INCIDENTS}?status=open`}
+            actionLabel="Xem sự cố"
+          />
+        </div>
 
-        <StatCard
-          title="Bản sao lưu an toàn gần nhất"
-          value={
-            latestSafeBackup
-              ? formatRelativeTime(
-                  latestSafeBackup.restoredAt ?? latestSafeBackup.createdAt,
-                )
-              : 'Sẵn sàng'
-          }
-          tone="emerald"
-          loading={recoveriesLoading}
-          icon={<DatabaseBackup className="h-5 w-5" />}
-          trend={{
-            value: latestSafeBackup?.recoveryCode ?? 'Đồng bộ kho',
-            direction: 'up',
-            label: 'Khôi phục 1 chạm',
-          }}
-          subtitle={latestSafeBackup?.department ?? 'Toàn vẹn 100%'}
-          href={ROUTES.RECOVERY}
-          actionLabel="Khôi phục"
-        />
+        <div className="overflow-hidden rounded-2xl border border-border-subtle bg-surface shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+          <StatCard
+            title="Bản sao lưu"
+            value={
+              latestSafeBackup
+                ? formatRelativeTime(
+                    latestSafeBackup.restoredAt ?? latestSafeBackup.createdAt,
+                  )
+                : 'Chưa có'
+            }
+            tone={latestSafeBackup ? 'emerald' : 'default'}
+            loading={recoveriesLoading}
+            icon={<DatabaseBackup className="h-4 w-4" />}
+            subtitle={latestSafeBackup?.recoveryCode ?? 'Chưa phát sinh khôi phục'}
+            href={ROUTES.RECOVERY}
+            actionLabel="Khôi phục"
+          />
+        </div>
       </section>
 
-      {/* Middle Section: Two Warm Matte Cards — 7-Day Trend + Critical Incidents */}
+      {/* Middle Section: 7-Day Activity Chart + Recent Incidents */}
       <section className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* 7-Day Trend Chart */}
-        <div className="lg:col-span-7 flex flex-col justify-between rounded-2xl border border-border-subtle bg-surface p-6">
-          <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="lg:col-span-7 flex flex-col justify-between rounded-2xl border border-border-subtle bg-surface p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-base font-bold text-ink">
-                Xu hướng quét &amp; phát hiện rủi ro (7 ngày)
+              <h2 className="text-[15.5px] font-bold text-ink">
+                Hoạt động 7 ngày
               </h2>
-              <p className="mt-1 text-[13px] text-ink-secondary">
-                Ngày {activePoint.day} ({activePoint.dateLabel}) •{' '}
-                <span className="text-brand-text font-semibold">
+              <p className="mt-0.5 text-xs text-ink-muted">
+                {activePoint.day} ({activePoint.dateLabel}) ·{' '}
+                <span className="font-semibold text-brand-text">
                   {activePoint.scans} lượt quét
                 </span>{' '}
-                •{' '}
-                <span className="text-danger-text font-semibold">
+                ·{' '}
+                <span className="font-semibold text-danger-text">
                   {activePoint.risks} rủi ro
-                </span>{' '}
-                • Sức khỏe{' '}
-                <span className="text-success-text font-semibold">
-                  {activePoint.avgScore}%
                 </span>
               </p>
             </div>
 
-            <div className="flex items-center gap-4 text-xs font-medium text-ink-secondary">
+            <div className="flex items-center gap-3.5 text-xs font-medium text-ink-muted">
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-brand" />
-                Lượt quét
+                <span className="h-2 w-2 rounded-full bg-brand" />
+                Quét
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-danger-dot" />
+                <span className="h-2 w-2 rounded-full bg-danger-dot" />
                 Rủi ro
               </span>
             </div>
           </div>
 
-          {/* Open Chart — Calm Muted Bars */}
-          <div className="relative mt-6 h-52 pt-4">
+          <div className="relative mt-5 h-52 pt-4">
             <div className="pointer-events-none absolute inset-x-0 top-4 bottom-7 flex flex-col justify-between">
               {[100, 66, 33, 0].map((mark) => (
                 <div
@@ -609,19 +593,19 @@ export default function DashboardPage() {
                     onFocus={() => setHoveredDay(point)}
                     className={[
                       'group relative flex h-full flex-col items-center justify-end rounded-lg px-1 pt-2 transition-colors cursor-pointer',
-                      isSelected ? 'bg-brand-soft' : 'hover:bg-surface-hover',
+                      isSelected ? 'bg-brand-soft/80' : 'hover:bg-surface-hover/60',
                     ].join(' ')}
                   >
                     <div className="flex h-full w-full items-end justify-center gap-1.5">
                       <div
                         style={{ height: `${scanHeightPct}%` }}
-                        className="w-3.5 sm:w-4 rounded-t bg-brand/85 transition-all duration-300 group-hover:bg-brand"
-                        title={`${point.scans} sự kiện quét/kiểm tra`}
+                        className="w-3.5 sm:w-4 rounded-t-md bg-brand/90 transition-all duration-300 group-hover:bg-brand"
+                        title={`${point.scans} sự kiện quét`}
                       />
                       <div
                         style={{ height: `${riskHeightPct}%` }}
-                        className="w-3 sm:w-3.5 rounded-t bg-danger-dot/85 transition-all duration-300 group-hover:bg-danger"
-                        title={`${point.risks} sự cố phát hiện`}
+                        className="w-3 sm:w-3.5 rounded-t-md bg-danger-dot/85 transition-all duration-300 group-hover:bg-danger"
+                        title={`${point.risks} sự cố`}
                       />
                     </div>
 
@@ -634,39 +618,39 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          <div className="mt-6 flex items-center justify-between text-[13px] text-ink-secondary">
+          <div className="mt-5 flex items-center justify-between text-xs text-ink-muted">
             <span>
-              Tổng sự kiện quét &amp; kiểm tra 7 ngày:{' '}
-              <strong className="text-ink">{totalSevenDayEvents}</strong>
+              Tổng 7 ngày:{' '}
+              <strong className="text-ink">{totalSevenDayEvents}</strong> sự kiện
             </span>
             <Link
               href={ROUTES.HEALTH_SCANNER}
               className="inline-flex items-center gap-1 font-semibold text-brand-text hover:underline"
             >
-              Mở Kiểm tra an toàn
-              <ArrowRight className="h-4 w-4" />
+              Chi tiết
+              <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
         </div>
 
-        {/* Recent Critical Incidents */}
-        <div className="lg:col-span-5 flex flex-col rounded-2xl border border-border-subtle bg-surface p-6">
-          <div className="flex items-center justify-between pb-4 border-b border-border-subtle">
+        {/* Recent Incidents — Clean Scannable List */}
+        <div className="lg:col-span-5 flex flex-col rounded-2xl border border-border-subtle bg-surface p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+          <div className="flex items-center justify-between pb-3.5 border-b border-border-subtle">
             <div className="flex items-center gap-2">
-              <ShieldAlert className="h-5 w-5 text-danger-text" />
-              <h2 className="text-base font-bold text-ink">
+              <ShieldAlert className="h-4 w-4 text-danger-text" />
+              <h2 className="text-[15.5px] font-bold text-ink">
                 Sự cố gần đây
               </h2>
             </div>
             <Link
               href={ROUTES.INCIDENTS}
-              className="text-[13px] font-semibold text-brand-text hover:underline"
+              className="text-xs font-semibold text-brand-text hover:underline"
             >
               Xem tất cả
             </Link>
           </div>
 
-          <div className="flex-1 divide-y divide-border-subtle pt-2">
+          <div className="flex-1 divide-y divide-border-subtle pt-1">
             {incidentsLoading ? (
               <div className="space-y-3 py-2">
                 {Array.from({ length: 3 }).map((_, idx) => (
@@ -674,40 +658,37 @@ export default function DashboardPage() {
                 ))}
               </div>
             ) : criticalAndRecentIncidents.length > 0 ? (
-              criticalAndRecentIncidents.map((inc) => (
-                <div
-                  key={inc._id}
-                  className="py-3.5 first:pt-2 last:pb-0 flex flex-col gap-1.5"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="font-mono text-xs font-bold text-brand-text">
+              criticalAndRecentIncidents.slice(0, 4).map((inc) => {
+                const shortTitle = inc.title
+                  .replace(/^Cảnh báo chỉnh sửa tài liệu \(lệch SHA-256\):\s*/i, '')
+                  .replace(/^Phát hiện sửa đổi trên Google Drive:\s*/i, '');
+                return (
+                  <Link
+                    key={inc._id}
+                    href={`${ROUTES.INCIDENTS}?incidentId=${inc._id}`}
+                    title={inc.title}
+                    className="group block py-3 first:pt-2 last:pb-0 transition-colors"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-[13.5px] font-semibold text-ink group-hover:text-brand-text">
+                        {shortTitle}
+                      </span>
+                      <Badge status={inc.status} />
+                    </div>
+                    <div className="mt-1 flex items-center justify-between gap-2 text-xs text-ink-muted">
+                      <span className="font-mono font-medium text-brand-text/90">
                         {inc.incidentCode}
                       </span>
-                      <Badge severity={inc.severity} showDot />
+                      <span>{formatDateTime(inc.createdAt)}</span>
                     </div>
-                    <Badge status={inc.status} />
-                  </div>
-
-                  <p className="text-sm font-semibold text-ink line-clamp-1">
-                    {inc.title}
-                  </p>
-
-                  <div className="flex items-center justify-between text-xs text-ink-muted">
-                    <span>{formatDateTime(inc.createdAt)}</span>
-                    {inc.slaDeadline && (
-                      <span className="font-mono font-medium text-warning-text">
-                        SLA: {formatRelativeTime(inc.slaDeadline)}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              ))
+                  </Link>
+                );
+              })
             ) : (
               <div className="flex h-full min-h-[180px] flex-col items-center justify-center text-center">
                 <ShieldCheck className="h-8 w-8 text-success-text" />
                 <p className="mt-2.5 text-sm font-semibold text-ink">
-                  Không có sự cố nghiêm trọng nào
+                  Không có sự cố nào
                 </p>
               </div>
             )}
@@ -715,34 +696,19 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      {/* Bottom Section: Full-width Audit Logs + Quick Links */}
-      <section className="space-y-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-bold text-ink">
-              Nhật ký hoạt động mới nhất
-            </h2>
-            <p className="mt-1 text-sm text-ink-secondary">
-              Theo dõi các sự kiện toàn vẹn tệp, tự động sắp xếp thư mục và tác vụ bảo vệ.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Link href={ROUTES.DOCUMENTS}>
-              <Button variant="secondary" size="sm" leftIcon={<Upload className="h-4 w-4" />}>
-                Kho tài liệu
-              </Button>
-            </Link>
-            <Link href={ROUTES.RECOVERY}>
-              <Button variant="secondary" size="sm" leftIcon={<RotateCcw className="h-4 w-4" />}>
-                Khôi phục dữ liệu
-              </Button>
-            </Link>
-            <Link href={ROUTES.AUDIT_LOGS}>
-              <Button variant="primary" size="sm" rightIcon={<ArrowRight className="h-4 w-4" />}>
-                Toàn bộ nhật ký
-              </Button>
-            </Link>
-          </div>
+      {/* Bottom Section: Compact Audit Logs */}
+      <section className="space-y-3.5">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-base font-bold text-ink">
+            Nhật ký mới nhất
+          </h2>
+          <Link
+            href={ROUTES.AUDIT_LOGS}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-brand-text hover:underline"
+          >
+            Xem toàn bộ
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
         </div>
 
         <DataTable
@@ -750,15 +716,15 @@ export default function DashboardPage() {
           columns={auditColumns}
           loading={auditLoading}
           searchable
-          searchPlaceholder="Lọc theo hành động, đối tượng hoặc email..."
+          searchPlaceholder="Tìm nhanh nhật ký..."
           filterLabel="Trạng thái"
           filterKey="status"
           filterOptions={[
             { label: 'Thành công', value: 'success' },
             { label: 'Thất bại', value: 'failure' },
           ]}
-          emptyTitle="Chưa có nhật ký hoạt động"
-          emptyDescription="Các thao tác bảo mật sẽ được ghi nhận tự động tại đây."
+          emptyTitle="Chưa có nhật ký"
+          emptyDescription="Hoạt động hệ thống sẽ hiển thị tại đây."
         />
       </section>
     </div>

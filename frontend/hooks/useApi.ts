@@ -94,8 +94,6 @@ export interface UseApiOptions<T> {
   params?: Record<string, QueryParamValue>;
   /** Bearer token ghi đè cho request này */
   token?: string;
-  /** Giữ tương thích ngược chữ ký tham số (luôn dùng dữ liệu thật) */
-  mockFallback?: boolean;
   /** Timeout cho request tính theo ms */
   timeoutMs?: number;
   /** Thời gian coi cache là còn mới (mặc định 20.000ms) */
@@ -111,7 +109,6 @@ export interface UseApiResult<T> {
   loading: boolean;
   isRefreshing: boolean;
   error: string | null;
-  isMock: boolean;
   refetch: () => Promise<T | null>;
 }
 
@@ -127,7 +124,6 @@ export function useApi<T>(
     initialData = null,
     params,
     token,
-    mockFallback = false,
     timeoutMs,
     staleTimeMs = DEFAULT_STALE_TIME_MS,
     onSuccess,
@@ -140,9 +136,7 @@ export function useApi<T>(
     () => buildAuthScope(token),
     () => SERVER_AUTH_SCOPE,
   );
-  const resourceKey = path
-    ? `${path}|${paramsKey}|${mockFallback ? 'm1' : 'm0'}`
-    : null;
+  const resourceKey = path ? `${path}|${paramsKey}` : null;
   const cacheKey = useMemo(
     () => (resourceKey ? `${authScope}|${resourceKey}` : null),
     [authScope, resourceKey],
@@ -158,9 +152,6 @@ export function useApi<T>(
   );
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
-  const [isMock, setIsMock] = useState<boolean>(
-    initialCached ? initialCached.isMock : false,
-  );
 
   const mountedRef = useRef(true);
   const initialDataRef = useRef<T | null>(initialData);
@@ -229,7 +220,6 @@ export function useApi<T>(
 
       if (cached && mountedRef.current) {
         setData(cached.data);
-        setIsMock(cached.isMock);
         lastLoadedMetaRef.current = { userId: targetUserId, resourceKey };
       }
 
@@ -265,7 +255,7 @@ export function useApi<T>(
         >;
 
         const createdEntry: ApiInFlightEntry<T> = {
-          promise: Promise.resolve({ data: null as T, isMock: false }),
+          promise: Promise.resolve({ data: null as T }),
           controller,
           subscribers: 0,
           epoch,
@@ -277,21 +267,18 @@ export function useApi<T>(
           .get<T>(path, {
             params: parsedParams,
             token,
-            mockFallback,
             timeoutMs,
             signal: controller.signal,
           })
           .then((response) => {
             const normalized = {
               data: response.data,
-              isMock: Boolean(response.isMock),
             };
             if (!controller.signal.aborted) {
               setApiCacheEntry(
                 targetKey,
                 {
                   data: normalized.data,
-                  isMock: normalized.isMock,
                   updatedAt: Date.now(),
                   requestStartedAt,
                 },
@@ -325,7 +312,6 @@ export function useApi<T>(
 
         lastLoadedMetaRef.current = { userId: targetUserId, resourceKey };
         setData(result.data);
-        setIsMock(result.isMock);
         setLoading(false);
         setIsRefreshing(false);
         callbacksRef.current.onSuccess?.(result.data);
@@ -363,7 +349,6 @@ export function useApi<T>(
       authScope,
       paramsKey,
       token,
-      mockFallback,
       timeoutMs,
       releaseSubscription,
     ],
@@ -378,7 +363,6 @@ export function useApi<T>(
       if (!mountedRef.current) return;
       lastLoadedMetaRef.current = null;
       setData(initialDataRef.current);
-      setIsMock(false);
       setError(null);
       setLoading(false);
       setIsRefreshing(false);
@@ -392,7 +376,6 @@ export function useApi<T>(
             }
             lastLoadedMetaRef.current = { userId: targetUserId, resourceKey };
             setData(entry.data as T);
-            setIsMock(entry.isMock);
             setLoading(false);
             setIsRefreshing(false);
           })
@@ -439,7 +422,6 @@ export function useApi<T>(
       if (cached) {
         lastLoadedMetaRef.current = { userId: targetUserId, resourceKey };
         setData(cached.data);
-        setIsMock(cached.isMock);
         setLoading(false);
 
         // Trong TTL (staleTimeMs): hiển thị cache tức thì & revalidate êm trong nền không chớp skeleton
@@ -486,7 +468,6 @@ export function useApi<T>(
     loading,
     isRefreshing,
     error,
-    isMock,
     refetch,
   };
 }

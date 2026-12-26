@@ -153,7 +153,6 @@ export function DocumentEditModal({
           recoveryCode?: string;
         }
       >(`/documents/${doc._id}`, payload, {
-        mockFallback: false,
         timeoutMs: 30_000,
       });
 
@@ -162,7 +161,6 @@ export function DocumentEditModal({
         await apiClient.patch(
           `/documents/${doc._id}/folder`,
           { folderPath: folderPath.trim(), approveReview: false },
-          { mockFallback: false },
         );
       }
 

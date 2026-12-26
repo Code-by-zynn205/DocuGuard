@@ -30,7 +30,7 @@ export function DocumentDeleteModal({
     if (!doc || !canManageDoc(doc, isAdmin) || deleting) return;
     setDeleting(true);
     try {
-      await apiClient.delete(`/documents/${doc._id}`, { mockFallback: false });
+      await apiClient.delete(`/documents/${doc._id}`);
       toast.success(
         'Đã xóa tài liệu',
         `"${doc.title}" đã được gỡ khỏi kho hoạt động.`,

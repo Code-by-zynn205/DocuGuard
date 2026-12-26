@@ -216,7 +216,6 @@ export function DocumentListSection({
         await apiClient.patch(
           `/documents/${doc._id}/folder`,
           { folderPath: bulkFolder, approveReview: false },
-          { mockFallback: false },
         );
         successCount += 1;
       } catch (err) {
@@ -247,7 +246,7 @@ export function DocumentListSection({
 
     for (const doc of deletableSelectedDocs) {
       try {
-        await apiClient.delete(`/documents/${doc._id}`, { mockFallback: false });
+        await apiClient.delete(`/documents/${doc._id}`);
         successCount += 1;
       } catch (err) {
         lastErr = err;
